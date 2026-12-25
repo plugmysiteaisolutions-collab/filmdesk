@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adFilm, mark, tidyFilm } from '../src/core/ad.ts';
 import { lastSlot, nextSlot, STARTER_TOPICS, Topic } from '../src/core/autopilot.ts';
+import { EVERY_SIZE, fromBlueprint } from '../src/core/blueprint.ts';
 import { checkFilm } from '../src/core/checks.ts';
 import { PLUGMYSITE } from '../src/core/plugmysite.ts';
 import { Brand, Film } from '../src/core/schema.ts';
@@ -61,6 +62,15 @@ describe('a run', () => {
     await req(`/runs/${r.id}/redo`, 'POST', {}); await beat(); now = (await req(`/runs/${r.id}`)).body; expect([now.status, now.step]).toEqual(['review', 'check']); expect(now.fixes[0]).toContain('5000 customers'); expect((await req(`/runs/${r.id}/approve`, 'POST', {})).status).toBe(400);
   });
   it('refuses what it cannot make', async () => { expect((await req('/runs', 'POST', { ...ASK, solutions: ['nope'] })).status).toBe(400); expect((await req('/runs', 'POST', { ...ASK, formats: ['nope'] })).status).toBe(400); expect((await req('/runs', 'POST', ASK, b)).status).toBe(400); });
+});
+describe('blueprints', () => {
+  it('ships the approved film, clean and in the original order', () => { const f = fromBlueprint(EVERY_SIZE, brand, 'x', ['reel']), t = tidyFilm(f, brand); expect(f.scenes).toHaveLength(12); expect(t.left).toEqual([]); expect(t.changed).toEqual([]); });
+  it('saves a run, moves to another workspace without files, and makes the same film', async () => {
+    const run = (await req('/runs')).body.runs.find((r: { status: string }) => r.status === 'done'), saved = (await req(`/runs/${run.id}/blueprint`, 'POST', { name: 'Keep' })).body; expect(saved.name).toBe('Keep'); expect(JSON.stringify(saved)).not.toContain(run.filmId);
+    const file = await (await app.request(`${base}/api/blueprints/${saved.id}/blueprint.json`, { headers: { authorization: `Bearer ${a}` } })).json(); await req('/brand', 'PUT', { name: 'Other', website: 'https://other.example' }, b); const there = (await req('/blueprints', 'POST', file, b)).body; expect((await req('/blueprints', 'POST', { name: 'x' }, b)).status).toBe(400); expect((await req(`/blueprints/${saved.id}`, 'GET', undefined, b)).status).toBe(404);
+    const again = (await req('/runs', 'POST', { ...ASK, blueprint: saved.id })).body; await beat(); expect((await req(`/runs/${again.id}`)).body.scenes.map((s: { headline: string }) => s.headline)).toEqual(there.film.scenes.map((s: { headline: string }) => s.headline)); expect((await req('/runs', 'POST', { ...ASK, blueprint: 'nope' })).status).toBe(404); await req(`/runs/${again.id}/stop`, 'POST', {});
+  });
+  it('puts in the company pictures', () => { const f = fromBlueprint(EVERY_SIZE, { ...brand, screens: { site: 'S', app: 'D', note: '' } }, 'x', ['reel']); expect(f.scenes.flatMap((s) => s.assets)).toEqual(['S', 'D']); });
 });
 describe('weekly runs', () => {
   it('starts once in its slot, moves through topics, and waits a week after being turned on', async () => {

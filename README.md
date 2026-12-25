@@ -23,7 +23,7 @@ It works with Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Grok, Groq,
 | **Calendar** | A posting plan for 18 trades, with busy seasons. Each post can have a short link that counts clicks. |
 | **Results** | Record numbers or import a CSV. It compares you with your own past posts, and says so when there is too little data. |
 | **Company** | Reads a website to suggest your details, and checks 11 marketing basics on it. |
-| **Connect** | An MCP server with 33 tools, so Claude or another assistant can run the studio. |
+| **Connect** | An MCP server with 35 tools, so Claude or another assistant can run the studio. |
 
 ## Start
 
@@ -73,6 +73,8 @@ Open **Autopilot** and choose **New run**. Pick who the film is for and what you
 7. **Calendar:** posts with captions and tracked links.
 
 A run saves after every step. If the computer restarts, it carries on, and a half-made video continues from its last frame. Nothing is published by the studio.
+
+**Blueprints.** Save a run you like and make it again word for word, or download it as a file and import it in another workspace. Files you uploaded are not included. The PlugMySite workspace starts with the approved company film. [docs/BLUEPRINT.md](docs/BLUEPRINT.md) explains the method behind it.
 
 **Every week.** Set a day, a time and a list of topics. The studio has to be running at some point after that time.
 

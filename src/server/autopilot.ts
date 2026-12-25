@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { writeAd } from '../ai/write.ts';
 import { adFilm, tidyFilm } from '../core/ad.ts';
 import { lastSlot, nextSlot, ORDER, type Run, RunAsk, STARTER_TOPICS, type Step, Weekly, type WeeklyState } from '../core/autopilot.ts';
+import { Blueprint, fromBlueprint, toBlueprint } from '../core/blueprint.ts';
 import { Campaign, CampaignAsk } from '../core/campaign.ts';
 import { FORMATS } from '../core/formats.ts';
 import { Film, Post, type Saved } from '../core/schema.ts';
@@ -43,10 +44,11 @@ export class Autopilot {
     const ask = RunAsk.parse(data), brand = this.studio.brand(ws); if (!brand) throw new UserError('Set up your company profile first.');
     const bad = ask.solutions.find((x) => !solution(x)); if (bad) throw new UserError(`There is no solution called "${bad}".`);
     const shape = ask.formats.find((x) => !FORMATS.some((f) => f.id === x)); if (shape) throw new UserError(`There is no format called "${shape}".`);
+    if (ask.blueprint) this.blueprint(ws, ask.blueprint);
     if (!this.studio.renderer) throw new UserError('Video rendering is not running on this server.');
     if (ask.look !== 'motion' && !this.studio.renderer.has3d) throw new UserError('3D needs Blender on this server. Use the motion look, or see the setup guide.');
     const turn = this.store.list<Run>(ws, 'run').filter((r) => r.ask.solutions[0] === ask.solutions[0]).length, id = randomUUID();
-    this.store.put<Run>(ws, 'run', id, { ask, name: ask.name || 'New run', status: 'working', step: 'message', note: 'Starting', by, created: new Date().toISOString(), turn, log: {}, campaignId: '', filmId: '', boardId: '', boardVersion: 0, videoIds: [], postIds: [], fixes: [] });
+    this.store.put<Run>(ws, 'run', id, { ask, name: ask.name || (ask.blueprint ? this.blueprint(ws, ask.blueprint).name : 'New run'), status: 'working', step: 'message', note: 'Starting', by, created: new Date().toISOString(), turn, log: {}, campaignId: '', filmId: '', boardId: '', boardVersion: 0, videoIds: [], postIds: [], fixes: [] });
     void this.advance(ws, id); return this.get(ws, id);
   }
   /** The person has seen the storyboard and wants the video. */
@@ -83,12 +85,13 @@ export class Autopilot {
     switch (r.step) {
       case 'message': {
         this.save(ws, id, { note: ai ? 'Writing the message with AI' : 'Writing the message' });
-        const { campaign: c } = await s.growth.createCampaign(ws, CampaignAsk.parse(ask)); if (!still()) return false;
+        const { campaign: c } = await s.growth.createCampaign(ws, CampaignAsk.parse({ ...ask, name: ask.name || (ask.blueprint ? r.name : '') })); if (!still()) return false;
         this.move(ws, id, 'script', `Page, ${c.emails.length} emails, ${c.posts.length} posts and ${c.ads.length} ads`, { campaignId: c.id, name: c.name }); return true;
       }
       case 'script': {
         this.save(ws, id, { note: ai ? 'Writing the script with AI' : 'Writing the script' }); const c = s.growth.campaign(ws, r.campaignId);
-        let film = adFilm(brand, { ...ask, name: c.name, action: c.page.action, caption: c.posts[0] ?? '', turn: r.turn }); if (ai) film = await writeAd(s.model(ws), brand, film, `Speak to this customer: ${c.message}`); if (!still()) return false;
+        const plan = ask.blueprint ? this.blueprint(ws, ask.blueprint) : null;
+        let film = plan ? fromBlueprint(plan, brand, c.name, ask.formats) : adFilm(brand, { ...ask, name: c.name, action: c.page.action, caption: c.posts[0] ?? '', turn: r.turn }); if (ai && !plan) film = await writeAd(s.model(ws), brand, film, `Speak to this customer: ${c.message}`); if (!still()) return false;
         const saved = s.saveNewFilm(ws, film); this.store.put(ws, 'campaign', c.id, Campaign.parse({ ...c, filmId: saved.id })); this.move(ws, id, 'check', `${film.scenes.length} scenes, ${film.scenes.reduce((n, x) => n + x.seconds, 0)} seconds`, { filmId: saved.id }); return true;
       }
       case 'check': {
@@ -125,6 +128,17 @@ export class Autopilot {
     const r = this.get(ws, id), files = (x: { id: string; files: string[]; format: string; quality: string }) => x.files.map((f) => ({ file: f, format: x.format, quality: x.quality, url: this.studio.hooks.link(ws, x.id, f) }));
     void this.studio.hooks.send(ws, event, { run: { id: r.id, name: r.name, status: r.status, note: r.note, open: `${this.studio.publicUrl}/#autopilot/${r.id}` }, caption: r.caption, storyboard: r.board ? files(r.board) : [], videos: r.videos.flatMap(files), posts: r.posts.map((p) => ({ title: p.title, channel: p.channel, date: p.date, caption: p.caption, link: p.link || p.destination, hasVideo: !!p.filmId })) }).catch((e) => console.error('Message to the other tool failed:', e));
   }
+
+  // Blueprints: a film worth repeating, with its script, pictures and settings
+  blueprints(ws: string) { return this.store.list<Blueprint>(ws, 'blueprint').sort((a, b) => a.name.localeCompare(b.name)); }
+  blueprint(ws: string, id: string) { const b = this.store.get<Blueprint>(ws, 'blueprint', id); if (!b) throw new UserError('We could not find that blueprint.', 404); return b; }
+  saveBlueprint(ws: string, runId: string, name = '', about = '') {
+    const r = this.must(ws, runId), brand = this.studio.brand(ws)!; if (!r.filmId) throw new UserError('This run has no script yet.', 409); const { name: _n, start: _s, blueprint: _b, ...ask } = r.ask;
+    return this.store.put(ws, 'blueprint', randomUUID(), toBlueprint(name.trim() || r.name, about, this.studio.film(ws, r.filmId), ask, brand));
+  }
+  /** Takes a blueprint file from another workspace. Anything it does not recognise is refused. */
+  importBlueprint(ws: string, data: unknown) { const ok = Blueprint.safeParse(data); if (!ok.success) throw new UserError('That file is not a Plug Studio blueprint.'); return this.store.put(ws, 'blueprint', randomUUID(), ok.data); }
+  removeBlueprint(ws: string, id: string) { this.blueprint(ws, id); this.store.remove(ws, 'blueprint', id); }
 
   // Weekly
   weekly(ws: string, now = new Date()) { const w = this.store.get<WeeklyState>(ws, 'settings', 'weekly'); return w ? { ...w, upcoming: w.on ? nextSlot(now, w.weekday, w.hour).toISOString() : '' } : null; }

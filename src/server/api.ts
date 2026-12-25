@@ -156,12 +156,17 @@ export function api(studio: Studio, webDir = resolve('web/dist')) {
   a.post('/campaigns/:id/film', (c) => c.json(g.campaignFilm(c.get('ws'), c.req.param('id'))));
   a.post('/campaigns/:id/schedule', async (c) => c.json(g.schedule(c.get('ws'), c.req.param('id'), await body(c))));
   const p = studio.autopilot;
-  a.get('/runs', (c) => c.json({ runs: p.list(c.get('ws')), weekly: p.weekly(c.get('ws')), starter: p.starter(), hook: studio.hooks.get(c.get('ws')) }));
+  a.get('/runs', (c) => c.json({ runs: p.list(c.get('ws')), blueprints: p.blueprints(c.get('ws')), weekly: p.weekly(c.get('ws')), starter: p.starter(), hook: studio.hooks.get(c.get('ws')) }));
   a.post('/runs', async (c) => c.json(p.start(c.get('ws'), await body(c))));
   a.get('/runs/:id', (c) => c.json(p.get(c.get('ws'), c.req.param('id'))));
   a.delete('/runs/:id', (c) => { p.remove(c.get('ws'), c.req.param('id')); return c.json({ ok: true }); });
   a.post('/runs/:id/redo', async (c) => c.json(await p.redo(c.get('ws'), c.req.param('id'), z.string().max(1000).default('').parse((await body(c)).request))));
+  a.post('/runs/:id/blueprint', async (c) => { const b = z.object({ name: z.string().max(120).default(''), about: z.string().max(400).default('') }).parse(await body(c)); return c.json(p.saveBlueprint(c.get('ws'), c.req.param('id'), b.name, b.about)); });
   a.post('/runs/:id/:do', (c) => { const run = { approve: p.approve, retry: p.retry, stop: p.stop }[c.req.param('do')]; if (!run) throw new UserError('There is nothing here.', 404); return c.json(run.call(p, c.get('ws'), c.req.param('id'))); });
+  a.post('/blueprints', async (c) => c.json(p.importBlueprint(c.get('ws'), await body(c))));
+  a.get('/blueprints/:id', (c) => c.json(p.blueprint(c.get('ws'), c.req.param('id'))));
+  a.get('/blueprints/:id/blueprint.json', (c) => { const { id: _i, version: _v, updatedAt: _u, ...b } = p.blueprint(c.get('ws'), c.req.param('id')); return c.body(JSON.stringify(b, null, 2), 200, { 'content-type': 'application/json', 'content-disposition': 'attachment; filename="blueprint.json"' }); });
+  a.delete('/blueprints/:id', (c) => { p.removeBlueprint(c.get('ws'), c.req.param('id')); return c.json({ ok: true }); });
   a.put('/weekly', async (c) => c.json(p.saveWeekly(c.get('ws'), await body(c))));
   a.put('/hook', async (c) => c.json(studio.hooks.save(c.get('ws'), z.string().max(1000).parse((await body(c)).url))));
   a.post('/hook/test', async (c) => { await studio.hooks.send(c.get('ws'), 'test', { note: 'Plug Studio can reach this address.' }); return c.json(studio.hooks.get(c.get('ws'))); });
