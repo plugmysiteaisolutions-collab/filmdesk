@@ -1,0 +1,52 @@
+{
+  "name": "plug-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Marketing video platform for small businesses. Works with any AI model.",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web \"tsx watch --env-file-if-exists=.env src/server/main.ts\" \"vite\"",
+    "build": "vite build",
+    "start": "tsx --env-file-if-exists=.env src/server/main.ts",
+    "mcp": "tsx --env-file-if-exists=.env src/mcp/stdio.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test && npm run build",
+    "workspace": "tsx --env-file-if-exists=.env src/server/workspace.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.128",
+    "@ai-sdk/google": "^4.0.149",
+    "@ai-sdk/openai": "^4.0.144",
+    "@ai-sdk/openai-compatible": "^3.0.112",
+    "@fontsource/anton": "^6.0.0",
+    "@fontsource/caveat": "^6.0.0",
+    "@fontsource/inter": "^6.0.0",
+    "@fontsource/montserrat": "^6.0.0",
+    "@fontsource/outfit": "^6.0.0",
+    "@hono/node-server": "^2.2.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "ai": "^7.1.20",
+    "esbuild": "^0.28.2",
+    "hono": "^5.0.5",
+    "node-html-parser": "^9.0.23",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.16",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "concurrently": "^10.1.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

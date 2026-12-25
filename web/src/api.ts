@@ -1,0 +1,47 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { Check } from '../../src/core/checks.ts';
+import type { analyse } from '../../src/core/analysis.ts';
+import type { PlanItem } from '../../src/core/draft.ts';
+import type { Format } from '../../src/core/formats.ts';
+import type { Brand, Film, Post, Result, Saved } from '../../src/core/schema.ts';
+import type { SiteReport } from '../../src/core/sitecheck.ts';
+import type { Structure } from '../../src/core/structures.ts';
+import type { Asset, Render, Studio } from '../../src/server/service.ts';
+
+export type { Asset, Brand, Check, Film, Format, PlanItem, Post, Result, Saved, Structure };
+export type Reviewed = { film: Saved<Film>; checks: Check[]; score: number };
+export type RenderRow = Omit<Saved<Render>, 'film' | 'brand'>;
+export type CalendarPost = Saved<Post> & { link: string; clicks: number };
+export type Site = Omit<SiteReport, 'text'>;
+export type Home = ReturnType<Studio['home']>;
+export type Analysis = ReturnType<typeof analyse> & { posts: { id: string; title: string; channel: Post['channel']; date: string; linkClicks: number; latest: Result | null }[] };
+export type Options = { structures: Structure[]; formats: Format[]; visuals: Record<string, string>; industries: { id: string; name: string }[]; providers: { id: string; name: string; keyHint: string; example: string }[]; mcp: string };
+
+export class ApiError extends Error { constructor(message: string, readonly status: number) { super(message); } }
+export async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const raw = body instanceof Blob;
+  const r = await fetch(`/api${path}`, { method, headers: body === undefined && method === 'GET' ? {} : { 'content-type': raw ? 'application/octet-stream' : 'application/json' }, body: raw ? body : body === undefined ? undefined : JSON.stringify(body) }).catch(() => { throw new ApiError('We could not reach the studio. Check that it is running.', 0); });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { if (r.status === 401 && path !== '/login') window.dispatchEvent(new Event('signed-out')); throw new ApiError(data.error ?? 'Something went wrong.', r.status); }
+  return data as T;
+}
+export function useData<T>(path: string) {
+  const [data, set] = useState<T>(), [error, setError] = useState('');
+  const load = useCallback(() => call<T>(path).then((d) => { set(d); setError(''); }, (e: Error) => setError(e.message)), [path]);
+  useEffect(() => { void load(); }, [load]);
+  return { data, error, load, set };
+}
+/** Runs one action at a time and keeps its error next to the button that caused it. */
+export function useAction() {
+  const [busy, setBusy] = useState(''), [error, setError] = useState('');
+  const run = async (name: string, f: () => Promise<unknown>) => { if (busy) return; setBusy(name); setError(''); try { await f(); } catch (e) { setError((e as Error).message); } finally { setBusy(''); } };
+  return { busy, error, run, setError };
+}
+export const go = (to: string) => { location.hash = to; };
+export const CHANNELS: Record<Post['channel'], string> = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', facebook: 'Facebook', linkedin: 'LinkedIn', google: 'Google Business', website: 'Website', email: 'Email', whatsapp: 'WhatsApp', 'in-store': 'In store' };
+export const day = (d: string, o: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, o);
+export const iso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const num = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 0 });
+export const pct = (n: number | null) => (n === null ? 'No data' : `${(n * 100).toFixed(n < 0.1 ? 1 : 0)}%`);
+export const cash = (n: number | null) => (n === null ? 'No data' : n.toLocaleString(undefined, { maximumFractionDigits: n < 100 ? 2 : 0 }));
+export const secs = (f: Film) => f.scenes.reduce((n, s) => n + s.seconds, 0);

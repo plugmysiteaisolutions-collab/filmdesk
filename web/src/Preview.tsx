@@ -1,0 +1,30 @@
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { fitText, pose, sceneHtml, STAGE_CSS } from '../../src/render/stage.ts';
+import type { Asset, Brand, Film, Format } from './api.ts';
+import { Button } from './ui.tsx';
+
+export const StageStyles = () => <style>{STAGE_CSS}</style>;
+const src = (id: string) => `/api/assets/${encodeURIComponent(id)}`;
+
+/** One scene, drawn by the same code that renders the video. `at` is the time shown, in seconds. */
+export const Frame = memo(function Frame({ scene, brand, format, at, assets, label }: { scene: Film['scenes'][number]; brand: Brand; format: Format; at?: number; assets?: Asset[] | (Asset & { id: string })[]; label?: string }) {
+  const box = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), [w, setW] = useState(0);
+  const clip = scene.visual === 'footage' && (assets as (Asset & { id: string })[] | undefined)?.find((a) => a.id === scene.assets[0] && a.type.startsWith('video/'));
+  const html = useMemo(() => sceneHtml(scene, brand, format, src, clip ? { html: `<video src="${src(clip.id)}" muted playsinline autoplay loop></video>`, shade: true } : undefined), [scene, brand, format, clip]);
+  useLayoutEffect(() => { const el = box.current!; const o = new ResizeObserver(() => setW(el.clientWidth)); o.observe(el); setW(el.clientWidth); return () => o.disconnect(); }, []);
+  useLayoutEffect(() => { const el = inner.current!; el.innerHTML = html; fitText(el); let live = true; void document.fonts.ready.then(() => { if (live) fitText(el); }); return () => { live = false; }; }, [html]);
+  useLayoutEffect(() => { pose(inner.current!, at ?? scene.seconds, scene.seconds); }, [html, at, scene.seconds]);
+  return <div ref={box} className="frame" role="img" aria-label={label ?? `Preview: ${scene.headline.replaceAll('*', '')}`} style={{ aspectRatio: `${format.w} / ${format.h}` }}><div ref={inner} aria-hidden="true" style={{ width: format.w, height: format.h, transform: `scale(${w / format.w})`, transformOrigin: '0 0' }} /></div>;
+});
+
+export function Player({ film, brand, format, assets, scene, onScene }: { film: Film; brand: Brand; format: Format; assets: (Asset & { id: string })[]; scene: number; onScene: (n: number) => void }) {
+  const [on, setOn] = useState(false), [t, setT] = useState<number>(), i = Math.min(scene, film.scenes.length - 1), s = film.scenes[i]!;
+  useEffect(() => {
+    if (!on) return; const start = performance.now(); let id = 0;
+    const tick = (now: number) => { const at = (now - start) / 1000; if (at < s.seconds) { setT(at); id = requestAnimationFrame(tick); } else if (i + 1 < film.scenes.length) { setT(0); onScene(i + 1); } else { setT(undefined); setOn(false); } };
+    id = requestAnimationFrame(tick); return () => cancelAnimationFrame(id);
+  }, [on, i, s.seconds, film.scenes.length, onScene]);
+  const before = film.scenes.slice(0, i).reduce((n, x) => n + x.seconds, 0), total = before + film.scenes.slice(i).reduce((n, x) => n + x.seconds, 0);
+  return <div className="player"><Frame scene={s} brand={brand} format={format} assets={assets} at={on ? t : undefined} />
+    <div className="bar"><Button kind="main" onClick={() => { if (on) { setOn(false); setT(undefined); } else { if (i === film.scenes.length - 1) onScene(0); setT(0); setOn(true); } }}>{on ? 'Stop' : 'Play preview'}</Button><progress max={total} value={before + (on ? t ?? 0 : 0)} aria-label="Preview progress" /><span className="n">{total} s</span></div></div>;
+}

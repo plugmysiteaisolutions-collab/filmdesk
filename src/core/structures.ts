@@ -1,0 +1,94 @@
+import type { Brief, VisualType } from './schema.ts';
+
+/** One step of a story. `weight` is its share of the running time. Lines use {tokens} filled from the brand and brief. */
+export type Beat = {
+  role: string; weight: number; purpose: string; visual: VisualType; tone: 'dark' | 'light' | 'bold';
+  headline: string; sub?: string; items?: string[];
+};
+export type Structure = { id: string; name: string; use: string; goals: Brief['goal'][]; seconds: number; needs?: string; beats: Beat[] };
+const b = (role: string, weight: number, purpose: string, visual: VisualType, tone: Beat['tone'], headline: string, sub = '', items: string[] = []): Beat =>
+  ({ role, weight, purpose, visual, tone, headline, sub, items });
+
+export const STRUCTURES: Structure[] = [
+  { id: 'launch-story', name: 'Launch story', use: 'Introduce a business or a new product from start to finish.', goals: ['launch', 'awareness', 'leads'], seconds: 45, beats: [
+    b('Hook', 1.1, 'A moment the customer has lived through.', 'search', 'dark', '{pain}', '', ['{search}']),
+    b('Problem', 0.9, 'Why it keeps happening.', 'words', 'dark', 'And it *keeps happening.*'),
+    b('Promise', 1.1, 'What changes with you, in one line.', 'tiles', 'dark', 'One place for *all of it.*', '', ['{services}']),
+    b('How it works', 1.1, 'Three easy steps.', 'cards', 'light', 'How it *works*', '', ['Tell us what you need | {action}', 'We do the work | {what}', 'You get the result | {benefit}']),
+    b('Proof', 0.9, 'A fact you can back up.', 'words', 'bold', '{proof}'),
+    b('Answer the doubt', 0.9, 'Say the worry out loud and answer it.', 'chat', 'dark', 'Got a *question?*', '', ['{doubt}', '{answer}']),
+    b('Ending', 1, 'Name and one action.', 'logo', 'light', '{name}', '{action}')] },
+  { id: 'problem-solution', name: 'Problem, worse, fixed', use: 'Sell a fix for something that already annoys people.', goals: ['leads', 'sales', 'bookings'], seconds: 30, beats: [
+    b('Problem', 1, 'Name the problem in their words.', 'search', 'dark', '{pain}', '', ['{search}']),
+    b('Worse', 1, 'What it costs to leave it.', 'words', 'dark', 'Leave it and it *gets worse.*'),
+    b('Fixed', 1.2, 'You, solving it.', 'cards', 'light', '{name} *fixes it.*', '', ['{services}']),
+    b('Action', 1, 'One next step.', 'logo', 'bold', '{action}', '{offer}')] },
+  { id: 'before-after', name: 'Before and after', use: 'Any work people can see: repairs, cleaning, beauty, landscaping.', goals: ['leads', 'bookings', 'sales'], seconds: 20, needs: 'A before photo and an after photo of real work', beats: [
+    b('Before', 1, 'The starting point, honestly.', 'footage', 'dark', '*Before*'),
+    b('The work', 1, 'What you did.', 'cards', 'light', 'What we *did*', '', ['{services}']),
+    b('After', 1.4, 'The result, held long enough to enjoy.', 'footage', 'dark', '*After*'),
+    b('Action', 0.9, 'How to get the same.', 'logo', 'bold', 'Want this? *{action}*', '{name}')] },
+  { id: 'offer', name: 'Limited offer', use: 'Fill quiet days or push one deal.', goals: ['sales', 'bookings'], seconds: 15, beats: [
+    b('Offer', 1.2, 'The deal in the first second.', 'offer', 'bold', 'This is for *{audience}*', '', ['{offer}', 'Ask for full terms']),
+    b('What you get', 1, 'Exactly what is included.', 'cards', 'light', 'What you *get*', '', ['{services}']),
+    b('Action', 0.9, 'How to claim it.', 'logo', 'dark', '{action}', '{name}, {location}')] },
+  { id: 'demo', name: 'Show how it works', use: 'Apps, websites, products and services people do not understand yet.', goals: ['launch', 'leads', 'sales'], seconds: 30, beats: [
+    b('Result first', 0.9, 'Show the end result.', 'website', 'light', '{benefit}'),
+    b('Step by step', 1.6, 'The real thing in use.', 'phones', 'bold', 'Here is *how*'),
+    b('Easy part', 1, 'What they do not have to worry about.', 'cards', 'dark', 'We handle the *hard part*', '', ['{services}']),
+    b('Action', 0.9, 'Try it.', 'logo', 'light', '{action}', '{name}')] },
+  { id: 'how-to', name: 'Quick tip', use: 'Teach one useful thing. Good for saves, shares and trust.', goals: ['awareness', 'retention'], seconds: 30, beats: [
+    b('Promise', 0.8, 'What they will know in 30 seconds.', 'words', 'bold', '{topic}'),
+    b('Steps', 2, 'Three things, in order.', 'cards', 'light', 'Do *this*', '', ['{services}']),
+    b('Common mistake', 1, 'What to stop doing.', 'words', 'dark', 'Most people *skip this*'),
+    b('Action', 0.8, 'Offer help.', 'logo', 'light', 'Need a hand? *{action}*', '{name}')] },
+  { id: 'myth', name: 'Myth and truth', use: 'Correct something customers get wrong about your trade.', goals: ['awareness', 'leads'], seconds: 25, beats: [
+    b('Myth', 1, 'The thing people believe.', 'words', 'dark', '"{doubt}"'),
+    b('Truth', 1.2, 'What is actually true.', 'words', 'bold', '{answer}'),
+    b('Why it matters', 1, 'What it means for them.', 'cards', 'light', 'What that means *for you*', '', ['{services}']),
+    b('Action', 0.8, 'Ask us.', 'logo', 'light', 'Not sure? *{action}*', '{name}')] },
+  { id: 'customer-story', name: 'Customer story', use: 'One real customer, told simply.', goals: ['leads', 'sales', 'bookings'], seconds: 30, needs: 'A real review, with the customer’s permission', beats: [
+    b('The customer', 1, 'Who they are and what was wrong.', 'words', 'dark', '{pain}'),
+    b('What changed', 1.1, 'What you did for them.', 'cards', 'light', 'What we *did*', '', ['{services}']),
+    b('In their words', 1.4, 'The exact quote. Never edit or invent it.', 'review', 'bold', 'In their *words*', '', ['Paste the exact review here', 'Customer name']),
+    b('Action', 0.9, 'You could be next.', 'logo', 'dark', '{action}', '{name}')] },
+  { id: 'founder', name: 'Why we started', use: 'Build trust with the person behind the business.', goals: ['awareness', 'launch', 'hiring'], seconds: 45, needs: 'A photo or clip of the owner or team', beats: [
+    b('Opening', 1, 'The moment it began.', 'footage', 'dark', 'Why we *started*'),
+    b('What was wrong', 1, 'What you could not accept.', 'words', 'dark', '{pain}'),
+    b('What we do', 1.2, 'How you do it differently.', 'tiles', 'light', 'What we *do*', '', ['{services}']),
+    b('Promise', 1, 'What every customer can count on.', 'words', 'bold', '{benefit}'),
+    b('Action', 0.9, 'Come and meet us.', 'logo', 'light', '{action}', '{name}, {location}')] },
+  { id: 'faq', name: 'Questions answered', use: 'Clear up the doubts that stop people buying.', goals: ['leads', 'sales', 'bookings'], seconds: 30, beats: [
+    b('Hook', 0.8, 'The question you hear most.', 'words', 'bold', 'You *asked.*'),
+    b('Question', 1.5, 'Ask it and answer it plainly.', 'chat', 'dark', 'We *answer.*', '', ['{doubt}', '{answer}']),
+    b('Details', 1.2, 'Price, time and what is included.', 'cards', 'light', 'Good to *know*', '', ['{services}']),
+    b('Action', 0.8, 'Ask yours.', 'logo', 'light', 'Ask yours. *{action}*', '{name}')] },
+  { id: 'compare', name: 'Compare the options', use: 'Help people choose, fairly, when they are shopping around.', goals: ['sales', 'leads'], seconds: 30, beats: [
+    b('Hook', 0.8, 'The choice they face.', 'words', 'dark', 'Do it yourself, or *get help?*'),
+    b('Option one', 1.1, 'The usual way, without mocking anyone.', 'clutter', 'dark', 'The *usual way*'),
+    b('Option two', 1.3, 'Your way.', 'cards', 'light', 'The *{name}* way', '', ['{services}']),
+    b('Action', 0.8, 'Decide with facts.', 'logo', 'bold', '{action}', '{offer}')] },
+  { id: 'local-intro', name: 'Meet your local business', use: 'A first video for a new area or a new Google profile.', goals: ['awareness', 'leads', 'bookings'], seconds: 25, beats: [
+    b('Hello', 1, 'Who you are and where.', 'logo', 'bold', 'Hello, *{location}*', 'We are {name}'),
+    b('What we do', 1.3, 'Everything you offer at a glance.', 'tiles', 'dark', 'What we *do*', '', ['{services}']),
+    b('Easy to reach', 1, 'How to book.', 'booking', 'light', 'Easy to *book*', '', ['Pick a time']),
+    b('Action', 0.8, 'One next step.', 'logo', 'light', '{action}', '{name}')] },
+  { id: 'seasonal', name: 'Season or holiday', use: 'Tie what you sell to a date people already care about.', goals: ['sales', 'bookings', 'retention'], seconds: 20, beats: [
+    b('The moment', 1, 'What is coming up.', 'words', 'bold', '{topic}'),
+    b('Get ready', 1.2, 'What to do before then.', 'cards', 'light', 'Get *ready*', '', ['{services}']),
+    b('Book', 1, 'Why now.', 'booking', 'dark', 'Dates *fill up*', '', ['Pick a time']),
+    b('Action', 0.8, 'One next step.', 'logo', 'light', '{action}', '{name}')] },
+  { id: 'opening', name: 'Opening or event', use: 'A grand opening, sale day, class or open house.', goals: ['launch', 'awareness', 'sales'], seconds: 15, beats: [
+    b('What', 1, 'The event in a few words.', 'words', 'bold', '{topic}'),
+    b('When', 1, 'Date and time.', 'booking', 'light', 'Save the *date*', '', ['Add the date and time']),
+    b('Where', 0.9, 'Place and what to expect.', 'logo', 'dark', 'See you *there*', '{name}, {location}')] },
+  { id: 'list', name: 'Top list', use: '"Three signs you need…" Easy to watch and easy to save.', goals: ['awareness', 'leads'], seconds: 30, beats: [
+    b('Hook', 0.8, 'The number and the payoff.', 'words', 'bold', '{topic}'),
+    b('The list', 2.2, 'Short, specific, one line each.', 'cards', 'light', 'Look for *these*', '', ['{services}']),
+    b('Action', 0.9, 'What to do if they spot one.', 'logo', 'dark', 'Seen one? *{action}*', '{name}')] },
+  { id: 'hiring', name: 'We are hiring', use: 'Attract people to the team.', goals: ['hiring'], seconds: 25, beats: [
+    b('Hook', 1, 'The job in plain words.', 'words', 'bold', 'We are *hiring*', '{name}, {location}'),
+    b('The work', 1.2, 'What a good day looks like.', 'cards', 'light', 'The *work*', '', ['{services}']),
+    b('Apply', 0.9, 'How to apply, in one step.', 'logo', 'dark', '{action}', '{name}')] },
+];
+export const structure = (id: string) => STRUCTURES.find((s) => s.id === id) ?? STRUCTURES[0]!;

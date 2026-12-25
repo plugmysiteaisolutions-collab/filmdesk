@@ -1,0 +1,37 @@
+import '@fontsource/outfit/600.css'; import '@fontsource/outfit/800.css'; import '@fontsource/inter/400.css'; import '@fontsource/inter/500.css'; import '@fontsource/inter/700.css'; import '@fontsource/anton/400.css'; import '@fontsource/montserrat/800.css'; import '@fontsource/caveat/700.css';
+import './styles.css';
+import { config } from 'zod';
+import { StrictMode, useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { call, go, type Options, useAction } from './api.ts';
+import { Button, Field, Problem, Waiting } from './ui.tsx';
+import { StageStyles } from './Preview.tsx';
+import { HomePage } from './pages/Home.tsx';
+import { FilmsPage, NewFilmPage } from './pages/Films.tsx';
+import { EditorPage } from './pages/Editor.tsx';
+import { CalendarPage } from './pages/Calendar.tsx';
+import { ResultsPage } from './pages/Results.tsx';
+import { BrandPage } from './pages/Brand.tsx';
+import { ConnectPage } from './pages/Connect.tsx';
+
+config({ jitless: true }); // Keeps the page free of generated code, which its security policy blocks.
+const NAV = [['home', 'Home'], ['films', 'Films'], ['calendar', 'Calendar'], ['results', 'Results'], ['brand', 'Brand'], ['connect', 'Connect']] as const;
+
+function SignIn({ onDone }: { onDone: () => void }) {
+  const [key, setKey] = useState(''), { busy, error, run } = useAction();
+  return <main className="signin"><form onSubmit={(e) => { e.preventDefault(); void run('in', async () => { await call('/login', 'POST', { key }); onDone(); }); }}><Logo /><h1>Marketing films for your business</h1><Field label="Access key" hint="It starts with ps_. The person who set up the studio has it."><input type="password" autoComplete="current-password" required autoFocus value={key} onChange={(e) => setKey(e.target.value)} /></Field><Problem>{error}</Problem><Button type="submit" kind="main" busy={!!busy}>Sign in</Button></form></main>;
+}
+const Logo = () => <span className="logo"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#0b543b" /><path d="M12 9v14l11-7z" fill="#a3e635" /></svg>Plug Studio</span>;
+
+function App() {
+  const [hash, setHash] = useState(location.hash.slice(1) || 'home'), [options, setOptions] = useState<Options>(), [state, setState] = useState<'checking' | 'in' | 'out'>('checking'), [error, setError] = useState('');
+  const start = () => call<Options>('/options').then((o) => { setOptions(o); setState('in'); }, (e: { status: number; message: string }) => { setState('out'); if (e.status !== 401) setError(e.message); });
+  useEffect(() => { void start(); const h = () => { setHash(location.hash.slice(1) || 'home'); scrollTo(0, 0); }, out = () => setState('out'); addEventListener('hashchange', h); addEventListener('signed-out', out); return () => { removeEventListener('hashchange', h); removeEventListener('signed-out', out); }; }, []);
+  if (state === 'checking') return <Waiting />;
+  if (state === 'out' || !options) return <><SignIn onDone={() => void start()} />{error && <Problem>{error}</Problem>}</>;
+  const [page = 'home', id = ''] = hash.split('/');
+  return <><StageStyles /><a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.querySelector<HTMLElement>('main')?.focus(); }}>Skip to content</a>
+    <nav className="nav" aria-label="Main"><Logo /><div className="links">{NAV.map(([k, n]) => <a key={k} href={`#${k}`} aria-current={page === k ? 'page' : undefined}>{n}</a>)}</div><Button kind="quiet" className="out" onClick={() => void call('/logout', 'POST').finally(() => { go('home'); setState('out'); })}>Sign out</Button></nav>
+    {page === 'films' && id === 'new' ? <NewFilmPage options={options} /> : page === 'films' && id ? <EditorPage key={id} id={id} options={options} /> : page === 'films' ? <FilmsPage options={options} /> : page === 'calendar' ? <CalendarPage options={options} /> : page === 'results' ? <ResultsPage /> : page === 'brand' ? <BrandPage options={options} /> : page === 'connect' ? <ConnectPage options={options} /> : <HomePage />}</>;
+}
+createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

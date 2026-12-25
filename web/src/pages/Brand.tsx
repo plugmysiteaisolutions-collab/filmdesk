@@ -1,0 +1,30 @@
+import { useEffect, useState } from 'react';
+import { Brand as Shape, Film } from '../../../src/core/schema.ts';
+import { draftFilm } from '../../../src/core/draft.ts';
+import { type Asset, type Brand, call, type Home, type Options, type Saved, type Site, useAction, useData } from '../api.ts';
+import { Frame } from '../Preview.tsx';
+import { Button, Field, Page, Problem, Waiting } from '../ui.tsx';
+
+const EMPTY: Brand = { ...Shape.parse({ name: 'x' }), name: '' };
+export function BrandPage({ options }: { options: Options }) {
+  const { data, error: bad } = useData<Saved<Brand> | null>('/brand'), home = useData<Home>('/home'), [b, set] = useState<Brand>(EMPTY), [url, setUrl] = useState(''), [site, setSite] = useState<Site>(), [note, setNote] = useState(''), { busy, error, run } = useAction(), up = (x: Partial<Brand>) => { set({ ...b, ...x }); setNote(''); };
+  useEffect(() => { if (data) { const { id: _i, version: _v, updatedAt: _u, ...rest } = data; set({ ...EMPTY, ...rest }); setUrl(rest.website); } }, [data]);
+  useEffect(() => { if (home.data?.site) setSite(home.data.site); }, [home.data]);
+  if (data === undefined) return <Page title="Brand"><Waiting error={bad} /></Page>;
+  const sample = draftFilm({ ...b, name: b.name || 'Your business' }, { goal: 'leads', structure: 'local-intro', formats: ['feed'], seconds: 20, topic: '', offer: '', action: '', notes: '' }), text = (k: 'what' | 'audience' | 'location' | 'offer' | 'action' | 'voice' | 'avoid', label: string, hint?: string, max = 300) => <Field label={label} hint={hint}><textarea rows={2} maxLength={max} value={b[k]} onChange={(e) => up({ [k]: e.target.value })} /></Field>;
+  return <Page title="Brand" lead="Every script and picture uses this. Films only claim what you list as a fact.">
+    <section className="inline"><Field label="Your website" hint="We read the page, suggest your details, and check marketing basics. You confirm before anything is saved."><input value={url} placeholder="yourbusiness.com" onChange={(e) => setUrl(e.target.value)} /></Field><Button busy={busy === 'site'} disabled={!url.trim()} onClick={() => void run('site', async () => { const r = await call<{ brand: Partial<Brand>; site: Site; by: string }>('/brand/suggest', 'POST', { url }); setSite(r.site); set((o) => ({ ...o, ...Object.fromEntries(Object.entries(r.brand).filter(([k, v]) => v && (!Array.isArray(v) || v.length) && (k === 'website' || !(o[k as keyof Brand] && data))) ) })); setNote('We filled in what we found. Check it, then save.'); })}>{busy === 'site' ? 'Reading' : 'Read my website'}</Button></section>
+    <Problem>{error}</Problem>{note && <p className="note" role="status">{note}</p>}
+    <div className="brandgrid"><form className="flow" onSubmit={(e) => { e.preventDefault(); void run('save', async () => { await call('/brand', 'PUT', b); setNote('Saved.'); }); }}>
+      <div className="grid"><Field label="Business name"><input required maxLength={80} value={b.name} onChange={(e) => up({ name: e.target.value })} /></Field><Field label="Trade"><select value={b.industry} onChange={(e) => up({ industry: e.target.value })}>{options.industries.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></Field></div>
+      {text('what', 'What you sell', 'List your services, separated by commas.', 400)}<div className="grid">{text('audience', 'Who you serve')}{text('location', 'Where', undefined, 120)}{text('offer', 'Current offer')}{text('action', 'What people should do next', 'For example: Book online, or Call 555 0100.', 120)}</div>
+      <Field label="Facts you can back up" hint="One per line. Years in business, licenses, prices, real ratings. Scripts may only use numbers from here."><textarea rows={4} value={b.proof.join('\n')} onChange={(e) => up({ proof: e.target.value.split('\n').slice(0, 20) })} /></Field>
+      <div className="grid">{text('voice', 'How you sound')}{text('avoid', 'Words or topics to avoid')}</div>
+      <fieldset className="colors"><legend>Colors</legend>{(['primary', 'accent', 'ink', 'paper'] as const).map((k) => <label key={k}><input type="color" value={b.colors[k]} onChange={(e) => up({ colors: { ...b.colors, [k]: e.target.value } })} />{{ primary: 'Main', accent: 'Highlight', ink: 'Text', paper: 'Light background' }[k]}</label>)}</fieldset>
+      <div className="grid"><Field label="Heading font"><select value={b.font} onChange={(e) => up({ font: e.target.value as Brand['font'] })}><option value="outfit">Outfit, friendly</option><option value="anton">Anton, loud</option><option value="montserrat">Montserrat, classic</option><option value="inter">Inter, plain</option></select></Field>
+        <div className="field"><span className="lab">Logo</span><div className="media">{b.logo && <figure><img src={`/api/assets/${b.logo}`} alt="Your logo" /><button type="button" className="link" onClick={() => up({ logo: '' })}>Remove</button></figure>}<label className="btn plain">{busy === 'logo' ? 'Uploading' : 'Upload logo'}<input type="file" className="hide" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run('logo', async () => { const a = await call<Saved<Asset>>(`/assets?name=${encodeURIComponent(f.name)}`, 'POST', f as Blob); set((o) => ({ ...o, logo: a.id })); }); }} /></label></div></div></div>
+      <Button kind="main" type="submit" busy={busy === 'save'}>Save brand</Button></form>
+      <aside><h2>How it looks</h2>{[sample.scenes[0]!, sample.scenes.at(-1)!].map((s, i) => <Frame key={i} scene={Film.shape.scenes.element.parse(s)} brand={b} format={options.formats.find((f) => f.id === 'feed')!} />)}</aside></div>
+    {site && <section><h2>Website check: {site.items.filter((x) => x.ok).length} of {site.items.length} in place</h2><p className="dim">{site.url}</p><ul className="finds">{[...site.items].sort((x, y) => Number(x.ok) - Number(y.ok)).map((x) => <li key={x.label}><span className={`tag ${x.ok ? 'win' : 'fix'}`}>{x.ok ? 'Good' : 'Fix'}</span><div><b>{x.label}</b><p>{x.detail}</p></div></li>)}</ul></section>}
+  </Page>;
+}
