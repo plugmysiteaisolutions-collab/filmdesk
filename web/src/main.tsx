@@ -1,6 +1,6 @@
+import './zod.ts';
 import '@fontsource/outfit/600.css'; import '@fontsource/outfit/800.css'; import '@fontsource/inter/400.css'; import '@fontsource/inter/500.css'; import '@fontsource/inter/700.css'; import '@fontsource/anton/400.css'; import '@fontsource/montserrat/800.css'; import '@fontsource/caveat/700.css';
 import './styles.css';
-import { config } from 'zod';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { call, go, type Options, useAction } from './api.ts';
@@ -14,7 +14,6 @@ import { ResultsPage } from './pages/Results.tsx';
 import { BrandPage } from './pages/Brand.tsx';
 import { ConnectPage } from './pages/Connect.tsx';
 
-config({ jitless: true }); // Keeps the page free of generated code, which its security policy blocks.
 const NAV = [['home', 'Home'], ['films', 'Films'], ['calendar', 'Calendar'], ['results', 'Results'], ['brand', 'Brand'], ['connect', 'Connect']] as const;
 
 function SignIn({ onDone }: { onDone: () => void }) {

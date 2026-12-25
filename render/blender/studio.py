@@ -235,6 +235,8 @@ def build():
         return (0, 0, .92), (0, -7.2, .75), (2.7, 1.95), moves, (-1.3, -.9, .5)
     if KIND == 'payment':
         studio((0, 0, .7)); reader = terminal('tap', loc=(-.2, 0, .82), rot=(56, 0, -14)); paid = sheet(.78, 1.04, picture('paid', 1.1, .15), r=.06, parent=reader, loc=(0, .22, .1085))
+        for o in S.objects:
+            if o.type == 'LIGHT': o.visible_glossy = False  # the tilted screen would mirror them over the amount
         stand = mat('#dfe3dc', .4); slab(.72, .6, .1, .1, stand, loc=(-.15, .2, .05), rot=(0, 0, -14)); slab(.26, .2, .85, .08, stand, loc=(-.15, .24, .42), rot=(0, 0, -14))
         card = block('bank', 1.2, .03, loc=(.55, -.95, .52), rot=(52, -16, 18)); enter = Move(card, -.05, (2.4, -1.2, .8), (0, 0, 50), .7)
         def tap(t): enter(t); card.location += Vector((-.2, .34, .34)) * math.exp(-((t - 1.02) / .13) ** 2); paid.hide_render = t < 1.1
