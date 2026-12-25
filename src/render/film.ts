@@ -14,6 +14,8 @@ import { writeScore } from './score.ts';
 
 export type RenderJob = { film: Film; brand: Brand; format: string; look: Look; quality: 'storyboard' | 'draft' | 'final' | '4k'; music: boolean; dir: string; /** True when finished frames should stay, so the next start continues from them. */ keep?: () => boolean; asset: (id: string) => { path: string; type: string } };
 export type Report = (done: number, total: number, note: string) => void;
+/** A 3D frame takes about this many times longer than putting a finished frame into the film. */
+const SOLID = 40;
 const FPS = 24, root = resolve(import.meta.dirname, '../..');
 
 const CHROMES = [process.env.STUDIO_CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe'];
@@ -48,7 +50,7 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
   mkdirSync(tmp, { recursive: true }); const exe = chromePath(); if (!exe) throw new Error('Chrome or Chromium was not found.');
   const tool = job.look !== 'motion' ? blender() : null, solid = (s: Scene) => !!tool && !['footage', 'words'].includes(s.visual);
   const count = scenes.reduce((n, s) => n + (still ? 1 : Math.round(s.seconds * FPS)), 0), deep = job.look === 'immersive', moving = (s: Scene) => Math.round((deep ? s.seconds : Math.min(s.seconds, 2.4)) * FPS);
-  const heavy = scenes.filter(solid).reduce((n, s) => n + (animated ? moving(s) : 1), 0), total = heavy * 6 + count; let done = 0;
+  const heavy = scenes.filter(solid).reduce((n, s) => n + (animated ? moving(s) : 1), 0), total = heavy * SOLID + count; let done = 0;
   const browser = await chromium.launch({ executablePath: exe, args: ['--allow-file-access-from-files', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])] }); const quit = () => void browser.close().catch(() => {}); signal.addEventListener('abort', quit); let ff: ChildProcess | undefined;
   try {
     const page = await browser.newPage({ viewport: { width: f.w, height: f.h }, deviceScaleFactor: out }); await page.route(/^https?:/, (r) => r.abort());
@@ -80,7 +82,7 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
         writeFileSync(join(at, 'job.json'), JSON.stringify({ w: Math.round((f.w * out) / 2) * 2, h: Math.round((f.h * out) / 2) * 2, wide: z.wide, visual: s.visual, bg: pal.bg, ...(deep ? { immersive: true, room: blend(pal.bg, pal.dark ? brand.colors.primary : '#ffffff', pal.dark ? 0.55 : 0.5), flyers: flights(i, s.seconds), fstop: 5.6 } : {}), dark: pal.dark, colors: brand.colors, textures, seconds: s.seconds, fps: FPS, settle: 2.3, frames: list, samples: job.quality === '4k' ? (deep ? 2 : 1) : animated ? (deep ? 2 : 4) : 16, still_samples: job.quality === '4k' ? 8 : 24, art: { x: box.x / f.w, y: box.y / f.h, w: box.w / f.w, h: box.h / f.h }, out: at }));
         report(done, total, `Making scene ${i + 1} of ${scenes.length} in 3D`);
         const script = join(root, 'render/blender/studio.py'), args = tool!.includes('-P') ? [...tool!.slice(1), script, '--', join(at, 'job.json')] : [...tool!.slice(1), script, join(at, 'job.json')];
-        await run(tool![0]!, args, signal, (l) => { if (l.startsWith('FRAME')) report((done += 6), total, `Making scene ${i + 1} of ${scenes.length} in 3D`); });
+        await run(tool![0]!, args, signal, (l) => { if (l.startsWith('FRAME')) report((done += SOLID), total, `Making scene ${i + 1} of ${scenes.length} in 3D`); });
       }
       frames.push(readdirSync(at).filter((x) => /^\d+\.jpg$/.test(x)).sort().map((x) => pathToFileURL(join(at, x)).href));
     }
