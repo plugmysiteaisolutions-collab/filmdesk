@@ -1,8 +1,9 @@
 import { writeFileSync } from 'node:fs';
 import type { Scene } from '../core/schema.ts';
+import { passes } from './flights.ts';
 
 /** Original music and sound effects, built from the film's own timing. No samples, so there is nothing to license. */
-export function writeScore(file: string, scenes: Pick<Scene, 'visual' | 'seconds' | 'items'>[]) {
+export function writeScore(file: string, scenes: Pick<Scene, 'visual' | 'seconds' | 'items'>[], immersive = false) {
   const SR = 44100, starts = scenes.reduce<number[]>((a, s) => [...a, a.at(-1)! + s.seconds], [0]), T = starts.at(-1)!, N = Math.round(T * SR), L = new Float32Array(N), Rt = new Float32Array(N);
   let seed = 7; const noise = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647) * 2 - 1; }, hz = (m: number) => 440 * 2 ** ((m - 69) / 12), TAU = Math.PI * 2;
   const make = (sec: number, f: (t: number, i: number) => number) => Float32Array.from({ length: Math.round(sec * SR) }, (_, i) => f(i / SR, i));
@@ -34,12 +35,18 @@ export function writeScore(file: string, scenes: Pick<Scene, 'visual' | 'seconds
   const whoosh = high(low(make(0.55, (t) => noise() * (t < 0.36 ? (t / 0.36) ** 2.6 : Math.exp(-(t - 0.36) * 20))), 5200), 300), boom = make(1.2, (t) => Math.sin(TAU * (36 * t + 5 * (1 - Math.exp(-t * 14)))) * Math.exp(-t * 3.6)), thud = low(make(0.2, (t) => noise() * Math.exp(-t * 32)), 1400);
   const pop = (m: number) => make(0.16, (t) => Math.sin(TAU * hz(m) * t - 18 * Math.exp(-t * 40)) * Math.exp(-t * 24)), ding = (m: number) => make(1.1, (t) => (Math.sin(TAU * hz(m) * t) + 0.35 * Math.sin(2 * TAU * hz(m) * t)) * Math.exp(-t * 5));
   starts.slice(1, -1).forEach((a, i) => { add(whoosh, a - 0.36, 0.24, i % 2 ? 0.3 : -0.3); add(boom, a, a === drop ? 0.55 : 0.28); });
+  // Immersive films: each piece is heard rushing past on its own side, and every scene lands with weight.
+  if (immersive) {
+    const rush = low(make(0.7, (t) => noise() * Math.exp(-(((t - 0.42) / 0.13) ** 2)) * (0.6 + 0.4 * Math.sin(t * 30))), 2600), sub = make(1.6, (t) => Math.sin(TAU * (31 * t + 7 * (1 - Math.exp(-t * 9)))) * Math.exp(-t * 2.6)), suck = high(make(0.5, (t) => noise() * (t / 0.5) ** 4), 900);
+    scenes.forEach((s, i) => { const a = starts[i]!; for (const p of passes(i, s.seconds)) add(rush, a + p.at - 0.42, 0.42, p.side); if (i) { add(sub, a + 0.02, 0.4); add(suck, a - 0.5, 0.1); } });
+  }
   scenes.forEach((s, i) => {
     const a = starts[i]!, scale = [0, 3, 5, 7, 10, 12];
     if (s.visual === 'desk') for (let k = 0; k < 3; k++) add(thud, a + 0.12 + k * 0.2, 0.6);
     if (s.visual === 'clutter') for (let k = 0; k < 5; k++) add(thud, a + 0.2 + k * 0.13, 0.5);
     if (s.visual === 'tiles') s.items.forEach((_, k) => add(pop(66 + scale[k % 6]!), a + 0.1 + k * 0.08, 0.07, ((k % 3) - 1) * 0.5));
     if (s.visual === 'cards') s.items.slice(0, 4).forEach((_, k) => add(pop(72 + scale[k]!), a + 0.35 + k * 0.26, 0.11));
+    if (['hub', 'network', 'growth', 'dashboard'].includes(s.visual)) s.items.slice(0, 8).forEach((_, k) => add(pop(64 + scale[k % 6]!), a + 0.4 + k * (s.visual === 'growth' ? 0.3 : 0.14), 0.12, k % 2 ? 0.4 : -0.4));
     if (s.visual === 'chat') [74, 81].forEach((m, k) => add(pop(m), a + 0.85 + k * 0.45, 0.13, k ? 0.4 : -0.4));
     if (s.visual === 'search') add(pop(79), a + 0.7, 0.13);
     if (['payment', 'booking', 'logo'].includes(s.visual)) (s.visual === 'logo' ? [69, 76, 81] : [81, 88]).forEach((m, k) => add(ding(m), a + 1.05 + k * 0.085, 0.13));

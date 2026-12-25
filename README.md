@@ -1,6 +1,8 @@
 # Plug Studio
 
-A marketing video platform for small businesses. It turns what a business sells into finished films, plans where to post them, and shows which ones bring in customers.
+A growth platform for a company that sells business solutions, from a first website to enterprise systems. It checks what a client needs, writes the growth plan, runs the campaign, and makes the films.
+
+It comes loaded with PlugMySite's own services, prices and brand. Run `npm run workspace -- add PlugMySite` to start with them.
 
 It works with Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Grok, Groq, or any server that speaks the OpenAI format. It also works with no AI at all.
 
@@ -8,14 +10,19 @@ It works with Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Grok, Groq,
 
 | Area | What you get |
 |---|---|
-| **Films** | 16 story types and 12 formats. You get a full script, pictures, voice lines, captions and other opening lines to test. |
+| **Clients** | Every client from first conversation to signed plan, with the next step, plan value and where they came from. |
+| **Growth check** | A public page. A business picks its size, answers a few questions, sees where it stands, and lands in your clients. |
+| **Growth plans** | A phased plan with prices, built from the client's answers. Share it as a link and they can accept it there. Nothing is charged. |
+| **Solutions** | 37 services in six areas, matched to five sizes: starting out, small, growing, multi-location and enterprise. |
+| **Campaigns** | One goal becomes a landing page, emails, posts, ads, call notes and a film, then goes on the calendar. |
+| **Films** | 18 story types and 12 formats. You get a full script, pictures, voice lines, captions and other opening lines to test. |
 | **Editor** | A live preview that is drawn by the same code as the motion render. Change words, pictures, order and timing, or ask AI to rewrite one scene. |
 | **Checks** | Flags text that is too long to read, claims that are not in your facts, invented reviews, and lengths that do not fit the format. |
-| **Video** | A 3D look (Blender) and a motion look. Storyboard, 720p draft, 1080p and 4K, with original music and sound effects. |
+| **Video** | An immersive 3D look where objects fly out of the frame, a standard 3D look (both Blender) and a motion look. Storyboard, 720p draft, 1080p and 4K, with original music and sound effects. |
 | **Calendar** | A posting plan for 18 trades, with busy seasons. Each post can have a short link that counts clicks. |
 | **Results** | Record numbers or import a CSV. It compares you with your own past posts, and says so when there is too little data. |
-| **Brand** | Reads a website to suggest your details, and checks 11 marketing basics on it. |
-| **Connect** | An MCP server with 18 tools, so Claude or another assistant can run the studio. |
+| **Company** | Reads a website to suggest your details, and checks 11 marketing basics on it. |
+| **Connect** | An MCP server with 26 tools, so Claude or another assistant can run the studio. |
 
 ## Start
 
@@ -50,7 +57,7 @@ uv venv --python 3.13 .venv-blender
 uv pip install --python .venv-blender/bin/python bpy==5.3.1
 ```
 
-3D is slow without a graphics card. On a 4-core server, one animated 1080p scene took about seven minutes, and a 12-second draft took just over one minute. The motion look needs no Blender and is much faster.
+3D is slow without a graphics card. On a 4-core server, one animated 1080p scene took about seven minutes, and a 12-second draft took just over one minute. A 50-second immersive film at 1080p took about an hour. Set `STUDIO_KEEP_WORK=1` to keep finished frames, so a stopped render picks up where it left off. The motion look needs no Blender and is much faster.
 
 ## Use it from Claude or another assistant
 
@@ -102,6 +109,7 @@ To add a story, add an entry to `src/core/structures.ts`. To add a trade, use `s
 
 ## Security
 
+- Shared plans and the growth check use long random links. Anyone with the link can open the page, so turn a link off when you are done with it.
 - Access keys are stored as hashes, and AI keys are encrypted. Neither is shown again.
 - Every query is limited to one workspace. Any key gives full access to its workspace.
 - Website checks refuse private and local network addresses.

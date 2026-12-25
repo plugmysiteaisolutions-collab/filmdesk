@@ -12,13 +12,15 @@ import { FORMATS } from '../core/formats.ts';
 import { Brand, Brief, Film, Post, Result, type Saved } from '../core/schema.ts';
 import { checkSite, readSite, type SiteReport } from '../core/sitecheck.ts';
 import { STRUCTURES, structure } from '../core/structures.ts';
+import { Growth } from './growth.ts';
+import { LOOKS } from '../render/film.ts';
 import type { Store } from './db.ts';
 
 /** A message that is safe and useful to show to the person. */
 export class UserError extends Error { constructor(message: string, readonly status: 400 | 402 | 404 | 409 | 429 = 400) { super(message); } }
 
 export type Asset = { name: string; type: string; ext: string; size: number };
-export const RenderAsk = z.object({ filmId: z.string(), format: z.string(), look: z.enum(['3d', 'motion']).default('3d'), quality: z.enum(['storyboard', 'draft', 'final', '4k']).default('draft'), music: z.boolean().default(true) });
+export const RenderAsk = z.object({ filmId: z.string(), format: z.string(), look: z.enum(LOOKS).default('3d'), quality: z.enum(['storyboard', 'draft', 'final', '4k']).default('draft'), music: z.boolean().default(true) });
 export type RenderAsk = z.infer<typeof RenderAsk>;
 export type Render = RenderAsk & { title: string; status: 'waiting' | 'running' | 'done' | 'failed' | 'stopped'; done: number; total: number; note: string; files: string[]; created: string; film: Film; brand: Brand };
 export type Renderer = { start(ws: string, id: string): void; stop(ws: string, id: string): void; has3d: boolean };
@@ -38,7 +40,7 @@ const SNIFF: Array<[ext: string, type: string, test: (b: Buffer) => boolean]> = 
 
 /** Everything the platform can do for one workspace. The web app, the API and the MCP server all call this. */
 export class Studio {
-  renderer?: Renderer;
+  renderer?: Renderer; readonly growth = new Growth(this);
   constructor(readonly store: Store, readonly publicUrl: string) {}
 
   private must<T>(x: T | null, what: string): T { if (!x) throw new UserError(`We could not find that ${what}.`, 404); return x; }
@@ -58,7 +60,7 @@ export class Studio {
     this.store.put(ws, 'settings', 'ai', { ...s, key: s.key ? this.store.seal(s.key) : old!.key }); return this.ai(ws);
   }
   removeAi(ws: string) { this.store.remove(ws, 'settings', 'ai'); return this.ai(ws); }
-  private model(ws: string) {
+  model(ws: string) {
     const c = this.choice(ws); if (!c) throw new UserError('Connect an AI model first, under Connect.');
     this.limit(ws, 'ai', Number(process.env.AI_DAILY_LIMIT || 200), 'You reached the daily limit for AI writing. It resets at midnight UTC.');
     return languageModel(c);
@@ -185,7 +187,7 @@ export class Studio {
     if (!this.renderer) throw new UserError('Video rendering is not running on this server.');
     const ask = RenderAsk.parse(data), film = this.film(ws, ask.filmId), brand = this.needBrand(ws);
     if (!FORMATS.some((f) => f.id === ask.format)) throw new UserError(`There is no format called "${ask.format}".`);
-    if (ask.look === '3d' && !this.renderer.has3d) throw new UserError('3D needs Blender on this server. Use the motion look, or see the setup guide.');
+    if (ask.look !== 'motion' && !this.renderer.has3d) throw new UserError('3D needs Blender on this server. Use the motion look, or see the setup guide.');
     const stop = film.scenes.findIndex((s) => s.visual === 'footage' && !s.assets.length);
     if (stop >= 0) throw new UserError(`Scene ${stop + 1} needs your photo or video first.`);
     this.limit(ws, 'render', Number(process.env.RENDER_DAILY_LIMIT || 40), 'You reached the daily limit for renders.');
@@ -199,7 +201,7 @@ export class Studio {
 
   home(ws: string) {
     const today = new Date().toISOString().slice(0, 10), posts = this.posts(ws), a = this.analysis(ws);
-    return { brand: !!this.brand(ws), ai: this.ai(ws), has3d: !!this.renderer?.has3d, canRender: !!this.renderer, films: this.films(ws).length, next: posts.filter((p) => p.date >= today && p.status !== 'posted').slice(0, 5), late: posts.filter((p) => p.date < today && p.status === 'planned').length, totals: a.totals, findings: a.findings.slice(0, 4), site: this.site(ws) };
+    return { brand: !!this.brand(ws), ai: this.ai(ws), has3d: !!this.renderer?.has3d, canRender: !!this.renderer, films: this.films(ws).length, next: posts.filter((p) => p.date >= today && p.status !== 'posted').slice(0, 5), late: posts.filter((p) => p.date < today && p.status === 'planned').length, totals: a.totals, findings: a.findings.slice(0, 4), site: this.site(ws), pipeline: this.growth.pipeline(ws), clients: this.growth.clients(ws).length, campaigns: this.growth.campaigns(ws).length, check: this.growth.check(ws) };
   }
 }
 export { AiError };

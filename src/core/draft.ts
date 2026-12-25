@@ -31,7 +31,7 @@ export function draftFilm(brand: Brand, brief: Brief): Film {
   const plan = structure(brief.structure), { services, map } = values(brand, brief);
   const total = plan.beats.reduce((n, b) => n + b.weight, 0);
   const scenes = plan.beats.map((beat, n): Scene => {
-    const limit = beat.visual === 'cards' ? 4 : 12;
+    const limit = beat.visual === 'dashboard' ? 3 : beat.visual === 'cards' ? 4 : 12;
     const items = (beat.items ?? []).flatMap((x) => (x === '{services}' ? services.slice(0, limit) : [fill(x, map)])).filter(Boolean);
     let visual = beat.visual;
     if (visual === 'tiles' && items.length < 4) visual = 'cards';

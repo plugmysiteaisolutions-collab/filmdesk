@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Marketing video platform for small businesses. Works with any AI model.",
+  "description": "Growth platform for business solutions: clients, growth plans, campaigns and films. Works with any AI model.",
   "engines": {
     "node": ">=22.13"
   },

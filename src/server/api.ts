@@ -15,9 +15,12 @@ import { AiError } from '../ai/write.ts';
 import { FORMATS } from '../core/formats.ts';
 import { INDUSTRIES } from '../core/industries.ts';
 import { VISUALS } from '../core/schema.ts';
+import { AREAS, QUESTIONS, SIZES, SOLUTIONS } from '../core/solutions.ts';
+import { STAGES } from '../core/growth.ts';
 import { STRUCTURES } from '../core/structures.ts';
 import { mcpServer } from '../mcp/tools.ts';
 import { Conflict } from './db.ts';
+import { publicPages } from './pages.ts';
 import { type Studio, UserError } from './service.ts';
 
 type Env = { Variables: { ws: string }; Bindings: { incoming?: { socket: { remoteAddress?: string } } } };
@@ -58,6 +61,9 @@ export function api(studio: Studio, webDir = resolve('web/dist')) {
   // Tracked links
   app.get('/l/:code', (c) => { const person = !/bot|crawl|spider|preview|facebookexternalhit|slack|whatsapp|curl/i.test(c.req.header('user-agent') ?? 'bot'); const to = store.follow(c.req.param('code'), person && c.req.method === 'GET'); return to ? new Response(null, { status: 302, headers: { location: to, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } }) : c.text('This link has ended.', 404); });
 
+  // Pages for customers. Sends count as tries, so one visitor cannot flood the pipeline.
+  publicPages(app as never, studio, new Tries(8, 10 * 60_000), who as never);
+
   // Connecting an assistant with OAuth (used by Claude and other MCP clients)
   const base = studio.publicUrl, codes = new Map<string, { ws: string; client: string; redirect: string; challenge: string; until: number }>();
   const clientId = (name: string, uris: string[]) => { const body = Buffer.from(JSON.stringify({ n: name, u: uris })).toString('base64url'); return `${body}.${store.sign(body)}`; };
@@ -76,7 +82,7 @@ export function api(studio: Studio, webDir = resolve('web/dist')) {
     // Chrome applies form-action to the redirect that follows the form, so the app's own address must be allowed.
     c.header('content-security-policy', `default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ${new URL(q.redirect_uri).origin}; frame-ancestors 'none'; base-uri 'none'`);
     return c.html(html`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Connect to Plug Studio</title><style>body{font:16px/1.5 system-ui;background:#f6f7f3;color:#0f172a;display:grid;place-items:center;min-height:100vh;margin:0}form{background:#fff;padding:32px;border-radius:20px;max-width:380px;margin:16px}h1{font-size:24px;line-height:1.2;margin:0 0 12px}input{width:100%;box-sizing:border-box;font:inherit;padding:12px;border:1px solid #8b958f;border-radius:10px;margin:6px 0 16px}button{font:inherit;font-weight:700;background:#0b543b;color:#fff;border:0;border-radius:10px;padding:12px 20px;width:100%}.e{color:#b42318}</style>
-<form method="post"><h1>Connect ${client.n}?</h1><p>It will be able to read and change your brand, films, calendar and results. You will return to <b>${new URL(q.redirect_uri).host}</b>. You can disconnect it at any time under Connect.</p>${error ? html`<p class="e" role="alert">${error}</p>` : ''}${Object.entries(q).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}<label>Your access key<input name="key" type="password" required autocomplete="current-password"></label><button>Connect</button></form>`, error ? 401 : 200);
+<form method="post"><h1>Connect ${client.n}?</h1><p>It will be able to read and change your clients, plans, campaigns, films, calendar and results. You will return to <b>${new URL(q.redirect_uri).host}</b>. You can disconnect it at any time under Connect.</p>${error ? html`<p class="e" role="alert">${error}</p>` : ''}${Object.entries(q).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}<label>Your access key<input name="key" type="password" required autocomplete="current-password"></label><button>Connect</button></form>`, error ? 401 : 200);
   };
   const readAsk = (data: unknown) => { const q = Ask.safeParse(data), client = q.success ? readClient(q.data.client_id) : null; if (!q.success || !client?.u.includes(q.data.redirect_uri)) throw new UserError('This connection request is not valid. Start again from the app you are connecting.'); return { q: q.data, client }; };
   app.get('/oauth/authorize', (c) => { const { q, client } = readAsk(c.req.query()); return consent(c, q, client); });
@@ -123,12 +129,28 @@ export function api(studio: Studio, webDir = resolve('web/dist')) {
   a.use(bodyLimit({ maxSize: 2_000_000 }));
   const body = async (c: Context<Env>) => (await c.req.json()) as Record<string, unknown>;
   a.post('/logout', (c) => { const t = getCookie(c, 'studio'); if (t) store.endSession(t); deleteCookie(c, 'studio', { path: '/' }); return c.json({ ok: true }); });
-  a.get('/options', (c) => c.json({ structures: STRUCTURES, formats: FORMATS, visuals: VISUALS, industries: INDUSTRIES.map(({ id, name }) => ({ id, name })), providers: PROVIDERS, mcp: `${base}/mcp` }));
+  a.get('/options', (c) => c.json({ structures: STRUCTURES, formats: FORMATS, visuals: VISUALS, industries: INDUSTRIES.map(({ id, name }) => ({ id, name })), areas: AREAS, sizes: SIZES, solutions: SOLUTIONS, questions: QUESTIONS, stages: STAGES, providers: PROVIDERS, mcp: `${base}/mcp` }));
   a.get('/home', (c) => c.json(studio.home(c.get('ws'))));
   a.get('/brand', (c) => c.json(studio.brand(c.get('ws'))));
   a.put('/brand', async (c) => c.json(studio.saveBrand(c.get('ws'), await body(c))));
   a.post('/brand/suggest', async (c) => { const { site: { text: _, ...site }, ...r } = await studio.suggestBrand(c.get('ws'), z.string().max(500).parse((await body(c)).url)); return c.json({ ...r, site }); });
   a.post('/site', async (c) => { const { text: _, ...r } = await studio.checkWebsite(c.get('ws'), z.string().max(500).parse((await body(c)).url)); return c.json(r); });
+  const g = studio.growth;
+  a.get('/pipeline', (c) => c.json({ ...g.pipeline(c.get('ws')), clients: g.clients(c.get('ws')), check: g.check(c.get('ws')) }));
+  a.post('/clients', async (c) => c.json(g.saveClient(c.get('ws'), await body(c))));
+  a.get('/clients/:id', (c) => c.json(g.client(c.get('ws'), c.req.param('id'))));
+  a.put('/clients/:id', async (c) => c.json(g.saveClient(c.get('ws'), await body(c), c.req.param('id'))));
+  a.delete('/clients/:id', (c) => { g.removeClient(c.get('ws'), c.req.param('id')); return c.json({ ok: true }); });
+  a.put('/clients/:id/plan', async (c) => c.json(g.savePlan(c.get('ws'), c.req.param('id'), await body(c))));
+  a.post('/clients/:id/plan/:do', (c) => { const run = { draft: g.draftPlan, share: g.sharePlan, unshare: g.unsharePlan, reopen: g.reopenPlan }[c.req.param('do')]; if (!run) throw new UserError('There is nothing here.', 404); return c.json(run.call(g, c.get('ws'), c.req.param('id'))); });
+  a.put('/check', async (c) => c.json(g.setCheck(c.get('ws'), z.boolean().parse((await body(c)).on))));
+  a.get('/campaigns', (c) => c.json(g.campaigns(c.get('ws'))));
+  a.post('/campaigns', async (c) => { const { ai, ...ask } = await body(c); return c.json(await g.createCampaign(c.get('ws'), ask, ai !== false)); });
+  a.get('/campaigns/:id', (c) => c.json(g.campaign(c.get('ws'), c.req.param('id'))));
+  a.put('/campaigns/:id', async (c) => c.json(g.saveCampaign(c.get('ws'), c.req.param('id'), await body(c))));
+  a.delete('/campaigns/:id', (c) => { g.removeCampaign(c.get('ws'), c.req.param('id')); return c.json({ ok: true }); });
+  a.post('/campaigns/:id/film', (c) => c.json(g.campaignFilm(c.get('ws'), c.req.param('id'))));
+  a.post('/campaigns/:id/schedule', async (c) => c.json(g.schedule(c.get('ws'), c.req.param('id'), await body(c))));
   a.get('/films', (c) => c.json(studio.films(c.get('ws')).map((f) => ({ ...f, score: studio.review(c.get('ws'), f).score }))));
   a.post('/films', async (c) => { const { ai, ...brief } = await body(c); return c.json(await studio.createFilm(c.get('ws'), brief, ai !== false)); });
   a.get('/films/:id', (c) => { const film = studio.film(c.get('ws'), c.req.param('id')); return c.json({ film, ...studio.review(c.get('ws'), film) }); });

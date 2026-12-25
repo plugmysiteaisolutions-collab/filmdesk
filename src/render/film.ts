@@ -7,10 +7,14 @@ import { buildSync } from 'esbuild';
 import { chromium, type Page } from 'playwright-core';
 import { format, type Format } from '../core/formats.ts';
 import type { Brand, Film, Scene } from '../core/schema.ts';
-import { contrast, palette, pieces, sceneHtml, STAGE_CSS, zones } from './stage.ts';
+import { blend, contrast, palette, pieces, sceneHtml, STAGE_CSS, windowBox, zones } from './stage.ts';
+import { flights } from './flights.ts';
 import { writeScore } from './score.ts';
 
-export type RenderJob = { film: Film; brand: Brand; format: string; look: '3d' | 'motion'; quality: 'storyboard' | 'draft' | 'final' | '4k'; music: boolean; dir: string; asset: (id: string) => { path: string; type: string } };
+/** immersive is 3D with a camera that never stops, and pieces that leave the picture. */
+export const LOOKS = ['immersive', '3d', 'motion'] as const;
+export type Look = (typeof LOOKS)[number];
+export type RenderJob = { film: Film; brand: Brand; format: string; look: Look; quality: 'storyboard' | 'draft' | 'final' | '4k'; music: boolean; dir: string; asset: (id: string) => { path: string; type: string } };
 export type Report = (done: number, total: number, note: string) => void;
 const FPS = 24, root = resolve(import.meta.dirname, '../..');
 
@@ -44,8 +48,8 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
   const { film, brand, dir } = job, f = format(job.format), still = job.quality === 'storyboard', tmp = join(dir, 'work'), scenes = film.scenes;
   const out = job.quality === '4k' ? 2 : job.quality === 'draft' ? 2 / 3 : job.quality === 'storyboard' ? 0.5 : 1, animated = job.quality === 'final' || job.quality === '4k';
   mkdirSync(tmp, { recursive: true }); const exe = chromePath(); if (!exe) throw new Error('Chrome or Chromium was not found.');
-  const tool = job.look === '3d' ? blender() : null, solid = (s: Scene) => !!tool && !['footage', 'words'].includes(s.visual);
-  const count = scenes.reduce((n, s) => n + (still ? 1 : Math.round(s.seconds * FPS)), 0), moving = (s: Scene) => Math.round(Math.min(s.seconds, 2.4) * FPS);
+  const tool = job.look !== 'motion' ? blender() : null, solid = (s: Scene) => !!tool && !['footage', 'words'].includes(s.visual);
+  const count = scenes.reduce((n, s) => n + (still ? 1 : Math.round(s.seconds * FPS)), 0), deep = job.look === 'immersive', moving = (s: Scene) => Math.round((deep ? s.seconds : Math.min(s.seconds, 2.4)) * FPS);
   const heavy = scenes.filter(solid).reduce((n, s) => n + (animated ? moving(s) : 1), 0), total = heavy * 6 + count; let done = 0;
   const browser = await chromium.launch({ executablePath: exe, args: ['--allow-file-access-from-files', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])] }); const quit = () => void browser.close().catch(() => {}); signal.addEventListener('abort', quit); let ff: ChildProcess | undefined;
   try {
@@ -74,8 +78,8 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
         await tex.route(/^https?:/, (r) => r.abort()); await tex.goto(pathToFileURL(html).href);
         for (const p of ps) { await tex.evaluate((x) => { document.getElementById('r')!.innerHTML = x; }, `<div id="p" class="st" style="width:${p.w}px;height:${p.h}px">${p.html}</div>`); await ready(tex); const file = join(at, `${p.name}.png`); await tex.locator('#p').screenshot({ path: file }); textures[p.name] = { file, w: p.w, h: p.h, bg: p.bg }; }
         await tex.close();
-        const z = zones(f), pal = palette(brand, s.tone), n = animated ? moving(s) : 1, list = animated ? Array.from({ length: n }, (_, k) => k) : [moving({ ...s, seconds: 9 })], box = z.art;
-        writeFileSync(join(at, 'job.json'), JSON.stringify({ w: Math.round((f.w * out) / 2) * 2, h: Math.round((f.h * out) / 2) * 2, wide: z.wide, visual: s.visual, bg: pal.bg, dark: contrast(pal.bg, '#ffffff') > 4.5, colors: brand.colors, textures, seconds: s.seconds, fps: FPS, settle: 2.3, frames: list, samples: job.quality === '4k' ? 1 : animated ? 4 : 16, still_samples: job.quality === '4k' ? 8 : 24, art: { x: box.x / f.w, y: box.y / f.h, w: box.w / f.w, h: box.h / f.h }, out: at }));
+        const z = zones(f), pal = palette(brand, s.tone), n = animated ? moving(s) : 1, list = animated ? Array.from({ length: n }, (_, k) => k) : [deep ? Math.round(s.seconds * 0.5 * FPS) : moving({ ...s, seconds: 9 })], box = deep ? windowBox(f) : z.art;
+        writeFileSync(join(at, 'job.json'), JSON.stringify({ w: Math.round((f.w * out) / 2) * 2, h: Math.round((f.h * out) / 2) * 2, wide: z.wide, visual: s.visual, bg: pal.bg, ...(deep ? { immersive: true, room: blend(pal.bg, pal.dark ? brand.colors.primary : '#ffffff', pal.dark ? 0.55 : 0.5), flyers: flights(i, s.seconds), fstop: 5.6 } : {}), dark: pal.dark, colors: brand.colors, textures, seconds: s.seconds, fps: FPS, settle: 2.3, frames: list, samples: job.quality === '4k' ? (deep ? 2 : 1) : animated ? (deep ? 2 : 4) : 16, still_samples: job.quality === '4k' ? 8 : 24, art: { x: box.x / f.w, y: box.y / f.h, w: box.w / f.w, h: box.h / f.h }, out: at }));
         report(done, total, `Making scene ${i + 1} of ${scenes.length} in 3D`);
         const script = join(root, 'render/blender/studio.py'), args = tool!.includes('-P') ? [...tool!.slice(1), script, '--', join(at, 'job.json')] : [...tool!.slice(1), script, join(at, 'job.json')];
         await run(tool![0]!, args, signal, (l) => { if (l.startsWith('FRAME')) report((done += 6), total, `Making scene ${i + 1} of ${scenes.length} in 3D`); });
@@ -83,14 +87,14 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
       frames.push(readdirSync(at).filter((x) => /^\d+\.jpg$/.test(x)).sort().map((x) => pathToFileURL(join(at, x)).href));
     }
 
-    const mount = (i: number) => { const s = scenes[i]!, list = frames[i]!, clip = s.visual === 'footage'; return show(sceneHtml(s, brand, f, src, list.length ? { html: `<img id="v" src="${list[still ? list.length - 1 : 0]}" alt="">`, shade: clip, ...(clip ? {} : { tint: palette(brand, s.tone).bg }) } : undefined)); };
+    const mount = (i: number) => { const s = scenes[i]!, list = frames[i]!, clip = s.visual === 'footage'; return show(sceneHtml(s, brand, f, src, list.length ? { html: `<img id="v" src="${list[still ? list.length - 1 : 0]}" alt="">`, shade: clip, ...(clip || deep ? {} : { tint: palette(brand, s.tone).bg }) } : undefined)); };
     const files: string[] = [];
     if (still) {
       for (const [i, s] of scenes.entries()) { signal.throwIfAborted(); await mount(i); await page.evaluate(([t]) => window.pose(document, t!, t!), [Math.max(3, s.seconds)]); const name = `scene-${String(i + 1).padStart(2, '0')}.jpg`; await page.screenshot({ path: join(dir, name), type: 'jpeg', quality: 90 }); files.push(name); report(++done, total, `Finishing scene ${i + 1}`); }
       return files;
     }
 
-    const score = join(tmp, 'score.wav'); if (job.music) writeScore(score, scenes);
+    const score = join(tmp, 'score.wav'); if (job.music) writeScore(score, scenes, deep);
     const video = 'film.mp4', enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', ...(job.music ? ['-i', score, '-c:a', 'aac', '-b:a', '256k', '-af', 'loudnorm=I=-14:TP=-1.5'] : []), '-c:v', 'libx264', '-crf', '17', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-shortest', '-movflags', '+faststart', join(dir, video)], { signal, stdio: ['pipe', 'ignore', 'pipe'] });
     ff = enc; let bad = '', gone: Error | null = null; enc.stderr.on('data', (d) => { bad += d; }); enc.stdin.on('error', () => {}); const finished = new Promise<void>((ok) => { enc.on('error', (e) => { gone = e; ok(); }); enc.on('close', (c) => { if (c) gone = new Error(`ffmpeg: ${bad}`); ok(); }); });
     for (const [i, s] of scenes.entries()) {
@@ -103,5 +107,5 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
       }
     }
     enc.stdin.end(); await finished; if (gone) throw gone; files.push(video, ...(existsSync(join(dir, 'cover.jpg')) ? ['cover.jpg'] : [])); return files;
-  } finally { signal.removeEventListener('abort', quit); ff?.kill(); await browser.close().catch(() => {}); rmSync(tmp, { recursive: true, force: true }); }
+  } finally { signal.removeEventListener('abort', quit); ff?.kill(); await browser.close().catch(() => {}); if (process.env.STUDIO_KEEP_WORK !== '1') rmSync(tmp, { recursive: true, force: true }); }
 }

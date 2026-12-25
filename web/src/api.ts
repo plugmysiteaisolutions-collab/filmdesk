@@ -5,9 +5,16 @@ import type { PlanItem } from '../../src/core/draft.ts';
 import type { Format } from '../../src/core/formats.ts';
 import type { Brand, Film, Post, Result, Saved } from '../../src/core/schema.ts';
 import type { SiteReport } from '../../src/core/sitecheck.ts';
+import type { Campaign, CampaignAsk } from '../../src/core/campaign.ts';
+import type { Client, Deal, GrowthPlan, pipeline, Stage } from '../../src/core/growth.ts';
+import type { Area, QUESTIONS, Size, Solution } from '../../src/core/solutions.ts';
+import type { Growth } from '../../src/server/growth.ts';
 import type { Structure } from '../../src/core/structures.ts';
 import type { Asset, Render, Studio } from '../../src/server/service.ts';
 
+export type { Area, Campaign, CampaignAsk, Client, Deal, GrowthPlan, Size, Solution, Stage };
+export type ClientView = ReturnType<Growth['client']>;
+export type Pipeline = ReturnType<typeof pipeline> & { clients: Deal[]; check: { on: boolean; link: string } };
 export type { Asset, Brand, Check, Film, Format, PlanItem, Post, Result, Saved, Structure };
 export type Reviewed = { film: Saved<Film>; checks: Check[]; score: number };
 export type RenderRow = Omit<Saved<Render>, 'film' | 'brand'>;
@@ -15,7 +22,7 @@ export type CalendarPost = Saved<Post> & { link: string; clicks: number };
 export type Site = Omit<SiteReport, 'text'>;
 export type Home = ReturnType<Studio['home']>;
 export type Analysis = ReturnType<typeof analyse> & { posts: { id: string; title: string; channel: Post['channel']; date: string; linkClicks: number; latest: Result | null }[] };
-export type Options = { structures: Structure[]; formats: Format[]; visuals: Record<string, string>; industries: { id: string; name: string }[]; providers: { id: string; name: string; keyHint: string; example: string }[]; mcp: string };
+export type Options = { structures: Structure[]; formats: Format[]; visuals: Record<string, string>; industries: { id: string; name: string }[]; areas: Record<Area, { name: string; about: string }>; sizes: Record<Size, { name: string; about: string }>; solutions: Solution[]; questions: typeof QUESTIONS; stages: Record<Stage, string>; providers: { id: string; name: string; keyHint: string; example: string }[]; mcp: string };
 
 export class ApiError extends Error { constructor(message: string, readonly status: number) { super(message); } }
 export async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
@@ -44,4 +51,6 @@ export const iso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth()
 export const num = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 0 });
 export const pct = (n: number | null) => (n === null ? 'No data' : `${(n * 100).toFixed(n < 0.1 ? 1 : 0)}%`);
 export const cash = (n: number | null) => (n === null ? 'No data' : n.toLocaleString(undefined, { maximumFractionDigits: n < 100 ? 2 : 0 }));
+export const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+export const price = (i: { once: number | null; monthly: number | null; free?: boolean }) => (i.free ? 'Free setup' : [i.once !== null ? usd(i.once) : '', i.monthly !== null ? `${usd(i.monthly)} a month` : ''].filter(Boolean).join(' + ') || 'Price agreed first');
 export const secs = (f: Film) => f.scenes.reduce((n, s) => n + s.seconds, 0);

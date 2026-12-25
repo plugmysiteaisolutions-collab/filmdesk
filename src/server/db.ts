@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Saved } from '../core/schema.ts';
 
-export type Kind = 'brand' | 'film' | 'post' | 'result' | 'asset' | 'render' | 'settings' | 'site';
+export type Kind = 'brand' | 'film' | 'post' | 'result' | 'asset' | 'render' | 'settings' | 'site' | 'client' | 'plan' | 'campaign';
 export const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 export class Conflict extends Error { override name = 'Conflict'; }
 
@@ -20,6 +20,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS docs(workspace TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, version INTEGER NOT NULL, updated TEXT NOT NULL, PRIMARY KEY(workspace, kind, id));
       CREATE TABLE IF NOT EXISTS links(code TEXT PRIMARY KEY, workspace TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, post TEXT NOT NULL, url TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS clicks(code TEXT NOT NULL REFERENCES links(code) ON DELETE CASCADE, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(code, day));
+      CREATE TABLE IF NOT EXISTS shares(code TEXT PRIMARY KEY, workspace TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, what TEXT NOT NULL, target TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS usage(workspace TEXT NOT NULL, what TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(workspace, what, day));`);
     const file = join(dir, 'secret');
     if (process.env.STUDIO_SECRET) this.secret = createHash('sha256').update(process.env.STUDIO_SECRET).digest();
@@ -62,6 +63,9 @@ export class Store {
   }
   links(ws: string) { return new Map((this.db.prepare('SELECT l.post, l.code, coalesce(sum(c.n),0) n FROM links l LEFT JOIN clicks c ON c.code=l.code WHERE l.workspace=? GROUP BY l.code').all(ws) as { post: string; code: string; n: number }[]).map((r) => [r.post, { code: r.code, clicks: r.n }])); }
   follow(code: string, count: boolean) { const r = this.db.prepare('SELECT url FROM links WHERE code=?').get(code) as { url: string } | undefined; if (r && count) this.db.prepare('INSERT INTO clicks VALUES(?,?,1) ON CONFLICT(code,day) DO UPDATE SET n=n+1').run(code, new Date().toISOString().slice(0, 10)); return r?.url; }
+  setShare(code: string, ws: string, what: 'plan' | 'check', target: string) { this.db.prepare('INSERT INTO shares VALUES(?,?,?,?) ON CONFLICT(code) DO NOTHING').run(code, ws, what, target); }
+  dropShare(code: string) { this.db.prepare('DELETE FROM shares WHERE code=?').run(code); }
+  share(code: string, what: 'plan' | 'check') { return this.db.prepare('SELECT workspace, target FROM shares WHERE code=? AND what=?').get(code, what) as { workspace: string; target: string } | undefined; }
   /** Counts one use and says whether it is within the daily limit. */
   spend(ws: string, what: string, limit: number) { const day = new Date().toISOString().slice(0, 10); this.db.prepare('INSERT INTO usage VALUES(?,?,?,1) ON CONFLICT(workspace,what,day) DO UPDATE SET n=n+1').run(ws, what, day); return (this.db.prepare('SELECT n FROM usage WHERE workspace=? AND what=? AND day=?').get(ws, what, day) as { n: number }).n <= limit; }
 }

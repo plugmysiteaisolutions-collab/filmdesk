@@ -5,11 +5,13 @@ import { draftFilm, type PlanItem } from '../core/draft.ts';
 import { format } from '../core/formats.ts';
 import { industry } from '../core/industries.ts';
 import { structure, STRUCTURES } from '../core/structures.ts';
+import { Campaign } from '../core/campaign.ts';
+import { SIZES, solution } from '../core/solutions.ts';
 import type { SiteReport } from '../core/sitecheck.ts';
 
 export class AiError extends Error {}
 
-const RULES = `You write short marketing films for small businesses. The owner will read your script, so be concrete and plain.
+const RULES = `You write marketing for businesses of every size, from a first sale to an enterprise. The owner will read your work, so be concrete and plain.
 - One idea per scene. Headlines read at a glance: at most 9 words, everyday language.
 - Put *stars* around the one to three words that matter most in each headline.
 - Use only facts given in <brand> and <brief>. Never invent numbers, prices, reviews, awards, guarantees or customers. If a strong fact is missing, write a line that does not need one.
@@ -65,6 +67,14 @@ export async function reviseScene(model: LanguageModel, brand: Brand, film: Film
   const n = await ask(model, Line, [about(brand), tag('film', film.scenes.map((s) => ({ role: s.role, headline: s.headline, sub: s.sub }))), tag('scene', scene), tag('visuals', VISUALS), tag('request', request),
     `Rewrite only this scene to follow the request. It has ${scene.seconds} seconds. Keep what the request does not mention.`].join('\n\n'));
   return Scene.parse({ ...scene, headline: cut(n.headline, 140), sub: cut(n.sub, 160), voice: cut(n.voice, 400), visual: n.visual, items: n.items.slice(0, 18).map((x) => cut(x, 160)), tone: n.tone });
+}
+
+const CampaignOut = z.object({ message: z.string(), page: z.object({ headline: z.string(), intro: z.string(), points: z.array(z.string()), action: z.string() }), emails: z.array(z.object({ subject: z.string(), body: z.string() })), posts: z.array(z.string()), ads: z.array(z.object({ headline: z.string(), text: z.string() })), call: z.array(z.string()) });
+/** Rewrites a drafted campaign for one kind of customer. Days, solutions and the number of pieces stay as drafted. */
+export async function writeCampaign(model: LanguageModel, brand: Brand, base: Campaign): Promise<Campaign> {
+  const g = await ask(model, CampaignOut, [about(brand), tag('customer', { size: SIZES[base.ask.size], industry: industry(base.ask.industry).name, goal: base.ask.goal, offer: base.ask.offer }), tag('solutions', base.ask.solutions.map(solution)), tag('draft', base),
+    `Rewrite this campaign so it speaks to exactly this customer. Keep ${base.emails.length} emails, ${base.posts.length} posts, ${base.ads.length} ads and up to 6 call notes. Emails are under 120 words, start with "Hi {first name}," and ask for one thing. Ad headlines are under 40 characters. For larger organizations, speak to the people who approve, use and maintain the system.`].join('\n\n'));
+  return Campaign.parse({ ...base, message: cut(g.message, 300), page: { headline: cut(g.page.headline, 120), intro: cut(g.page.intro, 400), points: g.page.points.slice(0, 6).map((x) => cut(x, 240)), action: cut(g.page.action, 80) || base.page.action }, emails: base.emails.map((e, i) => (g.emails[i] ? { ...e, subject: cut(g.emails[i]!.subject, 120), body: cut(g.emails[i]!.body, 2500) } : e)), posts: g.posts.slice(0, 6).map((x) => cut(x, 1500)), ads: g.ads.slice(0, 5).map((a) => ({ headline: cut(a.headline, 60), text: cut(a.text, 200) })), call: g.call.slice(0, 8).map((x) => cut(x, 400)) });
 }
 
 const PlanOut = z.object({ titles: z.array(z.object({ structure: z.string(), title: z.string(), why: z.string() })) });

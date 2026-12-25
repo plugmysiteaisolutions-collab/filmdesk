@@ -10,6 +10,22 @@ const b = (role: string, weight: number, purpose: string, visual: VisualType, to
   ({ role, weight, purpose, visual, tone, headline, sub, items });
 
 export const STRUCTURES: Structure[] = [
+  { id: 'marketing-ad', name: 'Marketing ad', use: 'The launch-ad order that agencies use: hype, credibility, bold claim, premise, problem, demo, objections, outro.', goals: ['launch', 'leads', 'awareness', 'sales'], seconds: 45, beats: [
+    b('Hype', 1, 'A line that makes the right person stop.', 'growth', 'dark', 'Every big company *started small.*', '', ['First sale', 'Team', 'Locations', 'Enterprise']),
+    b('Credibility', 0.9, 'One fact you can prove.', 'tiles', 'light', '{proof}', '', ['{services}']),
+    b('Bold claim', 0.9, 'The promise, in one line.', 'logo', 'dark', '{benefit}', '{name}'),
+    b('Premise', 1.2, 'How it works, in three steps.', 'cards', 'light', 'How it *works*', '', ['Tell us the goal | {action}', 'We set it up | {what}', 'You grow | {benefit}']),
+    b('Problem', 0.9, 'What it is like without you.', 'clutter', 'dark', 'Without it, *everything piles up.*'),
+    b('Demo', 1.4, 'The real thing at work. Upload a real screen.', 'dashboard', 'light', 'See it *working*', '', ['{services}']),
+    b('Objections', 1, 'The biggest doubt, answered.', 'chat', 'dark', 'Got a *question?*', '', ['{doubt}', '{answer}']),
+    b('Outro', 1, 'Name and one action.', 'logo', 'bold', '{action}', '{name}')] },
+  { id: 'enterprise', name: 'For larger organizations', use: 'Speak to several decision makers about locations, systems and control.', goals: ['leads', 'sales'], seconds: 40, beats: [
+    b('The situation', 1, 'What growth does to operations.', 'network', 'dark', 'More locations. *More ways of working.*', '', ['North', 'South', 'East', 'West']),
+    b('The cost', 0.9, 'Why it matters to leadership.', 'clutter', 'dark', 'Nobody sees *the whole picture.*'),
+    b('The approach', 1.2, 'How you fit around what they run.', 'hub', 'light', 'Connect *what you run*', '', ['CRM', 'Payments', 'Booking', 'Email', 'Reports']),
+    b('The result', 1.2, 'One view for every team.', 'dashboard', 'dark', 'One view for *every team*', '', ['{services}']),
+    b('The rollout', 1.1, 'A low-risk way to start.', 'cards', 'light', 'Start with *one team*', '', ['Plan | Agree the goal and the systems', 'Pilot | Prove it in one place', 'Roll out | Add teams when it works']),
+    b('Next step', 0.9, 'One action.', 'logo', 'bold', '{action}', '{name}')] },
   { id: 'launch-story', name: 'Launch story', use: 'Introduce a business or a new product from start to finish.', goals: ['launch', 'awareness', 'leads'], seconds: 45, beats: [
     b('Hook', 1.1, 'A moment the customer has lived through.', 'search', 'dark', '{pain}', '', ['{search}']),
     b('Problem', 0.9, 'Why it keeps happening.', 'words', 'dark', 'And it *keeps happening.*'),
