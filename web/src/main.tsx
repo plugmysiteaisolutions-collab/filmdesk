@@ -14,10 +14,11 @@ import { ResultsPage } from './pages/Results.tsx';
 import { BrandPage } from './pages/Brand.tsx';
 import { CampaignPage, CampaignsPage } from './pages/Campaigns.tsx';
 import { ClientPage, ClientsPage } from './pages/Clients.tsx';
+import { AutopilotPage, NewRunPage, RunPage } from './pages/Autopilot.tsx';
 import { SolutionsPage } from './pages/Solutions.tsx';
 import { ConnectPage } from './pages/Connect.tsx';
 
-const NAV = [['Sell', [['home', 'Overview'], ['clients', 'Clients'], ['solutions', 'Solutions']]], ['Market', [['campaigns', 'Campaigns'], ['films', 'Films'], ['calendar', 'Calendar'], ['results', 'Results']]], ['Set up', [['brand', 'Company'], ['connect', 'Connect']]]] as const;
+const NAV = [['Sell', [['home', 'Overview'], ['clients', 'Clients'], ['solutions', 'Solutions']]], ['Market', [['autopilot', 'Autopilot'], ['campaigns', 'Campaigns'], ['films', 'Films'], ['calendar', 'Calendar'], ['results', 'Results']]], ['Set up', [['brand', 'Company'], ['connect', 'Connect']]]] as const;
 
 function SignIn({ onDone }: { onDone: () => void }) {
   const [key, setKey] = useState(''), { busy, error, run } = useAction();
@@ -34,6 +35,6 @@ function App() {
   const [page = 'home', id = ''] = hash.split('/');
   return <><StageStyles /><a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.querySelector<HTMLElement>('main')?.focus(); }}>Skip to content</a>
     <nav className="nav" aria-label="Main"><Logo /><div className="links">{NAV.map(([group, list]) => <div key={group}><span>{group}</span>{list.map(([k, n]) => <a key={k} href={`#${k}`} aria-current={page === k ? 'page' : undefined}>{n}</a>)}</div>)}</div><Button kind="quiet" className="out" onClick={() => void call('/logout', 'POST').finally(() => { go('home'); setState('out'); })}>Sign out</Button></nav>
-    {page === 'films' && id === 'new' ? <NewFilmPage options={options} /> : page === 'films' && id ? <EditorPage key={id} id={id} options={options} /> : page === 'films' ? <FilmsPage options={options} /> : page === 'clients' && id ? <ClientPage key={id} id={id} options={options} /> : page === 'clients' ? <ClientsPage options={options} /> : page === 'solutions' ? <SolutionsPage options={options} /> : page === 'campaigns' && id && id !== 'new' ? <CampaignPage key={id} id={id} options={options} /> : page === 'campaigns' ? <CampaignsPage key={hash} options={options} fresh={id === 'new'} /> : page === 'calendar' ? <CalendarPage options={options} /> : page === 'results' ? <ResultsPage /> : page === 'brand' ? <BrandPage options={options} /> : page === 'connect' ? <ConnectPage options={options} /> : <HomePage options={options} />}</>;
+    {page === 'autopilot' && id === 'new' ? <NewRunPage options={options} /> : page === 'autopilot' && id ? <RunPage key={id} id={id} options={options} /> : page === 'autopilot' ? <AutopilotPage options={options} /> : page === 'films' && id === 'new' ? <NewFilmPage options={options} /> : page === 'films' && id ? <EditorPage key={id} id={id} options={options} /> : page === 'films' ? <FilmsPage options={options} /> : page === 'clients' && id ? <ClientPage key={id} id={id} options={options} /> : page === 'clients' ? <ClientsPage options={options} /> : page === 'solutions' ? <SolutionsPage options={options} /> : page === 'campaigns' && id && id !== 'new' ? <CampaignPage key={id} id={id} options={options} /> : page === 'campaigns' ? <CampaignsPage key={hash} options={options} fresh={id === 'new'} /> : page === 'calendar' ? <CalendarPage options={options} /> : page === 'results' ? <ResultsPage /> : page === 'brand' ? <BrandPage options={options} /> : page === 'connect' ? <ConnectPage options={options} /> : <HomePage options={options} />}</>;
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

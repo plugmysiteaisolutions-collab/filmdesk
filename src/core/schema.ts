@@ -13,12 +13,16 @@ export const Brand = z.object({
   voice: line(300).default('Plain, friendly and direct.'),
   offer: line(300).default(''),
   action: line(120).default(''),
+  /** The last line of every ad, with *stars* around the words to highlight. */
+  tagline: line(80).default(''),
   /** Facts the business can back up. Scripts may only claim what is in here. */
   proof: z.array(line(240)).max(20).default([]),
   avoid: line(300).default(''),
   colors: z.object({ ink: hex, paper: hex, primary: hex, accent: hex })
     .default({ ink: '#0f172a', paper: '#f6f7f3', primary: '#0b543b', accent: '#a3e635' }),
   logo: z.string().default(''),
+  /** Uploaded pictures of a website and of a product screen. Films show them in the laptop and on the monitor, with the note under the headline. */
+  screens: z.object({ site: z.string().default(''), app: z.string().default(''), note: line(70).default('') }).default({ site: '', app: '', note: '' }),
   font: z.enum(['outfit', 'anton', 'montserrat', 'inter']).default('outfit'),
 });
 export type Brand = z.infer<typeof Brand>;

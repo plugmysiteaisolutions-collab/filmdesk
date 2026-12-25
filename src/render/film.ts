@@ -6,15 +6,13 @@ import { pathToFileURL } from 'node:url';
 import { buildSync } from 'esbuild';
 import { chromium, type Page } from 'playwright-core';
 import { format, type Format } from '../core/formats.ts';
+import type { Look } from '../core/looks.ts';
 import type { Brand, Film, Scene } from '../core/schema.ts';
 import { blend, contrast, palette, pieces, sceneHtml, STAGE_CSS, windowBox, zones } from './stage.ts';
 import { flights } from './flights.ts';
 import { writeScore } from './score.ts';
 
-/** immersive is 3D with a camera that never stops, and pieces that leave the picture. */
-export const LOOKS = ['immersive', '3d', 'motion'] as const;
-export type Look = (typeof LOOKS)[number];
-export type RenderJob = { film: Film; brand: Brand; format: string; look: Look; quality: 'storyboard' | 'draft' | 'final' | '4k'; music: boolean; dir: string; asset: (id: string) => { path: string; type: string } };
+export type RenderJob = { film: Film; brand: Brand; format: string; look: Look; quality: 'storyboard' | 'draft' | 'final' | '4k'; music: boolean; dir: string; /** True when finished frames should stay, so the next start continues from them. */ keep?: () => boolean; asset: (id: string) => { path: string; type: string } };
 export type Report = (done: number, total: number, note: string) => void;
 const FPS = 24, root = resolve(import.meta.dirname, '../..');
 
@@ -107,5 +105,5 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
       }
     }
     enc.stdin.end(); await finished; if (gone) throw gone; files.push(video, ...(existsSync(join(dir, 'cover.jpg')) ? ['cover.jpg'] : [])); return files;
-  } finally { signal.removeEventListener('abort', quit); ff?.kill(); await browser.close().catch(() => {}); if (process.env.STUDIO_KEEP_WORK !== '1') rmSync(tmp, { recursive: true, force: true }); }
+  } finally { signal.removeEventListener('abort', quit); ff?.kill(); await browser.close().catch(() => {}); if (process.env.STUDIO_KEEP_WORK !== '1' && !job.keep?.()) rmSync(tmp, { recursive: true, force: true }); }
 }

@@ -69,6 +69,14 @@ export async function reviseScene(model: LanguageModel, brand: Brand, film: Film
   return Scene.parse({ ...scene, headline: cut(n.headline, 140), sub: cut(n.sub, 160), voice: cut(n.voice, 400), visual: n.visual, items: n.items.slice(0, 18).map((x) => cut(x, 160)), tone: n.tone });
 }
 
+/** Rewrites the words of a drafted ad. The order, pictures and number of scenes stay, because the draft follows a proven shape. */
+export async function writeAd(model: LanguageModel, brand: Brand, film: Film, request: string): Promise<Film> {
+  const got = await ask(model, z.object({ scenes: z.array(z.object({ headline: z.string(), sub: z.string(), voice: z.string(), items: z.array(z.string()) })), hooks: z.array(z.string()), caption: z.string(), hashtags: z.array(z.string()) }), [about(brand), tag('brief', film.brief), tag('draft', film.scenes.map((s, i) => ({ number: i + 1, role: s.role, seconds: s.seconds, picture: VISUALS[s.visual], headline: s.headline, sub: s.sub, items: s.items }))), tag('request', request),
+    `Rewrite the words of this ad to follow the request. Return exactly ${film.scenes.length} scenes in the same order, for the same pictures, with the same number of items in each. Headline up to 48 characters, sub up to 60, each item up to 40. Keep a line that already works. Also give 5 other opening lines to test, a post caption under 600 characters that ends with the action, and up to 6 specific hashtags without the # sign.`].join('\n\n'));
+  const scenes = film.scenes.map((s, i): Scene => { const n = got.scenes[i]; return n?.headline.trim() ? { ...s, headline: cut(n.headline, 140), sub: cut(n.sub, 160), voice: cut(n.voice, 400), items: n.items.length === s.items.length ? n.items.map((x) => cut(x, 160)) : s.items } : s; });
+  return { ...film, scenes, hooks: got.hooks.slice(0, 8).map((h) => cut(h, 140)), caption: cut(got.caption, 2200) || film.caption, hashtags: got.hashtags.slice(0, 15).map((h) => cut(h.replace(/^#/, '').replace(/\s/g, ''), 40)).filter(Boolean) };
+}
+
 const CampaignOut = z.object({ message: z.string(), page: z.object({ headline: z.string(), intro: z.string(), points: z.array(z.string()), action: z.string() }), emails: z.array(z.object({ subject: z.string(), body: z.string() })), posts: z.array(z.string()), ads: z.array(z.object({ headline: z.string(), text: z.string() })), call: z.array(z.string()) });
 /** Rewrites a drafted campaign for one kind of customer. Days, solutions and the number of pieces stay as drafted. */
 export async function writeCampaign(model: LanguageModel, brand: Brand, base: Campaign): Promise<Campaign> {

@@ -11,6 +11,23 @@ R, S, CORNER = math.radians, None, .045
 COL, KIND, TEX, TOTAL, DEEP = J['colors'], J['visual'], J['textures'], J['seconds'], J.get('immersive', False)
 
 
+def use_gpu():
+    """Uses a graphics card when there is one, which is many times faster. Otherwise the processor does the work."""
+    try:
+        prefs = bpy.context.preferences.addons['cycles'].preferences
+    except KeyError:
+        return
+    for kind in ('OPTIX', 'CUDA', 'METAL', 'HIP', 'ONEAPI'):
+        try:
+            prefs.compute_device_type = kind; prefs.get_devices()
+        except TypeError:
+            continue
+        cards = [d for d in prefs.devices if d.type == kind]
+        if cards:
+            for d in prefs.devices: d.use = d in cards
+            S.cycles.device = 'GPU'; print('GPU', kind, flush=True); return
+
+
 def reset():
     global S
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -26,6 +43,7 @@ def reset():
     c.denoising_input_passes = 'RGB_ALBEDO_NORMAL'
     c.denoising_quality, c.denoising_prefilter = 'BALANCED', 'FAST'
     c.max_bounces, c.diffuse_bounces = 4, 2
+    use_gpu()
 
 
 def linear(h):

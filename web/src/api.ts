@@ -9,10 +9,15 @@ import type { Campaign, CampaignAsk } from '../../src/core/campaign.ts';
 import type { Client, Deal, GrowthPlan, pipeline, Stage } from '../../src/core/growth.ts';
 import type { Area, QUESTIONS, Size, Solution } from '../../src/core/solutions.ts';
 import type { Growth } from '../../src/server/growth.ts';
+import type { Autopilot } from '../../src/server/autopilot.ts';
+import type { Hook } from '../../src/server/hooks.ts';
+import type { Weekly } from '../../src/core/autopilot.ts';
 import type { Structure } from '../../src/core/structures.ts';
 import type { Asset, Render, Studio } from '../../src/server/service.ts';
 
 export type { Area, Campaign, CampaignAsk, Client, Deal, GrowthPlan, Size, Solution, Stage };
+export type RunView = ReturnType<Autopilot['get']>;
+export type RunsPage = { runs: RunView[]; weekly: ReturnType<Autopilot['weekly']>; starter: Weekly; hook: Hook | null };
 export type ClientView = ReturnType<Growth['client']>;
 export type Pipeline = ReturnType<typeof pipeline> & { clients: Deal[]; check: { on: boolean; link: string } };
 export type { Asset, Brand, Check, Film, Format, PlanItem, Post, Result, Saved, Structure };

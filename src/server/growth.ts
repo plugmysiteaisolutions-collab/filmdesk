@@ -2,10 +2,10 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { writeCampaign } from '../ai/write.ts';
 import { Campaign, CampaignAsk, draftCampaign } from '../core/campaign.ts';
-import { draftFilm } from '../core/draft.ts';
+import { adFilm } from '../core/ad.ts';
 import { assess, Client, type Deal, draftGrowthPlan, GrowthPlan, pipeline, planTotals, type PlanState } from '../core/growth.ts';
-import { type Brand, Brief, Post, type Saved, Scene } from '../core/schema.ts';
-import { AREAS, solution } from '../core/solutions.ts';
+import { Post, type Saved } from '../core/schema.ts';
+import { solution } from '../core/solutions.ts';
 import { type Studio, UserError } from './service.ts';
 
 type StoredPlan = GrowthPlan & PlanState;
@@ -17,7 +17,7 @@ export class Growth {
   constructor(private studio: Studio) {}
   private get store() { return this.studio.store; }
   private must<T>(x: T | null | undefined, what: string): T { if (!x) throw new UserError(`We could not find that ${what}.`, 404); return x; }
-  private brand(ws: string) { const b = this.store.get<Brand>(ws, 'brand', 'main'); if (!b) throw new UserError('Set up your company profile first.'); return b; }
+  private brand(ws: string) { const b = this.studio.brand(ws); if (!b) throw new UserError('Set up your company profile first.'); return b; }
 
   // Clients
   private stored(ws: string, id: string) { return this.store.get<StoredPlan>(ws, 'plan', id); }
@@ -74,10 +74,8 @@ export class Growth {
   /** A film for the campaign, on the marketing ad story, showing the chosen solutions. */
   campaignFilm(ws: string, id: string) {
     const c = this.campaign(ws, id), brand = this.brand(ws); if (c.filmId && this.store.get(ws, 'film', c.filmId)) return { filmId: c.filmId };
-    const picked = c.ask.solutions.map(solution).filter((x) => !!x), film = draftFilm({ ...brand, what: picked.length > 1 ? picked.map((s) => s.name).join(', ') : brand.what }, Brief.parse({ structure: 'marketing-ad', seconds: 45, goal: 'leads', formats: ['reel'], topic: c.name, offer: c.ask.offer, action: c.page.action }));
-    const at = film.scenes.findIndex((s) => s.role === 'Demo'); if (at >= 0) film.scenes[at] = Scene.parse({ ...film.scenes[at], headline: `${AREAS[picked[0]!.area].name.replace(/ (\S+)$/, ' *$1*')}`, sub: picked[0]!.outcome });
-    const claim = film.scenes.findIndex((s) => s.role === 'Bold claim'); if (claim >= 0) film.scenes[claim] = Scene.parse({ ...film.scenes[claim], headline: picked[0]!.outcome, voice: picked[0]!.outcome });
-    const saved = this.studio.saveNewFilm(ws, { ...film, title: c.name, caption: c.posts[0] ?? film.caption }); this.store.put(ws, 'campaign', id, Campaign.parse({ ...c, filmId: saved.id })); return { filmId: saved.id };
+    const film = adFilm(brand, { name: c.name, size: c.ask.size, solutions: c.ask.solutions, offer: c.ask.offer, action: c.page.action, caption: c.posts[0] ?? '', length: 'full', formats: ['reel'], turn: 0 });
+    const saved = this.studio.saveNewFilm(ws, film); this.store.put(ws, 'campaign', id, Campaign.parse({ ...c, filmId: saved.id })); return { filmId: saved.id };
   }
   /** Puts the campaign's posts on the calendar, two a week. Nothing is published. */
   schedule(ws: string, id: string, data: unknown) {

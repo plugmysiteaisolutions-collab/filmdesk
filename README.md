@@ -14,6 +14,7 @@ It works with Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Grok, Groq,
 | **Growth check** | A public page. A business picks its size, answers a few questions, sees where it stands, and lands in your clients. |
 | **Growth plans** | A phased plan with prices, built from the client's answers. Share it as a link and they can accept it there. Nothing is charged. |
 | **Solutions** | 37 services in six areas, matched to five sizes: starting out, small, growing, multi-location and enterprise. |
+| **Autopilot** | One idea goes in. The message, script, checks, storyboard, video, captions and calendar come out. It stops at the storyboard for your OK, and it can start a new film by itself every week. |
 | **Campaigns** | One goal becomes a landing page, emails, posts, ads, call notes and a film, then goes on the calendar. |
 | **Films** | 18 story types and 12 formats. You get a full script, pictures, voice lines, captions and other opening lines to test. |
 | **Editor** | A live preview that is drawn by the same code as the motion render. Change words, pictures, order and timing, or ask AI to rewrite one scene. |
@@ -22,7 +23,7 @@ It works with Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Grok, Groq,
 | **Calendar** | A posting plan for 18 trades, with busy seasons. Each post can have a short link that counts clicks. |
 | **Results** | Record numbers or import a CSV. It compares you with your own past posts, and says so when there is too little data. |
 | **Company** | Reads a website to suggest your details, and checks 11 marketing basics on it. |
-| **Connect** | An MCP server with 26 tools, so Claude or another assistant can run the studio. |
+| **Connect** | An MCP server with 33 tools, so Claude or another assistant can run the studio. |
 
 ## Start
 
@@ -57,7 +58,25 @@ uv venv --python 3.13 .venv-blender
 uv pip install --python .venv-blender/bin/python bpy==5.3.1
 ```
 
-3D is slow without a graphics card. On a 4-core server, one animated 1080p scene took about seven minutes, and a 12-second draft took just over one minute. A 50-second immersive film at 1080p took about an hour. Set `STUDIO_KEEP_WORK=1` to keep finished frames, so a stopped render picks up where it left off. The motion look needs no Blender and is much faster.
+A graphics card is used when Blender finds one (NVIDIA, AMD, Intel, or Apple). That part has not been tested yet. 3D is slow without one. On a 4-core server, one animated 1080p scene took about seven minutes, and a 12-second draft took just over one minute. A 50-second immersive film at 1080p took about an hour. Set `STUDIO_KEEP_WORK=1` to keep finished frames, if you render from a script of your own. The motion look needs no Blender and is much faster.
+
+## Autopilot
+
+Open **Autopilot** and choose **New run**. Pick who the film is for and what you offer them. Every other choice has a default: a 40 to 60 second ad, immersive 3D, 4K, with music.
+
+1. **Message:** a landing page, emails, posts and ads for that customer.
+2. **Script:** the launch ad order (hype, credibility, bold claim, premise, problem, demo, objections, outro), with a demo scene for each area you picked.
+3. **Check:** fixes reading time and length, and stops for you if a claim is not in your facts.
+4. **Storyboard:** one finished picture for each scene.
+5. **Your OK:** approve it, edit the script, or say what to change if an AI model is connected.
+6. **Video:** in up to three shapes.
+7. **Calendar:** posts with captions and tracked links.
+
+A run saves after every step. If the computer restarts, it carries on, and a half-made video continues from its last frame. Nothing is published by the studio.
+
+**Every week.** Set a day, a time and a list of topics. The studio has to be running at some point after that time.
+
+**n8n, Zapier, Make or a script.** Save a webhook address on the Autopilot page. It gets `run.review`, `run.done` and `run.failed` messages with captions, dates and file links that work for a week. Check the `x-plug-signature` header, which is `sha256=` and the HMAC-SHA256 of the body with your secret. To start a run, send `POST /api/runs` with an access key. For cloud tools, the studio needs a public address, set as `PUBLIC_URL`.
 
 ## Use it from Claude or another assistant
 
@@ -119,6 +138,6 @@ To add a story, add an entry to `src/core/structures.ts`. To add a trade, use `s
 ## Not built yet
 
 - Customer sign-up, passwords, team roles and billing. Access is by key.
-- Posting to Instagram, TikTok and others, and reading their numbers automatically. Each needs an approved developer app.
+- Posting to Instagram, TikTok and others, and reading their numbers automatically. Each needs an approved developer app. Until then, a webhook can hand finished films to a tool that posts.
 - Recorded voiceover. Scripts and subtitles are ready for one.
 - Checking the look of customer photos or footage.

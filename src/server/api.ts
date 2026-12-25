@@ -14,6 +14,7 @@ import { PROVIDERS } from '../ai/provider.ts';
 import { AiError } from '../ai/write.ts';
 import { FORMATS } from '../core/formats.ts';
 import { INDUSTRIES } from '../core/industries.ts';
+import { STEPS } from '../core/autopilot.ts';
 import { VISUALS } from '../core/schema.ts';
 import { AREAS, QUESTIONS, SIZES, SOLUTIONS } from '../core/solutions.ts';
 import { STAGES } from '../core/growth.ts';
@@ -60,6 +61,9 @@ export function api(studio: Studio, webDir = resolve('web/dist')) {
 
   // Tracked links
   app.get('/l/:code', (c) => { const person = !/bot|crawl|spider|preview|facebookexternalhit|slack|whatsapp|curl/i.test(c.req.header('user-agent') ?? 'bot'); const to = store.follow(c.req.param('code'), person && c.req.method === 'GET'); return to ? new Response(null, { status: 302, headers: { location: to, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } }) : c.text('This link has ended.', 404); });
+
+  // Files for connected tools: a signed link opens one file for a week
+  app.get('/files/:ws/:render/:file', (c) => { const { ws, render, file } = c.req.param(); if (!studio.hooks.opens(ws, render, file, c.req.query('until') ?? '', c.req.query('sig') ?? '')) return c.text('This link has expired.', 404); return sendFile(c, studio.renderFile(ws, render, file), { 'cache-control': 'private, max-age=3600', 'x-robots-tag': 'noindex' }); });
 
   // Pages for customers. Sends count as tries, so one visitor cannot flood the pipeline.
   publicPages(app as never, studio, new Tries(8, 10 * 60_000), who as never);
@@ -129,7 +133,7 @@ export function api(studio: Studio, webDir = resolve('web/dist')) {
   a.use(bodyLimit({ maxSize: 2_000_000 }));
   const body = async (c: Context<Env>) => (await c.req.json()) as Record<string, unknown>;
   a.post('/logout', (c) => { const t = getCookie(c, 'studio'); if (t) store.endSession(t); deleteCookie(c, 'studio', { path: '/' }); return c.json({ ok: true }); });
-  a.get('/options', (c) => c.json({ structures: STRUCTURES, formats: FORMATS, visuals: VISUALS, industries: INDUSTRIES.map(({ id, name }) => ({ id, name })), areas: AREAS, sizes: SIZES, solutions: SOLUTIONS, questions: QUESTIONS, stages: STAGES, providers: PROVIDERS, mcp: `${base}/mcp` }));
+  a.get('/options', (c) => c.json({ steps: STEPS, structures: STRUCTURES, formats: FORMATS, visuals: VISUALS, industries: INDUSTRIES.map(({ id, name }) => ({ id, name })), areas: AREAS, sizes: SIZES, solutions: SOLUTIONS, questions: QUESTIONS, stages: STAGES, providers: PROVIDERS, mcp: `${base}/mcp` }));
   a.get('/home', (c) => c.json(studio.home(c.get('ws'))));
   a.get('/brand', (c) => c.json(studio.brand(c.get('ws'))));
   a.put('/brand', async (c) => c.json(studio.saveBrand(c.get('ws'), await body(c))));
@@ -151,6 +155,16 @@ export function api(studio: Studio, webDir = resolve('web/dist')) {
   a.delete('/campaigns/:id', (c) => { g.removeCampaign(c.get('ws'), c.req.param('id')); return c.json({ ok: true }); });
   a.post('/campaigns/:id/film', (c) => c.json(g.campaignFilm(c.get('ws'), c.req.param('id'))));
   a.post('/campaigns/:id/schedule', async (c) => c.json(g.schedule(c.get('ws'), c.req.param('id'), await body(c))));
+  const p = studio.autopilot;
+  a.get('/runs', (c) => c.json({ runs: p.list(c.get('ws')), weekly: p.weekly(c.get('ws')), starter: p.starter(), hook: studio.hooks.get(c.get('ws')) }));
+  a.post('/runs', async (c) => c.json(p.start(c.get('ws'), await body(c))));
+  a.get('/runs/:id', (c) => c.json(p.get(c.get('ws'), c.req.param('id'))));
+  a.delete('/runs/:id', (c) => { p.remove(c.get('ws'), c.req.param('id')); return c.json({ ok: true }); });
+  a.post('/runs/:id/redo', async (c) => c.json(await p.redo(c.get('ws'), c.req.param('id'), z.string().max(1000).default('').parse((await body(c)).request))));
+  a.post('/runs/:id/:do', (c) => { const run = { approve: p.approve, retry: p.retry, stop: p.stop }[c.req.param('do')]; if (!run) throw new UserError('There is nothing here.', 404); return c.json(run.call(p, c.get('ws'), c.req.param('id'))); });
+  a.put('/weekly', async (c) => c.json(p.saveWeekly(c.get('ws'), await body(c))));
+  a.put('/hook', async (c) => c.json(studio.hooks.save(c.get('ws'), z.string().max(1000).parse((await body(c)).url))));
+  a.post('/hook/test', async (c) => { await studio.hooks.send(c.get('ws'), 'test', { note: 'Plug Studio can reach this address.' }); return c.json(studio.hooks.get(c.get('ws'))); });
   a.get('/films', (c) => c.json(studio.films(c.get('ws')).map((f) => ({ ...f, score: studio.review(c.get('ws'), f).score }))));
   a.post('/films', async (c) => { const { ai, ...brief } = await body(c); return c.json(await studio.createFilm(c.get('ws'), brief, ai !== false)); });
   a.get('/films/:id', (c) => { const film = studio.film(c.get('ws'), c.req.param('id')); return c.json({ film, ...studio.review(c.get('ws'), film) }); });

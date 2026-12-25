@@ -13,7 +13,9 @@ import { Brand, Brief, Film, Post, Result, type Saved } from '../core/schema.ts'
 import { checkSite, readSite, type SiteReport } from '../core/sitecheck.ts';
 import { STRUCTURES, structure } from '../core/structures.ts';
 import { Growth } from './growth.ts';
-import { LOOKS } from '../render/film.ts';
+import { LOOKS } from '../core/looks.ts';
+import { Autopilot } from './autopilot.ts';
+import { Hooks } from './hooks.ts';
 import type { Store } from './db.ts';
 
 /** A message that is safe and useful to show to the person. */
@@ -22,8 +24,8 @@ export class UserError extends Error { constructor(message: string, readonly sta
 export type Asset = { name: string; type: string; ext: string; size: number };
 export const RenderAsk = z.object({ filmId: z.string(), format: z.string(), look: z.enum(LOOKS).default('3d'), quality: z.enum(['storyboard', 'draft', 'final', '4k']).default('draft'), music: z.boolean().default(true) });
 export type RenderAsk = z.infer<typeof RenderAsk>;
-export type Render = RenderAsk & { title: string; status: 'waiting' | 'running' | 'done' | 'failed' | 'stopped'; done: number; total: number; note: string; files: string[]; created: string; film: Film; brand: Brand };
-export type Renderer = { start(ws: string, id: string): void; stop(ws: string, id: string): void; has3d: boolean };
+export type Render = RenderAsk & { title: string; status: 'waiting' | 'running' | 'done' | 'failed' | 'stopped'; done: number; total: number; note: string; left?: number; tries?: number; files: string[]; created: string; film: Film; brand: Brand };
+export type Renderer = { start(ws: string, id: string): void; stop(ws: string, id: string): void; close(): Promise<void>; has3d: boolean };
 type Settings = { provider: string; model: string; key: string };
 
 export const PlanAsk = z.object({ start: z.iso.date(), weeks: z.number().int().min(1).max(12).default(4), perWeek: z.number().int().min(1).max(7).default(3), channels: Post.shape.channel.array().min(1).max(10).default(['instagram', 'facebook', 'google']) });
@@ -40,14 +42,14 @@ const SNIFF: Array<[ext: string, type: string, test: (b: Buffer) => boolean]> = 
 
 /** Everything the platform can do for one workspace. The web app, the API and the MCP server all call this. */
 export class Studio {
-  renderer?: Renderer; readonly growth = new Growth(this);
+  renderer?: Renderer; readonly growth = new Growth(this); readonly hooks = new Hooks(this); readonly autopilot = new Autopilot(this);
   constructor(readonly store: Store, readonly publicUrl: string) {}
 
   private must<T>(x: T | null, what: string): T { if (!x) throw new UserError(`We could not find that ${what}.`, 404); return x; }
   private limit(ws: string, what: string, n: number, text: string) { if (!this.store.spend(ws, what, n)) throw new UserError(text, 429); }
 
   // Brand
-  brand(ws: string) { return this.store.get<Brand>(ws, 'brand', 'main'); }
+  brand(ws: string) { const b = this.store.get<Brand>(ws, 'brand', 'main'); return b && { ...b, ...Brand.parse(b) }; }
   private needBrand(ws: string) { const b = this.brand(ws); if (!b) throw new UserError('Set up your brand first, so films use your facts, colors and voice.'); return b; }
   saveBrand(ws: string, data: unknown) { return this.store.put(ws, 'brand', 'main', Brand.parse(data)); }
 
@@ -179,7 +181,8 @@ export class Studio {
     const id = randomUUID(); mkdirSync(join(this.store.dir, 'files', ws), { recursive: true }); writeFileSync(this.assetPath(ws, id, kind[0]), body);
     return this.store.put<Asset>(ws, 'asset', id, { name: name.replace(/[^\w .()-]/g, '_').slice(0, 120) || 'file', type: kind[1], ext: kind[0], size: body.length });
   }
-  removeAsset(ws: string, id: string) { const a = this.asset(ws, id); this.store.remove(ws, 'asset', id); rmSync(a.path, { force: true }); }
+  removeAsset(ws: string, id: string) { const a = this.asset(ws, id); this.store.remove(ws, 'asset', id); rmSync(a.path, { force: true });
+    const b = this.brand(ws); if (b && [b.logo, b.screens.site, b.screens.app].includes(id)) { const off = (x: string) => (x === id ? '' : x); this.saveBrand(ws, { ...b, logo: off(b.logo), screens: { ...b.screens, site: off(b.screens.site), app: off(b.screens.app) } }); } }
 
   // Rendering
   rendersFor(ws: string, filmId?: string) { return this.store.list<Render>(ws, 'render').filter((r) => !filmId || r.filmId === filmId).sort((a, b) => b.created.localeCompare(a.created)).map(({ film: _f, brand: _b, ...r }) => r); }
@@ -201,7 +204,7 @@ export class Studio {
 
   home(ws: string) {
     const today = new Date().toISOString().slice(0, 10), posts = this.posts(ws), a = this.analysis(ws);
-    return { brand: !!this.brand(ws), ai: this.ai(ws), has3d: !!this.renderer?.has3d, canRender: !!this.renderer, films: this.films(ws).length, next: posts.filter((p) => p.date >= today && p.status !== 'posted').slice(0, 5), late: posts.filter((p) => p.date < today && p.status === 'planned').length, totals: a.totals, findings: a.findings.slice(0, 4), site: this.site(ws), pipeline: this.growth.pipeline(ws), clients: this.growth.clients(ws).length, campaigns: this.growth.campaigns(ws).length, check: this.growth.check(ws) };
+    return { brand: !!this.brand(ws), ai: this.ai(ws), has3d: !!this.renderer?.has3d, canRender: !!this.renderer, films: this.films(ws).length, next: posts.filter((p) => p.date >= today && p.status !== 'posted').slice(0, 5), late: posts.filter((p) => p.date < today && p.status === 'planned').length, totals: a.totals, findings: a.findings.slice(0, 4), site: this.site(ws), pipeline: this.growth.pipeline(ws), clients: this.growth.clients(ws).length, campaigns: this.growth.campaigns(ws).length, check: this.growth.check(ws), waiting: this.autopilot.list(ws).filter((r) => r.status === 'review').map((r) => ({ id: r.id, name: r.name, note: r.note })) };
   }
 }
 export { AiError };

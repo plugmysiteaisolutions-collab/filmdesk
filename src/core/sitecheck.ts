@@ -12,6 +12,13 @@ const badV6 = new BlockList(); for (const [net, bits] of [['2001::', 23], ['2001
 export const isPublic = (ip: string) => isIP(ip) === 4 ? !blocked.check(ip) : isIP(ip) === 6 ? globalV6.check(ip, 'ipv6') && !badV6.check(ip, 'ipv6') : false;
 
 export class SiteError extends Error {}
+/** Looks up a host and refuses it unless every address is public. */
+export const publicLookup: NonNullable<http.RequestOptions['lookup']> = (host, opts, cb) => dnsLookup(host, { ...opts, all: true }, (err, found) => {
+  const list = found as LookupAddress[];
+  if (err) return cb(err, '', 4);
+  if (!list.length || list.some((a) => !isPublic(a.address))) return cb(new SiteError('That address is not on the public internet.'), '', 4);
+  return (opts as { all?: boolean }).all ? (cb as unknown as (e: null, a: LookupAddress[]) => void)(null, list) : cb(null, list[0]!.address, list[0]!.family);
+});
 const MAX = 2_000_000;
 
 /** The address is checked inside the connection's own lookup, so it cannot change between the check and the request. */
@@ -25,12 +32,7 @@ export function fetchPublic(raw: string, hops = 0): Promise<{ url: string; html:
   return new Promise((resolve, reject) => {
     const req = (url.protocol === 'https:' ? https : http).get(url, {
       headers: { 'user-agent': 'PlugStudio site check', accept: 'text/html,application/xhtml+xml', 'accept-encoding': 'identity' }, signal: AbortSignal.timeout(12_000),
-      lookup: (host, opts, cb) => dnsLookup(host, { ...opts, all: true }, (err, found) => {
-        const list = found as LookupAddress[];
-        if (err) return cb(err, '', 4);
-        if (!list.length || list.some((a) => !isPublic(a.address))) return cb(new SiteError('That address is not on the public internet.'), '', 4);
-        return (opts as { all?: boolean }).all ? (cb as unknown as (e: null, a: LookupAddress[]) => void)(null, list) : cb(null, list[0]!.address, list[0]!.family);
-      }),
+      lookup: publicLookup,
     }, (res) => {
       const code = res.statusCode ?? 0, to = res.headers.location;
       if (code >= 300 && code < 400 && to) { res.destroy(); if (hops >= 4) return reject(new SiteError('That site redirects too many times.')); return fetchPublic(new URL(to, url).href, hops + 1).then(resolve, reject); }

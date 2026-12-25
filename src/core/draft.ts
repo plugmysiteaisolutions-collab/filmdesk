@@ -38,7 +38,7 @@ export function draftFilm(brand: Brand, brief: Brief): Film {
     const headline = clip(fill(beat.headline, map), 140), sub = clip(fill(beat.sub ?? '', map), 160);
     return {
       id: `s${n + 1}`, role: beat.role, headline, sub, voice: [plain(headline), sub].filter(Boolean).join(' '),
-      seconds: Math.max(1, Math.round((brief.seconds * beat.weight * 2) / total) / 2), visual, items: items.map((s) => clip(s, 160)), assets: [], tone: beat.tone,
+      seconds: Math.max(1, Math.round((brief.seconds * beat.weight * 2) / total) / 2), visual, items: items.map((s) => clip(s, 160)), assets: [visual === 'website' ? brand.screens.site : visual === 'dashboard' ? brand.screens.app : ''].filter(Boolean), tone: beat.tone,
     };
   });
   // People decide in the first seconds, so a long opening gives its extra time to the rest of the film.
