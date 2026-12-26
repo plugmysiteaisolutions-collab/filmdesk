@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
-import { DEMOS, forBudget, Make, makeBrand, makeFilm, STORIES, story } from '../../../src/core/shop.ts';
+import { DEMOS, forBudget, Make, makeBrand, makeFilm, STORIES, story, WHY } from '../../../src/core/shop.ts';
 import { format } from '../../../src/core/formats.ts';
 import { Player } from '../Preview.tsx';
 import { calm, demo, useInfo } from './api.ts';
 import { BudgetSlider, Packages, Plans } from './Budget.tsx';
 import { startFrom } from './draft.ts';
 
-const WHY: Record<string, string> = { Hype: 'A moment they know, so they stop scrolling.', Credibility: 'One fact you can prove.', 'Bold claim': 'Your promise, in one line.', Premise: 'How it works, in three steps.', Problem: 'What their day is like without you.', Demo: 'What you do, shown at work.', Objections: 'The doubt they would not say out loud.', Outro: 'Your name and one thing to do.' };
 const Clip = ({ id, label }: { id: string; label: string }) => <video src={demo(id, 'clip.mp4')} poster={demo(id, '1.jpg')} muted loop playsInline autoPlay={!calm()} aria-label={label} />;
 
 export function HomePage() {

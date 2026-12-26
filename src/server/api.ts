@@ -57,6 +57,8 @@ export function customerSite(app: ReturnType<typeof api>) {
 
 export function api(studio: Studio, webDir = resolve('web/dist'), personal?: Personal) {
   const app = new Hono<Env>(), { store } = studio, tries = new Tries(12, 10 * 60_000), secure = studio.publicUrl.startsWith('https:');
+  // Cookies ignore ports, so two studios on one computer would sign each other out without their own names.
+  const COOKIE = `studio${new URL(studio.publicUrl).port}`;
   const who = (c: Context<Env>) => (process.env.TRUST_PROXY === '1' && c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim()) || c.env?.incoming?.socket.remoteAddress || 'local';
   const signIn = (c: Context<Env>, key: string) => { if (tries.blocked(who(c))) throw new UserError('Too many tries. Wait ten minutes and try again.', 429); const ws = store.byKey(key.trim()); if (!ws) tries.miss(who(c)); return ws; };
   const problem = (e: Error) => e instanceof z.ZodError ? { status: 400 as const, error: e.issues.map((i) => `${i.path.length ? `${i.path.join('.')}: ` : ''}${i.message}`).join('. ') }
@@ -150,10 +152,10 @@ export function api(studio: Studio, webDir = resolve('web/dist'), personal?: Per
   a.use((c, next) => (bearer(c) ? next() : sameSite(c, next)));
   a.post('/login', bodyLimit({ maxSize: 2000 }), async (c) => {
     const { key } = z.object({ key: z.string().max(200) }).parse(await c.req.json()); if (!signIn(c, key)) throw new UserError('That key does not match. Check it and try again.');
-    setCookie(c, 'studio', store.createSession(key.trim()), { httpOnly: true, sameSite: 'Strict', secure, path: '/', maxAge: 30 * 86400 }); return c.json({ ok: true });
+    setCookie(c, COOKIE, store.createSession(key.trim()), { httpOnly: true, sameSite: 'Strict', secure, path: '/', maxAge: 30 * 86400 }); return c.json({ ok: true });
   });
   a.use(async (c, next) => {
-    const key = bearer(c), cookie = getCookie(c, 'studio'), ws = key ? signIn(c, key) : cookie ? store.bySession(cookie) : undefined;
+    const key = bearer(c), cookie = getCookie(c, COOKIE), ws = key ? signIn(c, key) : cookie ? store.bySession(cookie) : undefined;
     if (!ws) return c.json({ error: 'Sign in with your access key.' }, 401);
     // The browser form check above only covers form posts, so JSON writes must say they are JSON.
     if (!key && !['GET', 'HEAD'].includes(c.req.method) && !/^(application\/json|application\/octet-stream)/.test(c.req.header('content-type') ?? '')) return c.json({ error: 'Send JSON.' }, 415);
@@ -162,7 +164,7 @@ export function api(studio: Studio, webDir = resolve('web/dist'), personal?: Per
   a.post('/assets', bodyLimit({ maxSize: 300_000_000, onError: () => { throw new UserError('Files can be up to 300 MB.'); } }), async (c) => c.json(studio.addAsset(c.get('ws'), c.req.query('name') ?? 'file', Buffer.from(await c.req.arrayBuffer()))));
   a.use(bodyLimit({ maxSize: 2_000_000 }));
   const body = async (c: Context<Env>) => (await c.req.json()) as Record<string, unknown>;
-  a.post('/logout', (c) => { const t = getCookie(c, 'studio'); if (t) store.endSession(t); deleteCookie(c, 'studio', { path: '/' }); return c.json({ ok: true }); });
+  a.post('/logout', (c) => { const t = getCookie(c, COOKIE); if (t) store.endSession(t); deleteCookie(c, COOKIE, { path: '/' }); return c.json({ ok: true }); });
   // Personal automation runs commands on this computer, so only the first workspace, from this computer, can reach it.
   const mine = (c: Context<Env>) => {
     const host = (c.req.header('host') ?? new URL(c.req.url).host).replace(/:\d+$/, '');
@@ -222,6 +224,7 @@ export function api(studio: Studio, webDir = resolve('web/dist'), personal?: Per
   a.post('/shop/:code/:do', (c) => { const run = { board: d.board, paid: d.paid, again: d.again, deliver: d.deliver, close: d.close }[c.req.param('do')]; if (!run) throw new UserError('There is nothing here.', 404); return c.json(run.call(d, c.get('ws'), c.req.param('code'))); });
   a.get('/films', (c) => c.json(studio.films(c.get('ws')).map((f) => ({ ...f, score: studio.review(c.get('ws'), f).score }))));
   a.post('/films', async (c) => { const { ai, ...brief } = await body(c); return c.json(await studio.createFilm(c.get('ws'), brief, ai !== false)); });
+  a.post('/films/from-story', async (c) => c.json(studio.createFromStory(c.get('ws'), String((await body(c)).story ?? ''))));
   a.get('/films/:id', (c) => { const film = studio.film(c.get('ws'), c.req.param('id')); return c.json({ film, ...studio.review(c.get('ws'), film) }); });
   a.put('/films/:id', async (c) => { const { version, ...d } = await body(c), film = studio.saveFilm(c.get('ws'), c.req.param('id'), d, z.number().optional().parse(version)); return c.json({ film, ...studio.review(c.get('ws'), film) }); });
   a.delete('/films/:id', (c) => { studio.removeFilm(c.get('ws'), c.req.param('id')); return c.json({ ok: true }); });

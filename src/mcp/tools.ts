@@ -52,6 +52,7 @@ export function mcpServer(studio: Studio, ws: string) {
   tool('check_website', 'Check a public website for marketing basics and return what to fix.', { url: z.string() }, { open: true }, async (a) => { const { text: _, ...r } = await studio.checkWebsite(ws, a.url); return r; });
   tool('list_films', 'All films with their status.', {}, { read: true }, () => studio.films(ws).map((f) => ({ id: f.id, title: f.title, status: f.status, structure: f.brief.structure, seconds: f.scenes.reduce((n, s) => n + s.seconds, 0), updatedAt: f.updatedAt })));
   tool('get_film', 'One full film: scenes, words, voice lines, hooks and caption.', { id }, { read: true }, (a) => studio.film(ws, a.id));
+  tool('create_film_from_story', 'Make a film that follows one of six stories scene by scene for this company, and draw its storyboard. Stories: local, food, shop, app, care, company.', { story: z.string() }, {}, (a) => studio.createFromStory(ws, a.story));
   tool('create_film', 'Have the studio write a new film from a brief.', Brief.shape, { open: true }, (a) => studio.createFilm(ws, a));
   tool('save_film', 'Save a film you wrote. Leave out id for a new film. With id, it replaces that film.', { id: id.optional(), film: Film }, { destroys: true }, (a) => (a.id ? studio.saveFilm(ws, a.id, a.film) : studio.saveNewFilm(ws, a.film)));
   tool('make_test_version', 'Copy a film with a different opening line, to test which one holds attention.', { id, hook: z.string() }, {}, (a) => studio.testVersion(ws, a.id, a.hook));
