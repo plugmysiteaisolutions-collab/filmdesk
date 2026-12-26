@@ -1,54 +1,179 @@
 {
- "all": [
-  {
-   "finding": "45% of US consumers used AI tools for local business recommendations, up from 6% a year earlier; Google fell from 83% to 71%.",
-   "source": "BrightLocal 2026, survey of 1,002 US adults (vendor)",
-   "url": "https://www.brightlocal.com/research/local-consumer-review-survey/"
-  },
-  {
-   "finding": "97% of consumers read online reviews for businesses, and 41% say they always do, up from 29% the year before.",
-   "source": "BrightLocal 2026, survey of 1,002 US adults (vendor)",
-   "url": "https://www.brightlocal.com/research/local-consumer-review-survey/"
-  },
-  {
-   "finding": "84% of US adults use YouTube, 71% Facebook, 50% Instagram and 37% TikTok.",
-   "source": "Pew Research 2025, survey of 5,022 US adults",
-   "url": "https://www.pewresearch.org/internet/2025/11/20/americans-social-media-use-2025/"
-  },
-  {
-   "finding": "Nearly 60% of small businesses surveyed have tried short-form video such as TikTok or Reels.",
-   "source": "LocaliQ 2025, vendor survey, 730+ owners/marketers, 74% US/Canada",
-   "url": "https://localiq.com/blog/small-business-marketing-trends-report/"
+  "all": [
+    {
+      "finding": "45% of US consumers used AI tools for local business recommendations, up from 6% a year earlier; Google fell from 83% to 71%.",
+      "source": "BrightLocal 2026, survey of 1,002 US adults (vendor)",
+      "url": "https://www.brightlocal.com/research/local-consumer-review-survey/"
+    },
+    {
+      "finding": "97% of consumers read online reviews for businesses, and 41% say they always do, up from 29% the year before.",
+      "source": "BrightLocal 2026, survey of 1,002 US adults (vendor)",
+      "url": "https://www.brightlocal.com/research/local-consumer-review-survey/"
+    },
+    {
+      "finding": "84% of US adults use YouTube, 71% Facebook, 50% Instagram and 37% TikTok.",
+      "source": "Pew Research 2025, survey of 5,022 US adults",
+      "url": "https://www.pewresearch.org/internet/2025/11/20/americans-social-media-use-2025/"
+    },
+    {
+      "finding": "Nearly 60% of small businesses surveyed have tried short-form video such as TikTok or Reels.",
+      "source": "LocaliQ 2025, vendor survey, 730+ owners/marketers, 74% US/Canada",
+      "url": "https://localiq.com/blog/small-business-marketing-trends-report/"
+    }
+  ],
+  "groups": {
+    "Food and drink": [
+      {
+        "finding": "34% of consumers discover new restaurants through Google search, versus 27% word of mouth and 15% social media.",
+        "source": "Menufy, April 2026, vendor survey of 1,000 US consumers",
+        "url": "https://restaurant.menufy.com/article/5-things-costing-your-restaurant-orders"
+      },
+      {
+        "finding": "41% of diners say they have used social media to research which restaurant to visit, rising to 67% of Gen Z.",
+        "source": "TouchBistro 2025 American Diner Trends Report, Harris Poll survey of 1,500 US diners, October 2024 (vendor)",
+        "url": "https://marketingdev.touchbistro.com/wp-content/uploads/2025/04/2025-TouchBistro-American-Diner-Trends-Report.pdf"
+      },
+      {
+        "finding": "38% of Gen Z named TikTok as their favorite way to discover restaurants, ahead of word of mouth.",
+        "source": "Toast October 2025 survey of 1,466 US adults, as reported by PMQ 2026 (vendor)",
+        "url": "https://www.pmq.com/how-are-guests-discovering-new-restaurants-this-national-survey-has-answers/"
+      }
+    ],
+    "Health and wellness": [
+      {
+        "finding": "84% of patients check online reviews before choosing a new provider, and 51% read at least six.",
+        "source": "rater8, Dec 2024 survey of 1,008 US adults, 2025 report (vendor)",
+        "url": "https://rater8.com/the-next-evolution-of-patient-choice-2025-report/"
+      },
+      {
+        "finding": "55% of patients have canceled or avoided booking with a provider because of online reviews, up from 40% in 2025.",
+        "source": "rater8, April 2026 survey of 992 US adults (vendor)",
+        "url": "https://rater8.com/2026-patient-choice-report/"
+      },
+      {
+        "finding": "Patients find new providers through word of mouth (50%), insurance portals (50%) and Google (48%) far more than social media (10%).",
+        "source": "Tebra, January 2026 survey of 805 US patients (vendor)",
+        "url": "https://www.tebra.com/theintake/healthcare-reports/how-patients-choose-and-drop-doctors-digital-care"
+      }
+    ],
+    "Beauty and fitness": [
+      {
+        "finding": "55% of Gen Z and 47% of Millennials say Instagram or TikTok activity matters a lot in deciding to book salons or spas.",
+        "source": "Boulevard 2025, vendor survey of 2,000+ consumers, via Salon Today",
+        "url": "https://www.salontoday.com/news/boulevard-consumer-surveys-shows-gen-z-and-millennials-are-redefining-the-self-care-experience"
+      },
+      {
+        "finding": "20% of Gen Z salon and spa clients say social media is the very first place they look for a new provider.",
+        "source": "Boulevard 2025 survey of 2,000+ beauty consumers, via Salon Today (vendor)",
+        "url": "https://www.salontoday.com/news/boulevard-consumer-surveys-shows-gen-z-and-millennials-are-redefining-the-self-care-experience"
+      },
+      {
+        "finding": "63% of gym members had already made up their minds before booking a tour or trial.",
+        "source": "Zenoti 2026 survey of 1,393 current and former US gym members (vendor)",
+        "url": "https://www.zenoti.com/thecheckin/gym-member-survey-2026-fitness-consumer-trends"
+      }
+    ],
+    "Events, travel and community": [
+      {
+        "finding": "36% of engaged couples used AI in wedding planning, nearly double the year before.",
+        "source": "The Knot 2026, company study, 10,474 US couples married 2025",
+        "url": "https://www.theknotww.com/press-releases/the-knot-worldwide-unveils-2026-real-weddings-study"
+      },
+      {
+        "finding": "49% of travelers say short-form video influenced their travel decisions.",
+        "source": "Expedia Group, August 2025 survey of 7,000 travelers in seven countries including the US (vendor)",
+        "url": "https://ir.expediagroup.com/news-and-events/news/news-details/2025/Expedia-Group-Study-Reveals-New-Insights-In-Travel-Content-Amid-Ai-Boom/default.aspx"
+      },
+      {
+        "finding": "Social media is the top way donors learn about charities, named by 44% of US adults.",
+        "source": "BBB Wise Giving Alliance (Give.org) 2026, May 2026 survey of more than 1,500 US adults",
+        "url": "https://media.give.org/wp-content/uploads/2026/06/15143210/donor-trust-special-report-2026-online-giving-platforms.pdf"
+      }
+    ],
+    "Home trades": [
+      {
+        "finding": "68% of homeowners expect photo or video proof of completed work.",
+        "source": "Housecall Pro, October 2025 survey of 1,040 US homeowners (vendor)",
+        "url": "https://www.housecallpro.com/resources/home-service-customer-service-report-trends-statistics/"
+      },
+      {
+        "finding": "80% of homeowners factor in online booking when deciding on a home service pro.",
+        "source": "Housecall Pro, October 2025 survey of 1,040 US homeowners (vendor)",
+        "url": "https://www.housecallpro.com/resources/home-service-customer-service-report-trends-statistics/"
+      },
+      {
+        "finding": "74% of homeowners say they follow a recommendation from a neighbor, friend or family member when finding a roofer.",
+        "source": "Roofing Contractor 2026 homeowner survey",
+        "url": "https://www.roofingcontractor.com/articles/102121-the-homeowners-roofing-journey-in-2026"
+      }
+    ],
+    "Home and property": [
+      {
+        "finding": "63% of recent home sellers used an agent who was referred to them or one they had worked with before.",
+        "source": "National Association of REALTORS 2026 Profile of Home Buyers and Sellers, survey with 7,125 responses from recent buyers (copy hosted by a local REALTOR association)",
+        "url": "https://tcsr.realtor/wp-content/uploads/2026/11/2026-NAR-Profile-of-Buyers-and-Sellers.pdf"
+      },
+      {
+        "finding": "45% of home buyers used an online video site as an information source in their home search.",
+        "source": "National Association of REALTORS 2026 Profile of Home Buyers and Sellers, survey with 7,125 responses from recent buyers (copy hosted by a local REALTOR association)",
+        "url": "https://tcsr.realtor/wp-content/uploads/2026/11/2026-NAR-Profile-of-Buyers-and-Sellers.pdf"
+      },
+      {
+        "finding": "80% of homeowners planning a home improvement project expect to spend time researching before they hire.",
+        "source": "Modernize 2025 Homeowner Insights Report, 11,096 responses from homeowners on its platform (vendor)",
+        "url": "https://modernize.com/wp-content/uploads/2025/11/Homeowner-Insights-Report-2025.pdf"
+      }
+    ],
+    "Retail and ecommerce": [
+      {
+        "finding": "45% of social media users look to social media for holiday gift ideas, ahead of friends and family at 35%.",
+        "source": "Sprout Social, September 2025 survey of 2,270 social media users in the US, UK and Australia (vendor)",
+        "url": "https://sproutsocial.com/insights/press/social-media-overtakes-traditional-channels-for-holiday-shopping-inspiration/?noamp=available"
+      },
+      {
+        "finding": "42% of consumers say they have bought a product or service after watching a brand's short-form video.",
+        "source": "Clutch, October 2025 survey of 483 US consumers (vendor)",
+        "url": "https://clutch.co/resources/attention-economy-2025"
+      },
+      {
+        "finding": "Over 46% of shoppers influenced by social content say short-form video affects their buying choices.",
+        "source": "Bazaarvoice Shopper Preference Report 2025, 5,658 social-influenced shoppers (vendor)",
+        "url": "https://www.bazaarvoice.com/blog/how-short-form-video-content-and-testimonials-influence-purchases-in-2025"
+      }
+    ],
+    "Education and family": [
+      {
+        "finding": "Parents who moved a child to a new school most often searched by visiting in person (43%), using school websites (41%) and searching online (37%).",
+        "source": "National School Choice Awareness Foundation, December 2025 survey of 3,960 US parents (figure covers those who enrolled a child in a new school)",
+        "url": "https://schoolchoiceawareness.org/national-survey-2026/"
+      },
+      {
+        "finding": "36% of parents who moved a child to a new school talked with family or friends, and 35% with other parents.",
+        "source": "National School Choice Awareness Foundation, December 2025 survey of 3,960 US parents (figure covers those who enrolled a child in a new school)",
+        "url": "https://schoolchoiceawareness.org/national-survey-2026/"
+      },
+      {
+        "finding": "70% of K-12 parents still rely on official school or district websites and third-party school sites for information.",
+        "source": "GreatSchools.org 2025 survey of more than 1,000 K-12 parents",
+        "url": "https://blog.greatschools.org/2025/12/09/new-national-survey-finds-parents-want-clearer-school-information-and-are-more-satisfied-when-they-can-find-it/"
+      }
+    ],
+    "Auto, transport and industry": [
+      {
+        "finding": "Vehicle buyers used third-party sites (75%) and dealer websites (59%) far more than social media (26%) while shopping.",
+        "source": "Cox Automotive 2025 Car Buyer Journey Study, about 2,300 US buyers (vendor)",
+        "url": "https://www.coxautoinc.com/wp-content/uploads/2026/01/2025-Cox-Automotive-Car-Buyer-Journey-Press-Release.pdf"
+      },
+      {
+        "finding": "44% of repair-shop customers had searched online for auto repair shops in the past 12 months.",
+        "source": "AutoZone with Endeavor Business Intelligence, May 2025 survey of 1,000 repair customers (vendor)",
+        "url": "https://www.autozone.com/cdn/images/B2B/Content/LandingPage/ResourceLibrary/DIFM_Customers.pdf"
+      },
+      {
+        "finding": "How-to and installation videos are the work video type engineers most often find worth watching, at 62%.",
+        "source": "GlobalSpec and TREW Marketing, 2026 State of Marketing to Engineers, 751 responses to this question (vendor)",
+        "url": "https://advertising.globalspec.com/wp-content/uploads/2026/03/SMTE-Report_GS2602_FINAL.pdf"
+      }
+    ]
   }
- ],
- "groups": {
-  "Food and drink": [
-   {
-    "finding": "34% of consumers discover new restaurants through Google search, versus 27% word of mouth and 15% social media.",
-    "source": "Menufy, April 2026, vendor survey of 1,000 US consumers",
-    "url": "https://restaurant.menufy.com/article/5-things-costing-your-restaurant-orders"
-   }
-  ],
-  "Health and wellness": [
-   {
-    "finding": "84% of patients check online reviews before choosing a new provider, and 51% read at least six.",
-    "source": "rater8, Dec 2024 survey of 1,008 US adults, 2025 report (vendor)",
-    "url": "https://rater8.com/the-next-evolution-of-patient-choice-2025-report/"
-   }
-  ],
-  "Beauty and fitness": [
-   {
-    "finding": "55% of Gen Z and 47% of Millennials say Instagram or TikTok activity matters a lot in deciding to book salons or spas.",
-    "source": "Boulevard 2025, vendor survey of 2,000+ consumers, via Salon Today",
-    "url": "https://www.salontoday.com/news/boulevard-consumer-surveys-shows-gen-z-and-millennials-are-redefining-the-self-care-experience"
-   }
-  ],
-  "Events, travel and community": [
-   {
-    "finding": "36% of engaged couples used AI in wedding planning, nearly double the year before.",
-    "source": "The Knot 2026, company study, 10,474 US couples married 2025",
-    "url": "https://www.theknotww.com/press-releases/the-knot-worldwide-unveils-2026-real-weddings-study"
-   }
-  ]
- }
 }
