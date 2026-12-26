@@ -21,15 +21,16 @@ export function StoriesPage() {
   const words = find.trim().toLowerCase(), reel = options?.formats.find((f) => f.id === 'reel');
   const list = useMemo(() => SECTORS.filter((s) => (words ? `${title(s)} ${story(s.id).for} ${s.job} ${s.group}`.toLowerCase().includes(words) : s.group === (group || groups[0]))).sort((a, b) => Number(!title(a).toLowerCase().includes(words)) - Number(!title(b).toLowerCase().includes(words))), [group, words]);
   const picked = list.find((s) => s.id === show) ?? list[0];
-  return <Page title="Stories" lead="A finished film and a marketing plan for your line of work. Find your sector, read the script, then make it yours.">
+  const pickSector = (id: string) => { setShow(id); scrollTo({ top: 0, behavior: 'smooth' }); };
+  return <Page title="Stories" lead="Watch one for your line of work, then make it yours.">
+    {picked && <Shown key={picked.id} sector={picked} />}
     <div className="flow tight">
+      <h2>Other kinds of business</h2>
       <input data-suggest="sector" type="search" className="find" aria-label={`Search ${SECTORS.length} sectors`} placeholder={`Search ${SECTORS.length} sectors: roofing, florist, law firm…`} value={find} onChange={(e) => setFind(e.target.value)} />
       <div className="groups" role="group" aria-label="Groups">{groups.map((g) => <button key={g} type="button" className={`btn ${!words && g === (group || groups[0]) ? 'main' : 'plain'}`} onClick={() => { setGroup(g); setFind(''); setShow(''); }}>{g}</button>)}</div>
-      {!list.length ? <p>Nothing matches that. Try a shorter word.</p> : <><p className="hint">{list.length} {list.length === 1 ? 'sector' : 'sectors'}. Scroll sideways →</p>
-        <ul className="stories storyrow">{list.map((s) => <li key={s.id}><button type="button" className="styletile" aria-pressed={s.id === picked?.id} onClick={() => setShow(s.id)}>{reel && <Tile sector={s} format={reel} />}<b>{title(s)}</b></button></li>)}</ul></>}
+      {!list.length ? <p>Nothing matches that. Try a shorter word.</p> : <ul className="stories storyrow">{list.map((s) => <li key={s.id}><button type="button" className="styletile" aria-pressed={s.id === picked?.id} onClick={() => pickSector(s.id)}>{reel && <Tile sector={s} format={reel} />}<b>{title(s)}</b></button></li>)}</ul>}
     </div>
-    {picked && <Shown key={picked.id} sector={picked} />}
-    <Evidence />
+    <details className="more"><summary>Market figures and sources</summary><Evidence /></details>
     <p className="hint">Example businesses are fictional. Marketing plans are our suggestions, not measured results.</p>
   </Page>;
 }
@@ -64,25 +65,25 @@ function Shown({ sector }: { sector: Sector }) {
   // Only this sector's own lines, so a hiring film is never offered a plumber's opening.
   const ready = (now.role === 'Hype' ? own.openings.map((o) => o[1]) : now.role === 'Demo' ? own.demos.map((x) => x[1]) : []).map((x) => x.replace('{first}', services(make_)[0] ?? own.name)).filter((x) => x !== now.headline);
   const pick = (x: string) => <button key={x} type="button" className="btn plain" onClick={() => set(at, { headline: x })}>{x.replaceAll('*', '')}</button>;
-  return <section className="shown"><div className="sechead"><div><h2>{sector.job || JOBS[sector.id]}</h2><p className="hint">{own.for}. Example: {brand.name}</p></div><Button kind="main" busy={busy === 'go'} onClick={() => void make()}>Make mine like this</Button></div>
-    <div className="versions">
-      <div role="group" aria-label="Script">{[0, 1, 2].map((n) => <span key={n}>{choice(`Script ${n + 1}`, version.opening === n, { opening: n })}</span>)}</div>
-      <div role="group" aria-label="Length">{choice('Full', version.length === 'full', { length: 'full' })}{choice('Short', version.length === 'short', { length: 'short' })}</div>
-      <div role="group" aria-label="Pace">{choice('Quick', version.quick, { quick: true })}{choice('Calm', !version.quick, { quick: false })}</div>
-    </div>
+  return <section className="shown"><div className="sechead"><div><h2>{title(sector)}</h2><p className="hint">Example: {brand.name}</p></div><Button kind="main" busy={busy === 'go'} onClick={() => void make()}>Make mine like this</Button></div>
     <div className="built">
       <div>{reel && <Player film={film} brand={brand} format={reel} assets={[]} scene={at} onScene={setAt} auto />}</div>
-      <div><p className="hint">The whole script. Tap a line to jump there. Change the words and the film changes.</p>
+      <div><p className="hint">The script. Tap a line to change it.</p>
         <ol className="script1">{film.scenes.map((s, i) => <li key={s.id} className={i === at ? 'on' : undefined} aria-current={i === at ? 'true' : undefined}>
           <button type="button" onClick={() => setAt(i)} aria-label={`Show scene ${i + 1}, ${s.role}`}><i>{i + 1}</i><span>{s.role}</span></button>
           <div><input data-suggest="line" aria-label={`Scene ${i + 1} words`} maxLength={140} value={s.headline.replaceAll('*', '')} onFocus={() => setAt(i)} onChange={(e) => set(i, { headline: e.target.value })} />
-            {(s.sub || s.items.length > 0) && <small>{[s.sub, ...s.items.map((x) => x.replaceAll('|', ':'))].filter(Boolean).join(' · ')}</small>}
+            {i === at && (s.sub || s.items.length > 0) && <small>{[s.sub, ...s.items.map((x) => x.replaceAll('|', ':'))].filter(Boolean).join(' · ')}</small>}
             {i === at && <div className="ideas">{ready.length > 0 && <div className="lines-pick">{ready.map(pick)}</div>}
               {paid ? <Button kind="quiet" busy={busy === 'ai'} onClick={() => void suggest()}>Suggest with AI</Button> : <a href="#plan">AI suggestions come with the paid plan</a>}
               {ai?.at === i && <div className="lines-pick" aria-label="Suggested by AI">{ai.lines.map(pick)}</div>}</div>}</div></li>)}</ol>
         <Problem>{error}</Problem></div>
     </div>
-    <h2>Marketing plan</h2>
+    <div className="versions">
+      <div role="group" aria-label="Script">{[0, 1, 2].map((n) => <span key={n}>{choice(`Script ${n + 1}`, version.opening === n, { opening: n })}</span>)}</div>
+      <div role="group" aria-label="Length">{choice('Full', version.length === 'full', { length: 'full' })}{choice('Short', version.length === 'short', { length: 'short' })}</div>
+      <div role="group" aria-label="Pace">{choice('Quick', version.quick, { quick: true })}{choice('Calm', !version.quick, { quick: false })}</div>
+    </div>
+    <details className="more"><summary>Marketing plan: {sector.job || JOBS[sector.id]}</summary>
     <dl className="plan">
       <div><dt>Who buys</dt><dd>{plan.buyer}</dd></div><div><dt>What makes them look</dt><dd>{plan.trigger}</dd></div>
       <div><dt>Where they look</dt><dd className="chosen">{plan.where.map((x) => <span key={x}>{x}</span>)}</dd></div><div><dt>When it is busy</dt><dd>{plan.season}</dd></div>
@@ -91,5 +92,6 @@ function Shown({ sector }: { sector: Sector }) {
       {plan.care && <div className="wide care"><dt>Before you post</dt><dd>{plan.care}</dd></div>}
     </dl>
     <Market group={sector.group} />
+    </details>
   </section>;
 }
