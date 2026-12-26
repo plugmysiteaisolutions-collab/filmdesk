@@ -51,6 +51,30 @@ export const STORIES: Story[] = [
     premise: ['We plan it, build it *and stay.*', ['Plan | Agree what good looks like', 'Build | One team, start to finish', 'Stay | We keep it running']],
     demos: [['tiles', 'Everything *in one place.*', [LIST]], ['dashboard', 'See *where it stands.*', ['On site | Today', 'On order | This week', 'Done | This month']], ['hub', 'Connect *what you have.*', ['Orders', 'Email', 'Payments', 'Stock', 'Teams', 'Reports']]],
     doubt: ['Too big to switch? *Go step by step.*', ['One site first | See how it works', 'Then the next | At your pace']] },
+  { id: 'property', name: 'Real estate', for: 'Agents, brokers, lettings, property managers', what: 'Selling, Buying, Lettings, Management', action: 'Book a viewing',
+    openings: [['search', 'Still scrolling *listings at night?*', ['homes near me']], ['chat', 'Is it *still available?*', ['Is the two bed still there?', 'Yes. Want to see it this week?']], ['booking', 'Saturday viewing. *Are you in?*', ['Saturday 11:00']]],
+    problem: ['Old listings. *No reply.*', ['Already taken', 'Call back later', 'Which street?', 'No photos']], claim: 'Your move, *looked after.*',
+    premise: ['Talk, view, *move.*', ['Talk | Tell us what you need', 'View | See the right places', 'Move | We handle the steps']],
+    demos: [['website', 'See *what is on.*'], ['booking', 'Pick a *viewing time.*', ['Saturday 11:00']], ['tiles', 'All of it, *one office.*', [LIST]]],
+    doubt: ['Not ready to sell? *Ask anyway.*', ['A visit | See what it could fetch', 'No rush | Decide when you like']] },
+  { id: 'auto', name: 'Auto shop', for: 'Repair, tires, detailing, body work', what: 'Oil service, Brakes, Tires, Diagnostics, Detailing', action: 'Book your car in',
+    openings: [['search', 'That light is *on again.*', ['check engine light']], ['chat', 'What is *that noise?*', ['It squeals when I brake', 'Bring it in and we will look']], ['booking', 'Drop it off. *Get on with your day.*', ['Monday 8:00']]],
+    problem: ['No price. *No update.*', ['Still waiting', 'Call again', 'What was done?', 'Extra charges']], claim: 'Your car, *explained.*',
+    premise: ['Look, agree, *fix.*', ['Look | We find the cause', 'Agree | You see the price first', 'Fix | We say what we did']],
+    demos: [['chat', 'Hear from us *first.*', ['Is it ready?', 'Ready at four. Here is what we did.']], ['tiles', 'One shop for *all of it.*', [LIST]], ['payment', 'Pay and *drive.*', ['$89.00']]],
+    doubt: ['Not sure it is urgent? *Ask us.*', ['Describe it | Tell us what you hear', 'Check it | We say if it can wait']] },
+  { id: 'event', name: 'Events and classes', for: 'Workshops, venues, planners, tutors', what: 'Workshops, Private bookings, Weekly classes, Gift passes', action: 'Save your place',
+    openings: [['booking', 'This weekend. *Still free?*', ['Saturday 2:00']], ['chat', 'Are you *going?*', ['Are you going Saturday?', 'I just booked. Come with me.']], ['search', 'Looking for *something to do?*', ['things to do this weekend']]],
+    problem: ['Good plans *fill up.*', ['Sold out', 'Missed the post', 'Which date?', 'No link']], claim: 'A date worth *keeping.*',
+    premise: ['Pick, book, *turn up.*', ['Pick | Choose a date', 'Book | Save your place', 'Turn up | We have the rest']],
+    demos: [['booking', 'Choose *your date.*', ['Saturday 2:00']], ['tiles', 'Something for *every week.*', [LIST]], ['payment', 'Book *in a tap.*', ['$35.00']]],
+    doubt: ['Never done it before? *Good.*', ['Beginners | Start from zero', 'Questions | Ask before you book']] },
+  { id: 'advice', name: 'Professional services', for: 'Accounting, law, insurance, consulting', what: 'Bookkeeping, Tax returns, Payroll, Advice', action: 'Book a consultation',
+    openings: [['desk', 'The letter arrived. *Now what?*'], ['chat', 'Did anyone *file that?*', ['Did we send the return?', 'I thought you did']], ['search', 'A deadline is *coming.*', ['when is my return due']]],
+    problem: ['Forms, dates, *guesswork.*', ['Which form?', 'Lost receipt', 'Due Friday', 'Ask a friend']], claim: 'One person who *knows your file.*',
+    premise: ['Meet, sort, *stay ahead.*', ['Meet | Tell us where you are', 'Sort | We list what is needed', 'Stay ahead | We remind you in time']],
+    demos: [['dashboard', 'See *what is due.*', [LIST]], ['chat', 'Ask a *plain question.*', ['Can I claim this?', 'Send it over and we will check.']], ['booking', 'Pick a time *to talk.*', ['Wednesday 3:00']]],
+    doubt: ['Books in a mess? *Bring them.*', ['As they are | We start where you are', 'One list | You see what is missing']] },
 ];
 export const story = (id: string) => STORIES.find((s) => s.id === id) ?? STORIES[0]!;
 
@@ -171,6 +195,10 @@ export const DEMOS: Array<{ id: string; note: string; make: Make }> = ([
   ['shiftnote', 'Staff planning app', { story: 'app', name: 'Shiftnote', what: 'Shift planning, Time off, Team chat, Payroll export', website: 'https://shiftnote.example' }, 'plum', 'inter'],
   ['brightrow', 'Dental practice', { story: 'care', name: 'Bright Row Dental', what: 'Checkups, Cleaning, Whitening, Urgent visits', website: 'https://brightrow.example' }, 'ocean', 'outfit'],
   ['northgate', 'Building supply group', { story: 'company', name: 'Northgate Supply', what: 'Planning, Supply, Installation, Maintenance, Reporting', website: 'https://northgate.example' }, 'forest', 'montserrat'],
+  ['keystone', 'Real estate office', { story: 'property', name: 'Keystone Homes', what: 'Selling, Buying, Lettings, Management', website: 'https://keystone.example' }, 'sky', 'sora'],
+  ['redline', 'Auto repair shop', { story: 'auto', name: 'Redline Garage', what: 'Oil service, Brakes, Tires, Diagnostics, Detailing', website: 'https://redline.example' }, 'graphite', 'space'],
+  ['fernhall', 'Workshop venue', { story: 'event', name: 'Fern Hall', what: 'Workshops, Private bookings, Weekly classes, Gift passes', website: 'https://fernhall.example' }, 'berry', 'bricolage'],
+  ['harbor', 'Accounting practice', { story: 'advice', name: 'Harbor Books', what: 'Bookkeeping, Tax returns, Payroll, Advice', website: 'https://harbor.example' }, 'ocean', 'instrument'],
 ] as const).map(([id, note, m, theme, font]) => ({ id, note, make: Make.parse({ ...m, font, colors: THEMES.find((t) => t.id === theme)!.colors }) }));
 
 export const ORDER_STEPS = { draft: 'Storyboard', review: 'Your OK', approved: 'Payment', making: 'Making it', check: 'Final check', done: 'Delivered' } as const;

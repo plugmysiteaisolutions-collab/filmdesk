@@ -7,7 +7,7 @@ export const PARTS = Object.keys(WHY).filter((r) => r !== 'Problem' && r !== 'Pr
 /** Which of the parts this film does not have yet. Films built another way use other names, so this is advice. */
 export const missingParts = (film: Film) => PARTS.filter((p) => !film.scenes.some((s) => s.role === p));
 
-/** Other lines for the same part, taken from the six stories. `{first}` becomes the first thing the business sells. */
+/** Other lines for the same part, taken from the stories. `{first}` becomes the first thing the business sells. */
 export function otherLines(role: string, brand: Brand): string[] {
   const first = brand.what.split(/[,;\n]/)[0]!.trim() || 'What you sell';
   const lines = STORIES.flatMap((s) => role === 'Hype' ? s.openings.map((o) => o[1]) : role === 'Problem' ? [s.problem[0]] : role === 'Bold claim' ? [s.claim] : role === 'Premise' ? [s.premise[0]] : role === 'Demo' ? s.demos.map((d) => d[1]) : role === 'Objections' ? [s.doubt[0]] : role === 'Outro' ? [`${s.action}.`] : []);

@@ -3,14 +3,15 @@ import { aiPrompt, applyReply, insertPart, missingParts, otherLines, sceneFor } 
 import { WHY } from '../../../src/core/shop.ts';
 import { whyIn } from '../../../src/core/workflows.ts';
 import { type Brand, type Film, type Options, type Reviewed } from '../api.ts';
-import { Frame } from '../Preview.tsx';
+import { Frame, Player } from '../Preview.tsx';
 import { Button, copy, Field } from '../ui.tsx';
 
 type Scene = Film['scenes'][number];
 const newId = () => crypto.randomUUID?.() ?? `s${Date.now()}`;
 
 /** The whole film, one scene under the next: what each is for, what it says and what to change. */
-export function SceneByScene({ film, brand, look, format, assets, checks, options, edit, open }: { film: Film; brand: Brand; look: Brand; format: Options['formats'][number]; assets: Parameters<typeof Frame>[0]['assets']; checks: Reviewed['checks']; options: Options; edit: (x: Partial<Film>) => void; open: (i: number) => void }) {
+export function SceneByScene({ film, brand, look, format, assets, checks, options, edit, open }: { film: Film; brand: Brand; look: Brand; format: Options['formats'][number]; assets: Parameters<typeof Player>[0]['assets']; checks: Reviewed['checks']; options: Options; edit: (x: Partial<Film>) => void; open: (i: number) => void }) {
+  const [now, setNow] = useState(0), at = Math.min(now, film.scenes.length - 1);
   const set = (i: number, x: Partial<Scene>) => edit({ scenes: film.scenes.map((s, n) => (n === i ? { ...s, ...x } : s)) });
   const move = (i: number, to: number) => { const list = [...film.scenes]; list.splice(to, 0, ...list.splice(i, 1)); edit({ scenes: list }); };
   // A part is only offered when there is something true to put in it: credibility needs a proven fact.
@@ -18,6 +19,10 @@ export function SceneByScene({ film, brand, look, format, assets, checks, option
   return <section className="bys" aria-label="Scene by scene">
     <div className="order-check"><p><b>{film.scenes.length} scenes, {Math.round(total)} seconds.</b> {missing.length ? 'A film usually also has:' : film.workflow ? 'In the order this workflow builds it.' : 'Every part of the story is here.'}</p>
       {missing.map((p) => <button key={p} type="button" className="btn plain" title={WHY[p]} disabled={film.scenes.length >= 24} onClick={() => { const s = sceneFor(p, brand, newId()); if (s) edit({ scenes: insertPart(film.scenes, s) }); }}>Add {p.toLowerCase()}</button>)}</div>
+    <div className="play-all">
+      <Player film={film} brand={look} format={format} assets={assets} scene={at} onScene={setNow} />
+      <div className="timeline" role="group" aria-label="Jump to a scene">{film.scenes.map((s, i) => <button key={s.id} type="button" style={{ flex: s.seconds }} aria-current={i === at} title={`${i + 1}. ${s.role}, ${s.seconds} seconds`} onClick={() => setNow(i)}>{i + 1}</button>)}</div>
+    </div>
     <AiHelper film={film} brand={brand} edit={edit} />
     <ol>{film.scenes.map((s, i) => { const lines = otherLines(s.role, brand).filter((x) => x !== s.headline); return <li key={s.id}>
       <button type="button" className="shot" aria-label={`Edit pictures for scene ${i + 1}`} onClick={() => open(i)}><Frame scene={s} brand={look} format={format} assets={assets} /></button>

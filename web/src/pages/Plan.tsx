@@ -6,8 +6,8 @@ import { Button, Field, Problem } from '../ui.tsx';
 
 /** One line at the top of the public studio. */
 export function TrialLine() {
-  const [a, set] = useState(access); useEffect(() => { const h = () => set(access()); addEventListener('access', h); return () => removeEventListener('access', h); }, []); if (a.paid) return null;
-  return <p className={a.open ? 'trial' : 'trial over'}>{a.open ? `Free trial: ${a.left} ${a.left === 1 ? 'day' : 'days'} left.` : 'Your free trial has ended.'} <a href="#settings">{a.open ? 'See plans' : 'Get access'}</a></p>;
+  const [a, set] = useState(access); useEffect(() => { const h = () => set(access()); addEventListener('access', h); return () => removeEventListener('access', h); }, []); if (a.paid || (a.email && a.open)) return null;
+  return <p className={a.open ? 'trial' : 'trial over'}>{a.open ? `Free trial: ${a.left} ${a.left === 1 ? 'day' : 'days'} left.` : 'Your free trial has ended.'} <a href="#account">{a.open ? 'See plans' : 'Get access'}</a></p>;
 }
 export function PlanPanel() {
   const [o, set] = useState<Offer>({ price: '', payUrl: '' }), [code, setCode] = useState(''), [a, setA] = useState(access), { busy, error, run } = useAction();
