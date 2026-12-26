@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { Make, makeBrand, makeChecks, makeFilm, SECTORS, story } from '../src/core/shop.ts';
+import { Make, makeBrand, makeChecks, makeFilm, SECTORS, story, storyFilm } from '../src/core/shop.ts';
 
 test('every sector has a plan and a film that passes the checks, at every opening and length', () => {
   expect(SECTORS.length).toBe(100);
@@ -15,4 +15,13 @@ test('every sector has a plan and a film that passes the checks, at every openin
       expect(makeBrand(make).name).toBeTruthy();
     }
   }
+});
+
+test('the quick pace only shortens, and a chosen script and length reach the made film', () => {
+  const brand = makeBrand(Make.parse({ story: 'food', name: 'Own Co' })), calm = storyFilm('food', brand), quick = storyFilm('food', brand, { quick: true });
+  const total = (f: typeof calm) => f.scenes.reduce((n, s) => n + s.seconds, 0);
+  expect(total(quick)).toBeLessThan(total(calm));
+  quick.scenes.forEach((s, i) => expect(s.seconds).toBeLessThanOrEqual(calm.scenes[i]!.seconds));
+  expect(storyFilm('food', brand, { opening: 1 }).scenes[0]!.headline).not.toBe(calm.scenes[0]!.headline);
+  expect(storyFilm('food', brand, { length: 'short' }).scenes.length).toBeLessThan(calm.scenes.length);
 });

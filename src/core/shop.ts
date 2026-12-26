@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { mark, tidyFilm } from './ad.ts';
 import { Costs } from './cost.ts';
+import { tighten } from './styles.ts';
 import library from './sectors.json' with { type: 'json' };
 import { FORMATS } from './formats.ts';
 import { Brand, Brief, Film, Scene, type VisualType } from './schema.ts';
@@ -271,9 +272,11 @@ export type Member = Join & { code: string; status: 'asked' | 'on' | 'off'; pric
 /** Why each part of the film is there, in plain words. */
 export const WHY: Record<string, string> = { Hype: 'A moment they know, so they stop scrolling.', Credibility: 'One fact you can prove.', 'Bold claim': 'Your promise, in one line.', Premise: 'How it works, in three steps.', Problem: 'What their day is like without you.', Demo: 'What you do, shown at work.', Objections: 'The doubt they would not say out loud.', Outro: 'Your name and one thing to do.' };
 /** The same scene-by-scene story, told about your own company. */
-export function storyFilm(storyId: string, b: Brand): Film {
+export type Version = { opening?: number; length?: 'full' | 'short'; /** Each scene only as long as it takes to read. */ quick?: boolean };
+export function storyFilm(storyId: string, b: Brand, v: Version = {}): Film {
   const cut = (x: string | undefined, n: number) => (x ?? '').slice(0, n);
-  return makeFilm(Make.parse({ story: storyId, name: cut(b.name, 60), what: cut(b.what, 300), website: /^https?:/.test(b.website) ? b.website : '', colors: b.colors, font: b.font, action: cut(b.action, 60), closing: cut(b.tagline, 80), facts: b.proof.slice(0, 5).map((x) => cut(x, 120)), logo: b.logo, picture: b.screens.site }));
+  const film = makeFilm(Make.parse({ story: storyId, opening: v.opening ?? 0, length: v.length ?? 'full', name: cut(b.name, 60), what: cut(b.what, 300), website: /^https?:/.test(b.website) ? b.website : '', colors: b.colors, font: b.font, action: cut(b.action, 60), closing: cut(b.tagline, 80), facts: b.proof.slice(0, 5).map((x) => cut(x, 120)), logo: b.logo, picture: b.screens.site }));
+  return v.quick ? { ...film, scenes: tighten(film.scenes) } : film;
 }
 
 /** Made-up businesses that show each story. The site says so next to them. */

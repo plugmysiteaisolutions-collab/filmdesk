@@ -1,1 +1,54 @@
-{"all":[],"groups":{}}
+{
+ "all": [
+  {
+   "finding": "45% of US consumers used AI tools for local business recommendations, up from 6% a year earlier; Google fell from 83% to 71%.",
+   "source": "BrightLocal 2026, survey of 1,002 US adults (vendor)",
+   "url": "https://www.brightlocal.com/research/local-consumer-review-survey/"
+  },
+  {
+   "finding": "97% of consumers read online reviews for businesses, and 41% say they always do, up from 29% the year before.",
+   "source": "BrightLocal 2026, survey of 1,002 US adults (vendor)",
+   "url": "https://www.brightlocal.com/research/local-consumer-review-survey/"
+  },
+  {
+   "finding": "84% of US adults use YouTube, 71% Facebook, 50% Instagram and 37% TikTok.",
+   "source": "Pew Research 2025, survey of 5,022 US adults",
+   "url": "https://www.pewresearch.org/internet/2025/11/20/americans-social-media-use-2025/"
+  },
+  {
+   "finding": "Nearly 60% of small businesses surveyed have tried short-form video such as TikTok or Reels.",
+   "source": "LocaliQ 2025, vendor survey, 730+ owners/marketers, 74% US/Canada",
+   "url": "https://localiq.com/blog/small-business-marketing-trends-report/"
+  }
+ ],
+ "groups": {
+  "Food and drink": [
+   {
+    "finding": "34% of consumers discover new restaurants through Google search, versus 27% word of mouth and 15% social media.",
+    "source": "Menufy, April 2026, vendor survey of 1,000 US consumers",
+    "url": "https://restaurant.menufy.com/article/5-things-costing-your-restaurant-orders"
+   }
+  ],
+  "Health and wellness": [
+   {
+    "finding": "84% of patients check online reviews before choosing a new provider, and 51% read at least six.",
+    "source": "rater8, Dec 2024 survey of 1,008 US adults, 2025 report (vendor)",
+    "url": "https://rater8.com/the-next-evolution-of-patient-choice-2025-report/"
+   }
+  ],
+  "Beauty and fitness": [
+   {
+    "finding": "55% of Gen Z and 47% of Millennials say Instagram or TikTok activity matters a lot in deciding to book salons or spas.",
+    "source": "Boulevard 2025, vendor survey of 2,000+ consumers, via Salon Today",
+    "url": "https://www.salontoday.com/news/boulevard-consumer-surveys-shows-gen-z-and-millennials-are-redefining-the-self-care-experience"
+   }
+  ],
+  "Events, travel and community": [
+   {
+    "finding": "36% of engaged couples used AI in wedding planning, nearly double the year before.",
+    "source": "The Knot 2026, company study, 10,474 US couples married 2025",
+    "url": "https://www.theknotww.com/press-releases/the-knot-worldwide-unveils-2026-real-weddings-study"
+   }
+  ]
+ }
+}

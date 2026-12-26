@@ -20,8 +20,8 @@ export function Workflows() {
     {brand === null ? <p className="note">Set up your business first, so the film carries your name and colors. <a href="#brand">Set it up</a></p>
       : <form className="flow tight" onSubmit={(e) => { e.preventDefault(); void make(); }}>
         {w.asks.map((a) => <Field key={`${w.id}-${a.id}`} label={a.optional ? `${a.label} (optional)` : a.label}>{a.list
-          ? <textarea rows={3} maxLength={400} value={answers[a.id] ?? ''} placeholder={a.example} onChange={(e) => set({ ...answers, [a.id]: e.target.value })} />
-          : <input maxLength={a.id.startsWith('r') && a.id.length === 2 ? 160 : 100} value={answers[a.id] ?? ''} placeholder={a.example} onChange={(e) => set({ ...answers, [a.id]: e.target.value })} />}</Field>)}
+          ? <textarea data-suggest="text" rows={3} maxLength={400} value={answers[a.id] ?? ''} placeholder={a.example} onChange={(e) => set({ ...answers, [a.id]: e.target.value })} />
+          : <input data-suggest="text" maxLength={a.id.startsWith('r') && a.id.length === 2 ? 160 : 100} value={answers[a.id] ?? ''} placeholder={a.example} onChange={(e) => set({ ...answers, [a.id]: e.target.value })} />}</Field>)}
         <p className="dim">Type only what is true. A part you leave empty is left out of the film.</p>
         <Problem>{error}</Problem>
         <Button kind="main" type="submit" busy={!!busy} disabled={!brand || left.length > 0}>Make this film</Button>

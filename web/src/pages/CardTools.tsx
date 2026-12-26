@@ -40,7 +40,7 @@ export function TextPanel({ card, brand, up }: { card: Card; brand: Brand; up: U
     <div className="lines-pick" role="group" aria-label="Alignment">{([['', 'Auto'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']] as const).map(([id, name]) => <button key={name} type="button" className={`btn ${t.align === id ? 'main' : 'plain'}`} aria-pressed={t.align === id} onClick={() => type({ align: id })}>{name}</button>)}</div>
     <div className="lines-pick" role="group" aria-label="Text color">{colors.map(([hex, name]) => <button key={name} type="button" className={`btn ${t.color === hex ? 'main' : 'plain'}`} aria-pressed={t.color === hex} onClick={() => type({ color: hex })}>{name}</button>)}</div>
     {card.extras.map((e, i) => <fieldset key={i} className="extra"><legend>Extra words {i + 1}</legend>
-      <Field label="Words"><input maxLength={120} value={e.text} onChange={(x) => extra(i, { text: x.target.value })} /></Field>
+      <Field label="Words"><input data-suggest="line" maxLength={120} value={e.text} onChange={(x) => extra(i, { text: x.target.value })} /></Field>
       <Slider label="Size" min={20} max={260} value={e.size} set={(size) => extra(i, { size })} />
       <Slider label="Left to right" min={0} max={100} value={e.x} set={(x) => extra(i, { x })} /><Slider label="Up and down" min={0} max={100} value={e.y} set={(y) => extra(i, { y })} />
       <div className="acts"><input type="color" aria-label="Color of these words" value={e.color} onChange={(x) => extra(i, { color: x.target.value })} /><Button kind="danger" onClick={() => up({ extras: card.extras.filter((_, n) => n !== i) })}>Remove</Button></div></fieldset>)}

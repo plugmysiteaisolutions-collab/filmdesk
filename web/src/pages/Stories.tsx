@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { tighten } from '../../../src/core/styles.ts';
 import { DEMOS, JOBS, Make, makeBrand, makeFilm, SECTORS, type Sector, services, story, THEMES } from '../../../src/core/shop.ts';
 import { call, type Film, go, type Options, type Saved, useAction, useData } from '../api.ts';
 import { Frame, Player } from '../Preview.tsx';
@@ -16,13 +17,13 @@ const title = (s: Sector) => story(s.id).name;
 
 /** A hundred sectors, each with a playing film, its whole script and a marketing plan. */
 export function StoriesPage() {
-  const [group, setGroup] = useState(''), [find, setFind] = useState(''), [show, setShow] = useState('food'), { data: options } = useData<Options>('/options');
+  const [group, setGroup] = useState('Food and drink'), [find, setFind] = useState(''), [show, setShow] = useState('food'), { data: options } = useData<Options>('/options');
   const words = find.trim().toLowerCase(), reel = options?.formats.find((f) => f.id === 'reel');
   const list = useMemo(() => SECTORS.filter((s) => (words ? `${title(s)} ${story(s.id).for} ${s.job} ${s.group}`.toLowerCase().includes(words) : s.group === (group || groups[0]))).sort((a, b) => Number(!title(a).toLowerCase().includes(words)) - Number(!title(b).toLowerCase().includes(words))), [group, words]);
   const picked = list.find((s) => s.id === show) ?? list[0];
   return <Page title="Stories" lead="A finished film and a marketing plan for your line of work. Find your sector, read the script, then make it yours.">
     <div className="flow tight">
-      <input type="search" className="find" aria-label={`Search ${SECTORS.length} sectors`} placeholder={`Search ${SECTORS.length} sectors: roofing, florist, law firm…`} value={find} onChange={(e) => setFind(e.target.value)} />
+      <input data-suggest="sector" type="search" className="find" aria-label={`Search ${SECTORS.length} sectors`} placeholder={`Search ${SECTORS.length} sectors: roofing, florist, law firm…`} value={find} onChange={(e) => setFind(e.target.value)} />
       <div className="groups" role="group" aria-label="Groups">{groups.map((g) => <button key={g} type="button" className={`btn ${!words && g === (group || groups[0]) ? 'main' : 'plain'}`} onClick={() => { setGroup(g); setFind(''); setShow(''); }}>{g}</button>)}</div>
       {!list.length ? <p>Nothing matches that. Try a shorter word.</p> : <><p className="hint">{list.length} {list.length === 1 ? 'sector' : 'sectors'}. Scroll sideways →</p>
         <ul className="stories storyrow">{list.map((s) => <li key={s.id}><button type="button" className="styletile" aria-pressed={s.id === picked?.id} onClick={() => setShow(s.id)}>{reel && <Tile sector={s} format={reel} />}<b>{title(s)}</b></button></li>)}</ul></>}
@@ -39,12 +40,17 @@ function Tile({ sector, format }: { sector: Sector; format: Options['formats'][n
 }
 
 function Shown({ sector }: { sector: Sector }) {
-  const make_ = useMemo(() => example(sector, SECTORS.indexOf(sector)), [sector]), brand = useMemo(() => makeBrand(make_), [make_]), first = useMemo(() => makeFilm(make_), [make_]);
-  const [film, setFilm] = useState(first), [at, setAt] = useState(0), [ai, setAi] = useState<{ at: number; lines: string[] }>(), { data: options } = useData<Options>('/options'), { busy, error, run } = useAction();
+  const make_ = useMemo(() => example(sector, SECTORS.indexOf(sector)), [sector]), brand = useMemo(() => makeBrand(make_), [make_]);
+  // Three openings, two lengths and two paces make twelve cuts of the same story.
+  const build = (v: { opening: number; length: 'full' | 'short'; quick: boolean }) => { const f = makeFilm({ ...make_, opening: v.opening, length: v.length }); return v.quick ? { ...f, scenes: tighten(f.scenes) } : f; };
+  const [version, setVersion] = useState({ opening: 0, length: 'full' as 'full' | 'short', quick: true }), first = useMemo(() => build(version), [make_, version]);
+  const [film, setFilm] = useState(() => build(version)), [at, setAt] = useState(0), [ai, setAi] = useState<{ at: number; lines: string[] }>(), { data: options } = useData<Options>('/options'), { busy, error, run } = useAction();
   const reel = options?.formats.find((f) => f.id === 'reel'), now = film.scenes[at] ?? film.scenes[0]!, paid = access().paid, own = story(sector.id), plan = sector.plan;
   const set = (i: number, x: Partial<Film['scenes'][number]>) => setFilm((f) => ({ ...f, scenes: f.scenes.map((s, n) => (n === i ? { ...s, ...x } : s)) }));
+  const cut = (v: Partial<typeof version>) => { const next = { ...version, ...v }; setVersion(next); setFilm(build(next)); setAt(0); setAi(undefined); };
+  const choice = (label: string, on: boolean, v: Partial<typeof version>) => <button type="button" className={`btn ${on ? 'main' : 'plain'}`} aria-pressed={on} onClick={() => cut(v)}>{label}</button>;
   const make = () => run('go', async () => {
-    const { film: made } = await call<{ film: Saved<Film> }>('/films/from-story', 'POST', { story: sector.id }), { id: to, updatedAt: _u, ...was } = made;
+    const { film: made } = await call<{ film: Saved<Film> }>('/films/from-story', 'POST', { story: sector.id, ...version }), { id: to, updatedAt: _u, ...was } = made;
     // Only the lines they changed here replace the ones written for their own company.
     await call(`/films/${to}`, 'PUT', { ...was, scenes: was.scenes.map((s, i) => { const a = first.scenes[i], b = film.scenes[i]; return a && b && b.role === s.role ? { ...s, ...(a.headline !== b.headline ? { headline: b.headline } : {}), ...(a.sub !== b.sub ? { sub: b.sub } : {}) } : s; }) });
     go(`films/${to}`);
@@ -59,12 +65,17 @@ function Shown({ sector }: { sector: Sector }) {
   const ready = (now.role === 'Hype' ? own.openings.map((o) => o[1]) : now.role === 'Demo' ? own.demos.map((x) => x[1]) : []).map((x) => x.replace('{first}', services(make_)[0] ?? own.name)).filter((x) => x !== now.headline);
   const pick = (x: string) => <button key={x} type="button" className="btn plain" onClick={() => set(at, { headline: x })}>{x.replaceAll('*', '')}</button>;
   return <section className="shown"><div className="sechead"><div><h2>{sector.job || JOBS[sector.id]}</h2><p className="hint">{own.for}. Example: {brand.name}</p></div><Button kind="main" busy={busy === 'go'} onClick={() => void make()}>Make mine like this</Button></div>
+    <div className="versions">
+      <div role="group" aria-label="Script">{[0, 1, 2].map((n) => <span key={n}>{choice(`Script ${n + 1}`, version.opening === n, { opening: n })}</span>)}</div>
+      <div role="group" aria-label="Length">{choice('Full', version.length === 'full', { length: 'full' })}{choice('Short', version.length === 'short', { length: 'short' })}</div>
+      <div role="group" aria-label="Pace">{choice('Quick', version.quick, { quick: true })}{choice('Calm', !version.quick, { quick: false })}</div>
+    </div>
     <div className="built">
       <div>{reel && <Player film={film} brand={brand} format={reel} assets={[]} scene={at} onScene={setAt} auto />}</div>
       <div><p className="hint">The whole script. Tap a line to jump there. Change the words and the film changes.</p>
         <ol className="script1">{film.scenes.map((s, i) => <li key={s.id} className={i === at ? 'on' : undefined} aria-current={i === at ? 'true' : undefined}>
           <button type="button" onClick={() => setAt(i)} aria-label={`Show scene ${i + 1}, ${s.role}`}><i>{i + 1}</i><span>{s.role}</span></button>
-          <div><input aria-label={`Scene ${i + 1} words`} maxLength={140} value={s.headline.replaceAll('*', '')} onFocus={() => setAt(i)} onChange={(e) => set(i, { headline: e.target.value })} />
+          <div><input data-suggest="line" aria-label={`Scene ${i + 1} words`} maxLength={140} value={s.headline.replaceAll('*', '')} onFocus={() => setAt(i)} onChange={(e) => set(i, { headline: e.target.value })} />
             {(s.sub || s.items.length > 0) && <small>{[s.sub, ...s.items.map((x) => x.replaceAll('|', ':'))].filter(Boolean).join(' · ')}</small>}
             {i === at && <div className="ideas">{ready.length > 0 && <div className="lines-pick">{ready.map(pick)}</div>}
               {paid ? <Button kind="quiet" busy={busy === 'ai'} onClick={() => void suggest()}>Suggest with AI</Button> : <a href="#plan">AI suggestions come with the paid plan</a>}
