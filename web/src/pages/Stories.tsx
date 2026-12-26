@@ -1,47 +1,64 @@
 import { useMemo, useState } from 'react';
-import { DEMOS, JOBS, makeBrand, makeFilm, services, story } from '../../../src/core/shop.ts';
+import { DEMOS, JOBS, Make, makeBrand, makeFilm, SECTORS, type Sector, services, story, THEMES } from '../../../src/core/shop.ts';
 import { call, type Film, go, type Options, type Saved, useAction, useData } from '../api.ts';
-import { Player } from '../Preview.tsx';
+import { Frame, Player } from '../Preview.tsx';
 import { access, proof } from '../trial.ts';
 import { Button, Page, Problem } from '../ui.tsx';
-import { Evidence } from './Evidence.tsx';
+import { Evidence, Market } from './Evidence.tsx';
 
-const picture = (id: string) => `${import.meta.env.BASE_URL}demo/${id}/1.jpg`;
+/** What a sector's example film is made from: its hand-made example if it has one, or its own story. */
+function example(s: Sector, n: number): Make {
+  const shown = DEMOS.find((d) => d.make.story === s.id); if (shown) return shown.make;
+  return Make.parse({ story: s.id, name: s.business ?? 'Your business', colors: THEMES[n % THEMES.length]!.colors, font: (['montserrat', 'outfit', 'sora', 'inter'] as const)[n % 4] });
+}
+const groups = [...new Set(SECTORS.map((s) => s.group))];
+const title = (s: Sector) => story(s.id).name;
 
-/** Each story as a playing film beside its whole script. */
+/** A hundred sectors, each with a playing film, its whole script and a marketing plan. */
 export function StoriesPage() {
-  const [show, setShow] = useState('marrowlane'), picked = DEMOS.find((d) => d.id === show) ?? DEMOS[0]!;
-  return <Page title="Stories" lead="A finished film for your line of work. Choose your sector, read the script, then make it yours.">
-    <div><p className="hint">{DEMOS.length} sectors. Scroll sideways →</p>
-      <ul className="stories storyrow">{DEMOS.map((d) => <li key={d.id}><button type="button" className="styletile" aria-pressed={d.id === picked.id} onClick={() => setShow(d.id)}><img src={picture(d.id)} alt="" loading="lazy" /><b>{story(d.make.story).name}</b></button></li>)}</ul></div>
-    <Shown key={picked.id} id={picked.id} />
+  const [group, setGroup] = useState(''), [find, setFind] = useState(''), [show, setShow] = useState('food'), { data: options } = useData<Options>('/options');
+  const words = find.trim().toLowerCase(), reel = options?.formats.find((f) => f.id === 'reel');
+  const list = useMemo(() => SECTORS.filter((s) => (words ? `${title(s)} ${story(s.id).for} ${s.job} ${s.group}`.toLowerCase().includes(words) : s.group === (group || groups[0]))).sort((a, b) => Number(!title(a).toLowerCase().includes(words)) - Number(!title(b).toLowerCase().includes(words))), [group, words]);
+  const picked = list.find((s) => s.id === show) ?? list[0];
+  return <Page title="Stories" lead="A finished film and a marketing plan for your line of work. Find your sector, read the script, then make it yours.">
+    <div className="flow tight">
+      <input type="search" className="find" aria-label={`Search ${SECTORS.length} sectors`} placeholder={`Search ${SECTORS.length} sectors: roofing, florist, law firm…`} value={find} onChange={(e) => setFind(e.target.value)} />
+      <div className="groups" role="group" aria-label="Groups">{groups.map((g) => <button key={g} type="button" className={`btn ${!words && g === (group || groups[0]) ? 'main' : 'plain'}`} onClick={() => { setGroup(g); setFind(''); setShow(''); }}>{g}</button>)}</div>
+      {!list.length ? <p>Nothing matches that. Try a shorter word.</p> : <><p className="hint">{list.length} {list.length === 1 ? 'sector' : 'sectors'}. Scroll sideways →</p>
+        <ul className="stories storyrow">{list.map((s) => <li key={s.id}><button type="button" className="styletile" aria-pressed={s.id === picked?.id} onClick={() => setShow(s.id)}>{reel && <Tile sector={s} format={reel} />}<b>{title(s)}</b></button></li>)}</ul></>}
+    </div>
+    {picked && <Shown key={picked.id} sector={picked} />}
     <Evidence />
-    <p className="hint">Example businesses are fictional.</p>
+    <p className="hint">Example businesses are fictional. Marketing plans are our suggestions, not measured results.</p>
   </Page>;
 }
 
-function Shown({ id }: { id: string }) {
-  const d = DEMOS.find((x) => x.id === id)!, brand = useMemo(() => makeBrand(d.make), [d]), first = useMemo(() => makeFilm(d.make), [d]);
+function Tile({ sector, format }: { sector: Sector; format: Options['formats'][number] }) {
+  const make = useMemo(() => example(sector, SECTORS.indexOf(sector)), [sector]), brand = useMemo(() => makeBrand(make), [make]), film = useMemo(() => makeFilm(make), [make]);
+  return <Frame scene={film.scenes[0]!} brand={brand} format={format} label="" />;
+}
+
+function Shown({ sector }: { sector: Sector }) {
+  const make_ = useMemo(() => example(sector, SECTORS.indexOf(sector)), [sector]), brand = useMemo(() => makeBrand(make_), [make_]), first = useMemo(() => makeFilm(make_), [make_]);
   const [film, setFilm] = useState(first), [at, setAt] = useState(0), [ai, setAi] = useState<{ at: number; lines: string[] }>(), { data: options } = useData<Options>('/options'), { busy, error, run } = useAction();
-  const reel = options?.formats.find((f) => f.id === 'reel'), now = film.scenes[at] ?? film.scenes[0]!, paid = access().paid;
+  const reel = options?.formats.find((f) => f.id === 'reel'), now = film.scenes[at] ?? film.scenes[0]!, paid = access().paid, own = story(sector.id), plan = sector.plan;
   const set = (i: number, x: Partial<Film['scenes'][number]>) => setFilm((f) => ({ ...f, scenes: f.scenes.map((s, n) => (n === i ? { ...s, ...x } : s)) }));
   const make = () => run('go', async () => {
-    const { film: made } = await call<{ film: Saved<Film> }>('/films/from-story', 'POST', { story: d.make.story }), { id: to, updatedAt: _u, ...was } = made;
+    const { film: made } = await call<{ film: Saved<Film> }>('/films/from-story', 'POST', { story: sector.id }), { id: to, updatedAt: _u, ...was } = made;
     // Only the lines they changed here replace the ones written for their own company.
     await call(`/films/${to}`, 'PUT', { ...was, scenes: was.scenes.map((s, i) => { const a = first.scenes[i], b = film.scenes[i]; return a && b && b.role === s.role ? { ...s, ...(a.headline !== b.headline ? { headline: b.headline } : {}), ...(a.sub !== b.sub ? { sub: b.sub } : {}) } : s; }) });
     go(`films/${to}`);
   });
   const suggest = () => run('ai', async () => {
-    const r = await fetch('/api/suggest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...proof(), business: `${brand.name}: ${services(d.make).join(', ')}`, part: now.role, line: now.headline }) });
+    const r = await fetch('/api/suggest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...proof(), business: `${brand.name}: ${services(make_).join(', ')}`.slice(0, 200), part: now.role, line: now.headline }) });
     const got = (await r.json().catch(() => ({}))) as { lines?: string[]; error?: string };
     if (!got.lines) throw new Error(got.error ?? 'Suggestions did not work just now. Try again.');
     setAi({ at, lines: got.lines });
   });
   // Only this sector's own lines, so a hiring film is never offered a plumber's opening.
-  const own = story(d.make.story), first1 = services(d.make)[0] ?? own.name;
-  const ready = (now.role === 'Hype' ? own.openings.map((o) => o[1]) : now.role === 'Demo' ? own.demos.map((x) => x[1]) : []).map((x) => x.replace('{first}', first1)).filter((x) => x !== now.headline);
+  const ready = (now.role === 'Hype' ? own.openings.map((o) => o[1]) : now.role === 'Demo' ? own.demos.map((x) => x[1]) : []).map((x) => x.replace('{first}', services(make_)[0] ?? own.name)).filter((x) => x !== now.headline);
   const pick = (x: string) => <button key={x} type="button" className="btn plain" onClick={() => set(at, { headline: x })}>{x.replaceAll('*', '')}</button>;
-  return <section className="shown"><div className="sechead"><div><h2>{JOBS[d.make.story]}</h2><p className="hint">{story(d.make.story).for}. Example: {d.make.name}</p></div><Button kind="main" busy={busy === 'go'} onClick={() => void make()}>Make mine like this</Button></div>
+  return <section className="shown"><div className="sechead"><div><h2>{sector.job || JOBS[sector.id]}</h2><p className="hint">{own.for}. Example: {brand.name}</p></div><Button kind="main" busy={busy === 'go'} onClick={() => void make()}>Make mine like this</Button></div>
     <div className="built">
       <div>{reel && <Player film={film} brand={brand} format={reel} assets={[]} scene={at} onScene={setAt} auto />}</div>
       <div><p className="hint">The whole script. Tap a line to jump there. Change the words and the film changes.</p>
@@ -53,5 +70,15 @@ function Shown({ id }: { id: string }) {
               {paid ? <Button kind="quiet" busy={busy === 'ai'} onClick={() => void suggest()}>Suggest with AI</Button> : <a href="#plan">AI suggestions come with the paid plan</a>}
               {ai?.at === i && <div className="lines-pick" aria-label="Suggested by AI">{ai.lines.map(pick)}</div>}</div>}</div></li>)}</ol>
         <Problem>{error}</Problem></div>
-    </div></section>;
+    </div>
+    <h2>Marketing plan</h2>
+    <dl className="plan">
+      <div><dt>Who buys</dt><dd>{plan.buyer}</dd></div><div><dt>What makes them look</dt><dd>{plan.trigger}</dd></div>
+      <div><dt>Where they look</dt><dd className="chosen">{plan.where.map((x) => <span key={x}>{x}</span>)}</dd></div><div><dt>When it is busy</dt><dd>{plan.season}</dd></div>
+      <div className="wide"><dt>Film these this week</dt><dd><ol>{plan.post.map((x) => <li key={x}>{x}</li>)}</ol></dd></div>
+      <div><dt>Offer to try</dt><dd>{plan.offer}</dd></div><div><dt>Watch this number</dt><dd>{plan.measure}</dd></div>
+      {plan.care && <div className="wide care"><dt>Before you post</dt><dd>{plan.care}</dd></div>}
+    </dl>
+    <Market group={sector.group} />
+  </section>;
 }
