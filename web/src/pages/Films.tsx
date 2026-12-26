@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { styled } from '../../../src/core/styles.ts';
 import { Brief } from '../../../src/core/schema.ts';
-import { type Brand, call, type Film, go, type Home, type Options, type Reviewed, type Saved, secs, useAction, useData } from '../api.ts';
+import { backend, type Brand, call, type Film, go, type Home, type Options, type Reviewed, type Saved, secs, useAction, useData } from '../api.ts';
 import { Frame } from '../Preview.tsx';
 import { Button, Field, Page, Pick, PickMany, Problem, Waiting } from '../ui.tsx';
 
@@ -46,7 +46,7 @@ export function NewFilmPage({ options }: { options: Options }) {
     <div className="grid"><Field label="What is this film about?" hint="One product, service, question or event works best."><input value={b.topic} maxLength={400} onChange={(e) => up({ topic: e.target.value })} placeholder="Spring AC tune-ups" /></Field><Field label={`Length: ${b.seconds} seconds`}><input type="range" min={6} max={120} step={1} value={b.seconds} onChange={(e) => up({ seconds: Number(e.target.value) })} /></Field>
       <Field label="Offer" hint="Leave empty to use the one in your brand."><input value={b.offer} maxLength={300} onChange={(e) => up({ offer: e.target.value })} /></Field><Field label="What should people do next?" hint="Leave empty to use the one in your brand."><input value={b.action} maxLength={120} onChange={(e) => up({ action: e.target.value })} /></Field></div>
     <Field label="Anything else to include or avoid?"><textarea rows={3} maxLength={1000} value={b.notes} onChange={(e) => up({ notes: e.target.value })} /></Field>
-    {home.ai.ready ? <label className="check"><input type="checkbox" checked={ai} onChange={(e) => setAi(e.target.checked)} />Write with AI ({home.ai.model})</label> : <p className="note">This uses the built-in templates. <a href="#connect">Connect an AI model</a> for scripts written around your topic.</p>}
+    {home.ai.ready ? <label className="check"><input type="checkbox" checked={ai} onChange={(e) => setAi(e.target.checked)} />Write with AI ({home.ai.model})</label> : backend.live ? null : <p className="note">This uses the built-in templates. <a href="#connect">Connect an AI model</a> for scripts written around your topic.</p>}
     <Problem>{error}</Problem><Button kind="main" type="submit" busy={!!busy} disabled={!b.formats.length}>{busy ? 'Writing your film' : 'Write my film'}</Button>
   </form></Page>;
 }

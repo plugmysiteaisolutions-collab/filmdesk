@@ -1,0 +1,49 @@
+import { randomBytes } from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { z } from 'zod';
+import { checkSite } from '../core/sitecheck.ts';
+
+/** The two things getfilmdesk.com does on a server: pass a request to the team, and read a website that a visitor names. */
+export const CRM = process.env.LEAD_URL || 'https://plugmysite.com/api/contact';
+const text = (max: number) => z.string().trim().max(max);
+export const LeadAsk = z.object({ kind: z.enum(['order', 'plan', 'film', 'help']), name: text(80).min(1, 'Add your name'), email: z.email('Add an email so we can reply').max(120), phone: text(40).default(''), company: text(80).default(''), text: text(3800).min(3, 'Tell us what you need'), website: z.string().max(500).default('') });
+const KIND = { order: 'Film order', plan: 'Monthly plan', film: 'Make this film', help: 'Question' };
+
+/** Slows down one visitor. Each running copy of the function counts on its own, so the inbox keeps its own limit too. */
+export class Pace { private seen = new Map<string, number[]>(); constructor(private max: number, private ms: number) {}
+  over(who: string, now = Date.now()) { if (this.seen.size > 2000) for (const [k, v] of this.seen) if (now - v.at(-1)! > this.ms) this.seen.delete(k); const list = (this.seen.get(who) ?? []).filter((t) => now - t < this.ms); if (list.length >= this.max) return true; this.seen.set(who, [...list, now]); return false; } }
+
+type Answer = { status: number; body: object };
+const no = (status: number, error: string): Answer => ({ status, body: { error } });
+export async function lead(data: unknown, send: typeof fetch = fetch): Promise<Answer> {
+  const ok = LeadAsk.safeParse(data); if (!ok.success) return no(400, [...new Set(ok.error.issues.map((i) => i.message))].join('. ')); const l = ok.data, code = `FD-${randomBytes(4).toString('hex').slice(0, 6).toUpperCase()}`;
+  if (l.website) return { status: 200, body: { code } };
+  // The inbox treats two messages with the same start as one, so the reference comes first.
+  const message = `[Filmdesk ${code}] ${KIND[l.kind]}\n\n${l.text}`.slice(0, 4000);
+  try {
+    const r = await send(CRM, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12_000), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: l.name, email: l.email, message, source: 'filmdesk', ...(l.phone ? { phone: l.phone } : {}), ...(l.company ? { company: l.company } : {}) }) });
+    if (r.status === 429) return no(429, 'We are getting a lot of requests. Please try again in a few minutes.');
+    // Its answer names staff addresses, so only our own reference goes back.
+    if (!r.ok) { console.error('The inbox answered', r.status); return no(502, 'Your request did not go through. Please try again in a few minutes.'); }
+    return { status: 200, body: { code } };
+  } catch (e) { console.error('The inbox could not be reached:', (e as Error).name); return no(502, 'Your request did not go through. Please try again in a few minutes.'); }
+}
+export async function site(url: string): Promise<Answer> {
+  if (!url || url.length > 500) return no(400, 'Type the address of a website.');
+  try { const { text: words, ...r } = await checkSite(url); return { status: 200, body: { ...r, text: words.slice(0, 8000) } }; } catch (e) { return no(422, e instanceof Error ? e.message : 'We could not read that site.'); }
+}
+
+const slow = { lead: new Pace(4, 60_000), site: new Pace(10, 60_000) };
+const read = (req: IncomingMessage) => new Promise<string>((ok, fail) => { let s = ''; req.setEncoding('utf8'); req.on('data', (d: string) => { s += d; if (s.length > 20_000) { fail(new Error('large')); req.destroy(); } }); req.on('end', () => ok(s)); req.on('error', fail); });
+/** Answers both /api/lead and /api/site. */
+export default async function handler(req: IncomingMessage, res: ServerResponse) {
+  const say = ({ status, body }: Answer) => { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.setHeader('x-content-type-options', 'nosniff'); res.end(JSON.stringify(body)); };
+  const at = new URL(req.url ?? '/', 'http://x'), who = String(req.headers['x-real-ip'] ?? req.headers['x-forwarded-for'] ?? 'someone').split(',')[0]!, from = req.headers.origin;
+  const own = req.headers['sec-fetch-site'] === 'same-origin' || (!!from && URL.canParse(from) && new URL(from).host === (req.headers['x-forwarded-host'] ?? req.headers.host)); if (!own) return say(no(403, 'Use the form on the site.'));
+  if (at.pathname === '/api/lead') {
+    if (req.method !== 'POST') return say(no(405, 'Use the form on the site.')); if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.lead.over(who)) return say(no(429, 'Please wait a minute and try again.'));
+    let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); } return say(await lead(data));
+  }
+  if (at.pathname === '/api/site' && req.method === 'GET') { if (slow.site.over(who)) return say(no(429, 'Please wait a minute and try again.')); return say(await site(at.searchParams.get('url') ?? '')); }
+  return say(no(404, 'There is nothing here.'));
+}

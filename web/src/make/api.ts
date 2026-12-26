@@ -1,5 +1,7 @@
 import { createContext, useContext } from 'react';
 import { includes, type Join, type Make, makeBrand, makeFilm, type OrderAsk, quote, Shop } from '../../../src/core/shop.ts';
+import { pack } from '../../../src/core/pack.ts';
+import { sendLead } from '../lead.ts';
 import type { ShopDesk } from '../../../src/server/shop.ts';
 
 export type Info = ReturnType<ShopDesk['info']>;
@@ -8,6 +10,8 @@ export type Membership = ReturnType<ShopDesk['membership']>;
 export type Uploads = { logo?: string; picture?: string };
 /** A copy without a server, for showing the site to someone. Nothing is sent from it. */
 export const SHOWING = import.meta.env.MODE === 'show';
+/** getfilmdesk.com: the pages run in the browser, and requests go to the team's inbox. */
+export const LIVE = import.meta.env.MODE === 'live';
 
 async function ask<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch(`/shop${path}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error('We could not reach the site. Check your connection and try again.'); });
@@ -38,7 +42,16 @@ const live = {
   info: () => ask<Info>('/info'), create: (o: OrderAsk, uploads: Uploads) => ask<OrderView>('/orders', { ...o, uploads }), order: (code: string) => ask<OrderView>(`/orders/${encodeURIComponent(code)}`),
   change: (code: string, c: { make?: Make; text?: string; uploads?: Uploads }) => ask<OrderView>(`/orders/${encodeURIComponent(code)}/changes`, c), approve: (code: string, name: string, revision: string, price: number) => ask<OrderView>(`/orders/${encodeURIComponent(code)}/approve`, { name, revision, price }),
 };
-export const site: typeof live = SHOWING ? local : live;
+/** Sends the whole order as a request. The link in it opens the same film again, on this site or in the owner's studio. */
+const online: typeof live = { ...local,
+  create: async (o) => {
+    const shop = Shop.parse({}), p = shop.packages.find((x) => x.id === o.package)!, q = quote(shop, p, o.make.formats.length, o.openings), film = makeFilm(o.make), link = `${location.origin}/#build-${await pack({ ...o.make, logo: '', picture: '' })}`;
+    const text = [`${p.name}, ${q.from ? 'from ' : ''}${money(q.total)}. Budget ${money(o.budget)}.`, `Shapes: ${o.make.formats.join(', ')}. Openings: ${o.openings}.`, o.make.logo || o.make.picture ? 'They have a logo or screen picture ready. Ask for it by email.' : '', o.notes ? `Notes: ${o.notes}` : '', `Lines: ${film.scenes.map((s) => s.headline.replaceAll('*', '')).join(' / ')}`].filter(Boolean).join('\n').slice(0, 1900);
+    const code = await sendLead({ kind: 'order', name: o.contact.name, email: o.contact.email, phone: o.contact.phone, company: o.make.name, text: link.length < 1850 ? `${text}\n\nOpen this film: ${link}` : text }); return { ...(await local.create(o)), code };
+  },
+  join: async (a) => { await sendLead({ kind: 'plan', name: a.name, email: a.email, company: a.business, text: `Plan: ${a.plan}\n${a.need || 'No note.'}` }); return { ok: true, name: a.name }; },
+};
+export const site: typeof live = LIVE ? online : SHOWING ? local : live;
 export const InfoContext = createContext<Info>(null!);
 export const useInfo = () => useContext(InfoContext);
 /** The one-page copy from `npm run show` carries its pictures inside the page. */

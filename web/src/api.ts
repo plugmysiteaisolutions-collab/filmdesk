@@ -14,6 +14,8 @@ import type { Hook } from '../../src/server/hooks.ts';
 import type { Blueprint } from '../../src/core/blueprint.ts';
 import type { Weekly } from '../../src/core/autopilot.ts';
 import type { Structure } from '../../src/core/structures.ts';
+import type { Card, Template } from '../../src/core/cards.ts';
+import type { Play, Playbook, Tool } from '../../src/core/playbooks.ts';
 import type { Asset, Render, Studio } from '../../src/server/service.ts';
 
 export type { Area, Campaign, CampaignAsk, Client, Deal, GrowthPlan, Size, Solution, Stage };
@@ -22,6 +24,7 @@ export type RunView = ReturnType<Autopilot['get']>;
 export type RunsPage = { runs: RunView[]; blueprints: Saved<Blueprint>[]; weekly: ReturnType<Autopilot['weekly']>; starter: Weekly; hook: Hook | null };
 export type ClientView = ReturnType<Growth['client']>;
 export type Pipeline = ReturnType<typeof pipeline> & { clients: Deal[]; check: { on: boolean; link: string } };
+export type { Card, Play, Playbook, Template, Tool };
 export type { Asset, Brand, Check, Film, Format, PlanItem, Post, Result, Saved, Structure };
 export type Reviewed = { film: Saved<Film>; checks: Check[]; score: number };
 export type RenderRow = Omit<Saved<Render>, 'film' | 'brand'>;
@@ -29,12 +32,20 @@ export type CalendarPost = Saved<Post> & { link: string; clicks: number };
 export type Site = Omit<SiteReport, 'text'>;
 export type Home = ReturnType<Studio['home']>;
 export type Analysis = ReturnType<typeof analyse> & { posts: { id: string; title: string; channel: Post['channel']; date: string; linkClicks: number; latest: Result | null }[] };
-export type Options = { personal: boolean; structures: Structure[]; formats: Format[]; visuals: Record<string, string>; industries: { id: string; name: string }[]; areas: Record<Area, { name: string; about: string }>; sizes: Record<Size, { name: string; about: string }>; solutions: Solution[]; questions: typeof QUESTIONS; stages: Record<Stage, string>; providers: { id: string; name: string; keyHint: string; example: string }[]; mcp: string };
+export type Options = { personal: boolean; structures: Structure[]; templates: Template[]; playbooks: Playbook[]; toolbox: Tool[]; formats: Format[]; visuals: Record<string, string>; industries: { id: string; name: string }[]; areas: Record<Area, { name: string; about: string }>; sizes: Record<Size, { name: string; about: string }>; solutions: Solution[]; questions: typeof QUESTIONS; stages: Record<Stage, string>; providers: { id: string; name: string; keyHint: string; example: string }[]; mcp: string };
+
+/** Where the pages send their requests. On getfilmdesk.com the studio runs inside the visitor's own browser, so there is no server to call. */
+export type Backend = { live: boolean; fetch: (path: string, init: RequestInit) => Promise<Response>; file: (path: string) => string; trouble?: { tell: (text: string) => void }; backup?: () => Promise<Blob>; restore?: (f: File) => Promise<void> };
+export let backend: Backend = { live: false, fetch: (path, init) => fetch(`/api${path}`, init), file: (path) => `/api${path}` };
+export const useBackend = (b: Backend) => { backend = b; };
+export const studioName = () => (backend.live ? 'Filmdesk Studio' : 'Plug Studio');
+/** The address of a picture, video or text file. */
+export const file = (path: string) => backend.file(path);
 
 export class ApiError extends Error { constructor(message: string, readonly status: number) { super(message); } }
 export async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const raw = body instanceof Blob;
-  const r = await fetch(`/api${path}`, { method, headers: body === undefined && method === 'GET' ? {} : { 'content-type': raw ? 'application/octet-stream' : 'application/json' }, body: raw ? body : body === undefined ? undefined : JSON.stringify(body) }).catch(() => { throw new ApiError('We could not reach the studio. Check that it is running.', 0); });
+  const r = await backend.fetch(path, { method, headers: body === undefined && method === 'GET' ? {} : { 'content-type': raw ? 'application/octet-stream' : 'application/json' }, body: raw ? body : body === undefined ? undefined : JSON.stringify(body) }).catch(() => { throw new ApiError('We could not reach the studio. Check that it is running.', 0); });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) { if (r.status === 401 && path !== '/login') window.dispatchEvent(new Event('signed-out')); throw new ApiError(data.error ?? 'Something went wrong.', r.status); }
   return data as T;
@@ -52,7 +63,7 @@ export function useAction() {
   return { busy, error, run, setError };
 }
 export const go = (to: string) => { location.hash = to; };
-export const CHANNELS: Record<Post['channel'], string> = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', facebook: 'Facebook', linkedin: 'LinkedIn', google: 'Google Business', website: 'Website', email: 'Email', whatsapp: 'WhatsApp', 'in-store': 'In store' };
+export const CHANNELS: Record<Post['channel'], string> = { x: 'X', instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', facebook: 'Facebook', linkedin: 'LinkedIn', google: 'Google Business', website: 'Website', email: 'Email', whatsapp: 'WhatsApp', 'in-store': 'In store' };
 export const day = (d: string, o: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, o);
 export const iso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const num = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 0 });

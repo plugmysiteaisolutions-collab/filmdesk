@@ -1,6 +1,5 @@
-import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { promisify } from 'node:util';
+import { videoSeconds } from './probe.ts';
 import { z } from 'zod';
 import type { Brand, Film, Saved } from '../core/schema.ts';
 import { filmCost, renderHours } from '../core/cost.ts';
@@ -88,7 +87,7 @@ export class ShopDesk {
   async addClip(code: string, name: string, body: Buffer) {
     const { ws } = this.clipRoom(code); if (!this.store.spend(ws, 'clip', Number(process.env.SHOP_DAILY_CLIPS || 40))) throw new UserError('We have a lot of uploads today. Please try again tomorrow.', 429);
     const a = this.studio.addAsset(ws, name, body);
-    const seconds = a.type.startsWith('video/') ? await promisify(execFile)('ffprobe', ['-v', 'error', '-protocol_whitelist', 'file', '-show_entries', 'format=duration', '-of', 'csv=p=0', this.studio.asset(ws, a.id).path], { timeout: 30_000 }).then((r) => Number(r.stdout), () => 0) : 0;
+    const seconds = a.type.startsWith('video/') ? await videoSeconds(this.studio.asset(ws, a.id).path) : 0;
     // Looked up again, because another upload may have finished while this one was being read.
     let o: Stored; try { if (!(seconds >= 1 && seconds <= 60)) throw new UserError('Use an MP4, MOV or WebM video between 1 and 60 seconds long.'); o = this.clipRoom(code).o; } catch (e) { this.studio.removeAsset(ws, a.id); throw e; }
     this.keep(ws, code, { make: { ...o.make, clips: [...o.make.clips, { id: a.id, seconds }] } }); this.draw(ws, code); this.tell(ws, code, 'order.changed'); return this.public(code);

@@ -16,6 +16,8 @@ export const FORMATS: Format[] = [
   f('vertical-ad', 'Vertical ad', 'Paid social', 1080, 1920, [6, 30], tall, 'Show the offer early. Many people never reach the end.'),
   f('feed', 'Feed post 4:5', 'Instagram, Facebook', 1080, 1350, [10, 60], flat, 'The first frame is also the thumbnail.'),
   f('square', 'Square', 'Facebook, LinkedIn', 1080, 1080, [10, 60], flat, 'Works on both phone and desktop feeds.'),
+  f('x', 'X video', 'X', 1920, 1080, [15, 140], flat, 'Show the result in the first frame. It plays silently, so the words must carry it.'),
+  f('x-tall', 'X video 4:5', 'X', 1080, 1350, [15, 140], flat, 'Takes up more of a phone screen than a wide video.'),
   f('linkedin', 'LinkedIn', 'LinkedIn', 1920, 1080, [20, 90], flat, 'Most people watch without sound, so the words must carry it.'),
   f('youtube', 'YouTube video', 'YouTube', 1920, 1080, [30, 180], flat, 'Promise the payoff in the opening line.'),
   f('website', 'Website header', 'Your website', 1920, 1080, [8, 30], flat, 'It plays silently and loops. Keep words short.'),

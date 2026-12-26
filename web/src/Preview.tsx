@@ -1,11 +1,11 @@
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fitText, pose, sceneHtml, STAGE_CSS } from '../../src/render/stage.ts';
-import type { Asset, Brand, Film, Format } from './api.ts';
+import { type Asset, type Brand, type Film, file, type Format } from './api.ts';
 import { Button } from './ui.tsx';
 
 export const StageStyles = () => <style>{STAGE_CSS}</style>;
 /** Where pictures come from. The customer site swaps this for files that have not been sent yet. */
-export const Pictures = createContext((id: string) => `/api/assets/${encodeURIComponent(id)}`);
+export const Pictures = createContext((id: string) => file(`/assets/${encodeURIComponent(id)}`));
 
 /** One scene, drawn by the same code that renders the video. `at` is the time shown, in seconds. */
 export const Frame = memo(function Frame({ scene, brand, format, at, assets, label }: { scene: Film['scenes'][number]; brand: Brand; format: Format; at?: number; assets?: Asset[] | (Asset & { id: string })[]; label?: string }) {

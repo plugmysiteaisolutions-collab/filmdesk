@@ -128,7 +128,7 @@ npm run workspace -- list
 
 ## Put it online
 
-**A copy to try, on Vercel.** `vercel.json` builds the customer site without a server on every push to `main`. People can write a film, see the live draft and walk through an order, but nothing is sent or kept. It asks search engines to stay away. Orders and rendering need the real app below.
+**The public site, on Vercel.** `npm run site` builds the front page and the whole studio, and `vercel.json` runs it on every push to `main`. The studio runs in the visitor's browser: films, posts, plans and videos are made and kept there, so it needs no accounts, database or AI key. The server does two things only: `/api/lead` passes a request to the inbox at `LEAD_URL` (PlugMySite's contact form unless you change it), and `/api/site` reads a website a visitor names. To try the packed site on your computer, run `npx tsx scripts/preview-site.ts` after the build. 3D films and AI writing need the real app below.
 
 **The real app.**
 
