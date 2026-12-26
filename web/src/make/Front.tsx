@@ -13,7 +13,7 @@ import { CardStyles, CardView, cardPng, saveAs } from '../pages/Cards.tsx';
 import { Frame, Player } from '../Preview.tsx';
 import { calm, demo, useInfo } from './api.ts';
 import { BudgetSlider, Packages, Plans } from './Budget.tsx';
-import { startFrom } from './draft.ts';
+import { startFrom, keepDraft, readDraft } from './draft.ts';
 
 const NONE: never[] = [], VIRAL = ['old-way', 'odd-number', 'pain-point', 'dare', 'x-for-y', 'pov', 'system-map'];
 const Clip = ({ id, label }: { id: string; label: string }) => <video src={demo(id, 'clip.mp4')} poster={demo(id, '1.jpg')} muted loop playsInline autoPlay={!calm()} preload="none" aria-label={label} />;
@@ -71,6 +71,6 @@ export const SentPage = ({ code }: { code: string }) => <main id="main" tabIndex
 /** Opens a film from the link in a request. */
 export function BuildPage({ packed }: { packed: string }) {
   const [bad, setBad] = useState('');
-  useEffect(() => { unpack(packed).then((x) => { const m = Make.safeParse(x); if (!m.success) return setBad('This link is not a film.'); startFrom(m.data, '', 500); location.hash = 'create'; }, (e: Error) => setBad(e.message)); }, [packed]);
+  useEffect(() => { unpack(packed).then((x) => { const m = Make.safeParse(x); if (!m.success) return setBad('This link is not a film.'); keepDraft({ ...readDraft(), budget: 500, make: m.data }); location.hash = 'create'; }, (e: Error) => setBad(e.message)); }, [packed]);
   return <main id="main" className="alone">{bad ? <><h1>We could not open this link</h1><p role="alert">{bad}</p></> : <p role="status">Loading</p>}</main>;
 }

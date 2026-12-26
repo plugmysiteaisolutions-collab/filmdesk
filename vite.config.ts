@@ -13,7 +13,7 @@ const inBrowser = (): Plugin => {
 export default defineConfig(({ mode }) => {
   const live = mode === 'live', show = mode === 'show', page = (n: string) => join(here, 'web', n);
   return {
-    worker: { format: 'es' }, root: 'web', plugins: [react(), ...(live ? [inBrowser()] : [])], base: show ? './' : '/', build: { outDir: live ? 'live' : show ? 'show' : 'dist', emptyOutDir: true, rolldownOptions: { input: live ? { index: page('live.html'), studio: page('studio.html') } : show ? [page('make.html')] : [page('index.html'), page('make.html')] } },
+    worker: { format: 'es' }, root: 'web', plugins: [react(), ...(live ? [inBrowser()] : [])], base: show ? './' : '/', build: { outDir: live ? 'live' : show ? 'show' : 'dist', emptyOutDir: true, rolldownOptions: { input: live ? { index: page('live.html'), studio: page('studio.html'), desk: page('desk.html') } : show ? [page('make.html')] : [page('index.html'), page('make.html')] } },
     server: { port: 5173, ...(live ? {} : { proxy: { '/api': api, '/shop': api, '/l': api, '/mcp': api, '/oauth': api } }) },
     test: { root: '.', include: ['test/**/*.test.ts'] },
   };
