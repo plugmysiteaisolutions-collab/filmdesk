@@ -3,7 +3,7 @@ import { styled, tighten } from '../../../src/core/styles.ts';
 import { DEMOS, JOBS, Make, makeBrand, makeFilm, SECTORS, type Sector, services, story, THEMES } from '../../../src/core/shop.ts';
 import { call, type Film, go, type Options, type Saved, useAction, useData } from '../api.ts';
 import { Frame, Player } from '../Preview.tsx';
-import { access, proof } from '../trial.ts';
+import { Suggest } from '../Suggest.tsx';
 import { Button, Page, Problem } from '../ui.tsx';
 import { Evidence, Market } from './Evidence.tsx';
 
@@ -45,22 +45,16 @@ function Shown({ sector }: { sector: Sector }) {
   // Three openings, two lengths and two paces make twelve cuts of the same story.
   const build = (v: { opening: number; length: 'full' | 'short' | 'loop'; quick: boolean }) => { const f = makeFilm({ ...make_, opening: v.opening, length: v.length }); return v.quick ? { ...f, scenes: tighten(f.scenes) } : f; };
   const [version, setVersion] = useState({ opening: 0, length: 'full' as 'full' | 'short' | 'loop', quick: true }), first = useMemo(() => build(version), [make_, version]);
-  const [film, setFilm] = useState(() => build(version)), [at, setAt] = useState(0), [ai, setAi] = useState<{ at: number; lines: string[] }>(), { data: options } = useData<Options>('/options'), { busy, error, run } = useAction();
-  const reel = options?.formats.find((f) => f.id === 'reel'), now = film.scenes[at] ?? film.scenes[0]!, paid = access().paid, own = story(sector.id), plan = sector.plan;
+  const [film, setFilm] = useState(() => build(version)), [at, setAt] = useState(0), { data: options } = useData<Options>('/options'), { busy, error, run } = useAction();
+  const reel = options?.formats.find((f) => f.id === 'reel'), now = film.scenes[at] ?? film.scenes[0]!, own = story(sector.id), plan = sector.plan;
   const set = (i: number, x: Partial<Film['scenes'][number]>) => setFilm((f) => ({ ...f, scenes: f.scenes.map((s, n) => (n === i ? { ...s, ...x } : s)) }));
-  const cut = (v: Partial<typeof version>) => { const next = { ...version, ...v }; setVersion(next); setFilm(build(next)); setAt(0); setAi(undefined); };
+  const cut = (v: Partial<typeof version>) => { const next = { ...version, ...v }; setVersion(next); setFilm(build(next)); setAt(0); };
   const choice = (label: string, on: boolean, v: Partial<typeof version>) => <button type="button" className={`btn ${on ? 'main' : 'plain'}`} aria-pressed={on} onClick={() => cut(v)}>{label}</button>;
   const make = () => run('go', async () => {
     const { film: made } = await call<{ film: Saved<Film> }>('/films/from-story', 'POST', { story: sector.id, ...version }), { id: to, updatedAt: _u, ...was } = made;
     // Only the lines they changed here replace the ones written for their own company.
     await call(`/films/${to}`, 'PUT', { ...was, scenes: was.scenes.map((s, i) => { const a = first.scenes[i], b = film.scenes[i]; return a && b && b.role === s.role ? { ...s, ...(a.headline !== b.headline ? { headline: b.headline } : {}), ...(a.sub !== b.sub ? { sub: b.sub } : {}) } : s; }) });
     go(`films/${to}`);
-  });
-  const suggest = () => run('ai', async () => {
-    const r = await fetch('/api/suggest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...proof(), business: `${brand.name}: ${services(make_).join(', ')}`.slice(0, 200), part: now.role, line: now.headline }) });
-    const got = (await r.json().catch(() => ({}))) as { lines?: string[]; error?: string };
-    if (!got.lines) throw new Error(got.error ?? 'Suggestions did not work just now. Try again.');
-    setAi({ at, lines: got.lines });
   });
   // Only this sector's own lines, so a hiring film is never offered a plumber's opening.
   const ready = (now.role === 'Hype' ? own.openings.map((o) => o[1]) : now.role === 'Demo' ? own.demos.map((x) => x[1]) : []).map((x) => x.replace('{first}', services(make_)[0] ?? own.name)).filter((x) => x !== now.headline);
@@ -74,8 +68,7 @@ function Shown({ sector }: { sector: Sector }) {
           <div><input data-suggest="line" aria-label={`Scene ${i + 1} words`} maxLength={140} value={s.headline.replaceAll('*', '')} onFocus={() => setAt(i)} onChange={(e) => set(i, { headline: e.target.value })} />
             {i === at && (s.sub || s.items.length > 0) && <small>{[s.sub, ...s.items.map((x) => x.replaceAll('|', ':'))].filter(Boolean).join(' · ')}</small>}
             {i === at && <div className="ideas">{ready.length > 0 && <div className="lines-pick">{ready.map(pick)}</div>}
-              {paid ? <Button kind="quiet" busy={busy === 'ai'} onClick={() => void suggest()}>Suggest with AI</Button> : <a href="#plan">AI suggestions come with the paid plan</a>}
-              {ai?.at === i && <div className="lines-pick" aria-label="Suggested by AI">{ai.lines.map(pick)}</div>}</div>}</div></li>)}</ol>
+              <Suggest business={`${brand.name}: ${services(make_).join(', ')}`} part={now.role} line={now.headline} pick={(x) => set(at, { headline: x })} /></div>}</div></li>)}</ol>
         <Problem>{error}</Problem></div>
     </div>
     <div className="versions">

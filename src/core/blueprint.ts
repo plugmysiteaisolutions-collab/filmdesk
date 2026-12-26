@@ -14,12 +14,12 @@ export type Blueprint = z.infer<typeof Blueprint>;
 /** Keeps the script, pictures and settings. Uploaded files stay behind: a blueprint can be shared, a file may be private. */
 export function toBlueprint(name: string, about: string, film: Film, ask: Blueprint['ask'], brand: Brand): Blueprint {
   const pin = (id: string) => (id === brand.screens.site ? SITE : id === brand.screens.app ? APP : '');
-  return Blueprint.parse({ name, about, ask, film: { ...film, status: 'draft', scenes: film.scenes.map((s) => ({ ...s, assets: s.assets.map(pin).filter(Boolean) })) } });
+  return Blueprint.parse({ name, about, ask, film: { ...film, status: 'draft', scenes: film.scenes.map((s) => ({ ...s, assets: s.assets.map(pin).filter(Boolean), photo: s.photo ? pin(s.photo) || undefined : undefined })) } });
 }
 /** The film again, with this company's own pictures. */
 export function fromBlueprint(b: Blueprint, brand: Brand, name: string, formats: string[]): Film {
   const own = (id: string) => (id === SITE ? brand.screens.site : id === APP ? brand.screens.app : '');
-  return Film.parse({ ...b.film, title: name, status: 'draft', brief: { ...b.film.brief, formats }, scenes: b.film.scenes.map((s) => ({ ...s, assets: s.assets.map(own).filter(Boolean) })) });
+  return Film.parse({ ...b.film, title: name, status: 'draft', brief: { ...b.film.brief, formats }, scenes: b.film.scenes.map((s) => ({ ...s, photo: s.photo ? own(s.photo) || undefined : undefined, assets: s.assets.map(own).filter(Boolean) })) });
 }
 
 const s = (role: string, visual: Scene['visual'], tone: Scene['tone'], seconds: number, headline: string, sub = '', items: string[] = [], assets: string[] = []) => ({ role, visual: VisualType.parse(visual), tone, seconds, headline, sub, items, assets, voice: [headline.replaceAll('*', ''), sub].filter(Boolean).join(' ') });

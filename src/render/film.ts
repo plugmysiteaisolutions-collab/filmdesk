@@ -68,7 +68,7 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
   const scenes = fitScenes(film.scenes, spoken);
   const out = job.quality === '4k' ? 2 : job.quality === 'draft' ? 2 / 3 : job.quality === 'storyboard' ? 0.5 : 1, animated = job.quality === 'final' || job.quality === '4k';
   mkdirSync(tmp, { recursive: true }); const exe = chromePath(); if (!exe) throw new Error('Chrome or Chromium was not found.');
-  const tool = job.look !== 'motion' ? blender() : null, solid = (s: Scene) => !!tool && !['footage', 'words', 'demo'].includes(s.visual);
+  const tool = job.look !== 'motion' ? blender() : null, solid = (s: Scene) => !!tool && !s.photo && !['footage', 'words', 'demo'].includes(s.visual);
   const count = scenes.reduce((n, s) => n + (still ? 1 : Math.round(s.seconds * FPS)), 0), deep = job.look === 'immersive', moving = (s: Scene) => Math.round((deep ? s.seconds : Math.min(s.seconds, 2.4)) * FPS);
   const heavy = scenes.filter(solid).reduce((n, s) => n + (animated ? moving(s) : 1), 0), total = heavy * SOLID + count; let done = 0;
   const browser = await chromium.launch({ executablePath: exe, args: ['--allow-file-access-from-files', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])] }); const quit = () => void browser.close().catch(() => {}); signal.addEventListener('abort', quit); let ff: ChildProcess | undefined;
@@ -80,7 +80,7 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
 
     // Pictures: a video used on a prop becomes its first frame.
     const stills = new Map<string, string>();
-    for (const id of new Set([brand.logo, ...scenes.flatMap((s) => s.assets)].filter(Boolean))) {
+    for (const id of new Set([brand.logo, ...scenes.flatMap((s) => [...s.assets, s.photo ?? ''])].filter(Boolean))) {
       const a = job.asset(id); let path = a.path;
       if (a.type.startsWith('video/')) { path = join(tmp, `${id}.jpg`); await run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-ss', '0.5', '-i', a.path, '-frames:v', '1', path], signal).catch(() => run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-i', a.path, '-frames:v', '1', path], signal)); }
       stills.set(id, pathToFileURL(path).href);
