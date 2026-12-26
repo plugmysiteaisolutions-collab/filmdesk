@@ -37,12 +37,16 @@ const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', web
 const problem = (e: Error): [string, 400 | 404 | 409 | 429 | 500 | 502] => e instanceof z.ZodError ? [e.issues.map((i) => i.message).join('. '), 400] : e instanceof UserError ? [e.message, e.status as 400] : e instanceof AiError ? [e.message, 502] : e instanceof Conflict ? [e.message, 409] : ['Something went wrong. Reload the page and try again.', 500];
 
 /** Only one tab may hold the studio, so two tabs cannot overwrite each other's work. */
-const alone = () => new Promise<boolean>((ok) => { if (!navigator.locks) return ok(true); void navigator.locks.request('filmdesk-studio', { ifAvailable: true }, (lock) => { ok(!!lock); return lock ? new Promise(() => {}) : undefined; }); });
+const alone = (take: boolean) => new Promise<boolean>((ok) => {
+  if (!navigator.locks) return ok(true);
+  // When another tab takes the studio over, this one reloads and shows that it has moved.
+  void navigator.locks.request('filmdesk-studio', take ? { steal: true } : { ifAvailable: true }, (lock) => { ok(!!lock); return lock ? new Promise(() => {}) : undefined; }).catch(() => location.reload());
+});
 
 /** Starts the whole studio inside this page and points the pages at it. Returns false when another tab has it open. */
-export async function startStudio(): Promise<boolean> {
+export async function startStudio(take = false): Promise<boolean> {
   // A reload can start before the old page has let go, so ask again for a second.
-  let mine = await alone(); for (let i = 0; !mine && i < 5; i++) { await new Promise((r) => setTimeout(r, 200)); mine = await alone(); } if (!mine) return false; await load();
+  let mine = await alone(take); for (let i = 0; !mine && i < 5; i++) { await new Promise((r) => setTimeout(r, 200)); mine = await alone(false); } if (!mine) return false; await load();
   const store = new LocalStore(), studio = new Studio(store, location.origin), app = new Hono<Env>(), renderer = new TabRenderer(studio); studio.renderer = renderer;
   app.onError((e, c) => { const [error, status] = problem(e); if (status === 500) console.error(e); return c.json({ error }, status); });
   app.use(async (c, next) => { c.set('ws', HOME); await next(); });
