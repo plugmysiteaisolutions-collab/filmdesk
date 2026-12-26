@@ -19,6 +19,7 @@ const PAGES = {
 <h2>What reaches us</h2><p>To use the studio you give us your email and phone number. PlugMySite, which runs Filmdesk, keeps them with the dates of your trial and paid access and your agreement to be contacted. We may email, call or text you about Filmdesk. Tell us to stop at any time, or reply STOP to a text. Your browser keeps a pass showing you have access.</p><p>When you send a form, we receive what you typed: your name, email, phone and company if you add them, your message, and the words and colors of the film you ask about. We use it to reply and to make what you ordered. It goes to the same inbox as plugmysite.com.</p>
 <p>If you add a voiceover, your browser downloads the voice from Hugging Face the first time. Your words are not sent there.</p>
 <p>When you ask the studio to check a website, our server reads the public address you give.</p>
+<p>If you buy AI video, the photo and description you send for a clip go through PlugMySite to fal.ai, which makes the clip with Google's Veo model. We keep your email and how many seconds you have bought and used.</p>
 <h2>Hosting</h2><p>The site is hosted by Vercel, which keeps ordinary server records such as your IP address. We do not use advertising or tracking cookies.</p>
 <h2>Your choices</h2><p>To see or delete what you sent us, write to us through the <a href="/#contact">contact form</a>. PlugMySite's full privacy policy is at <a href="https://plugmysite.com/privacy">plugmysite.com/privacy</a>.</p>` },
   terms: { title: 'Terms', body: `<p>Filmdesk is made by PlugMySite.</p>
