@@ -39,3 +39,14 @@ summary{cursor:pointer;font-weight:600;padding:12px 0;text-decoration:underline}
 @media(max-width:1000px){.front>.open,.tale,.sheet,.maker,.contact{grid-template-columns:1fr}.bench{justify-self:start}}
 @media(max-width:560px){.open form{grid-template-columns:1fr}.tale ol{grid-template-columns:repeat(4,38vw);overflow-x:auto;padding-bottom:10px}.sheet ol li{grid-template-columns:60px 1fr}.sheet ol span{display:none}}
 .questions{padding:72px clamp(18px,4vw,64px) 0;max-width:860px}.questions details{border-top:1.5px solid var(--line)}.questions summary{font-size:19px;text-decoration:none;padding:16px 0}.questions details p{padding-bottom:18px;color:var(--dim)}
+
+/* The 3D films: always one row. Cards turn away as they reach either edge. */
+#examples .reel3d ul{display:flex;gap:14px;overflow-x:auto;perspective:1100px;padding:22px 4px 14px;margin:0;scrollbar-width:none}
+#examples .reel3d ul::-webkit-scrollbar{display:none}
+#examples .reel3d li{flex:0 0 clamp(160px,18vw,236px);list-style:none}
+#examples .reel3d .steps{display:flex;gap:10px;justify-content:flex-end;padding-top:6px}
+#examples .reel3d .steps .btn{flex:none;width:52px;min-height:44px;padding:0;justify-content:center}
+@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){
+  #examples .reel3d li{animation:reel-turn linear both;animation-timeline:view(inline)}
+}}
+@keyframes reel-turn{0%{transform:rotateY(42deg) scale(.86);opacity:.55}30%,70%{transform:none;opacity:1}100%{transform:rotateY(-42deg) scale(.86);opacity:.55}}

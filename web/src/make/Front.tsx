@@ -1,5 +1,5 @@
 import { FAQ } from '../../../src/core/faq.ts';
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, draftCard, TEMPLATES, template } from '../../../src/core/cards.ts';
 import { draftFilm } from '../../../src/core/draft.ts';
 import { format } from '../../../src/core/formats.ts';
@@ -17,6 +17,17 @@ import { startFrom, keepDraft, readDraft } from './draft.ts';
 
 const NONE: never[] = [], VIRAL = ['old-way', 'odd-number', 'pain-point', 'dare', 'x-for-y', 'pov', 'system-map'];
 const Clip = ({ id, label }: { id: string; label: string }) => <video src={demo(id, 'clip.mp4')} poster={demo(id, '1.jpg')} muted loop playsInline autoPlay={!calm()} preload="none" aria-label={label} />;
+
+/** One moving row of 3D scenes. It waits while someone is looking closely, and stands still for reduced motion. */
+function Reel() {
+  const ref = useRef<HTMLUListElement>(null);
+  const move = (dir: 1 | -1) => { const el = ref.current; if (!el) return; const end = el.scrollWidth - el.clientWidth - 4;
+    el.scrollTo({ left: dir > 0 && el.scrollLeft >= end ? 0 : dir < 0 && el.scrollLeft <= 4 ? el.scrollWidth : el.scrollLeft + dir * ((el.firstElementChild as HTMLElement).offsetWidth + 14), behavior: calm() ? 'auto' : 'smooth' }); };
+  useEffect(() => { if (calm()) return; const t = setInterval(() => { const box = ref.current?.parentElement; if (!box || document.hidden || box.matches(':hover') || box.contains(document.activeElement)) return;
+    const r = box.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) move(1); }, 2600); return () => clearInterval(t); }, []);
+  return <div className="reel3d"><ul ref={ref}>{DEMOS.slice(0, 10).map((d) => <li key={d.id}><a href={`#create-${d.id}`}><Clip id={d.id} label={`3D scene for ${d.make.name}`} /><b>{story(d.make.story).name}</b><small>{story(d.make.story).for}</small></a></li>)}</ul>
+    <div className="steps"><button type="button" className="btn" aria-label="Previous film" onClick={() => move(-1)}>←</button><button type="button" className="btn" aria-label="Next film" onClick={() => move(1)}>→</button></div></div>;
+}
 
 export function FrontPage() {
   const info = useInfo(), [name, setName] = useState(''), [theme, setTheme] = useState(0), [scene, setScene] = useState(0), [budget, setBudget] = useState(500), [tale, setTale] = useState('old-way');
@@ -38,7 +49,7 @@ export function FrontPage() {
     <section id="playbooks" className="plansheet"><header><h2>Run it like a team that does this every week</h2><p>{PLAYBOOKS.length} playbooks tell you what to make, what to post and when. Tick off the steps and send the posts to your calendar.</p></header><Sheet onOpen={keep} />
       <p className="kit"><b>Going further?</b> The studio lists {TOOLBOX.length} open-source tools that teams pair with it, such as {TOOLBOX.slice(0, 3).map((t) => t.name).join(', ')} and Remotion, with their licenses.</p></section>
 
-    <section id="examples" className="wall"><header><h2>Or have us finish it in 3D</h2><p>These businesses are made up. The scenes are real output from our 3D workshop.</p></header><ul>{DEMOS.slice(0, 10).map((d) => <li key={d.id}><a href={`#create-${d.id}`}><Clip id={d.id} label={`3D scene for ${d.make.name}`} /><b>{story(d.make.story).name}</b><small>{story(d.make.story).for}</small></a></li>)}</ul></section>
+    <section id="examples" className="wall"><header><h2>Or have us finish it in 3D</h2><p>These businesses are made up. The scenes are real output from our 3D workshop.</p></header><Reel /></section>
     <section id="prices" className="prices"><header><h2>Try the studio free for 7 days. 3D films have a price.</h2><p>Move the slider and we show the most complete film it covers.</p></header><BudgetSlider value={budget} onChange={setBudget} /><Packages best={forBudget(info, budget).pick.id} onPick={order} /></section>
     <Plans />
     <section id="questions" className="questions"><header><h2>Questions people ask</h2></header>{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</section>
