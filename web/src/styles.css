@@ -80,3 +80,6 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:12px 10p
 .versions{display:flex;flex-wrap:wrap;gap:14px}.versions>div{display:flex;gap:6px}.versions .btn{font-size:13px}
 .clips{list-style:none;padding:0;display:grid;gap:10px}.clips li{display:grid;gap:4px;justify-items:start;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.clips video,.shotphoto{width:180px;max-width:100%;border-radius:10px}
+
+.more>summary{cursor:pointer;font-weight:700;padding:14px 0}
+.more[open]>summary{margin-bottom:8px}
