@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { checkFilm } from '../src/core/checks.ts';
-import { insertPart } from '../src/core/scenes.ts';
+import { insertPart, reword } from '../src/core/scenes.ts';
 import { Brand, Film } from '../src/core/schema.ts';
 import { shotFor } from '../src/core/filming.ts';
 import { WORKFLOWS, workflowFilm } from '../src/core/workflows.ts';
@@ -35,4 +35,9 @@ test('each scene gets time to be read, a line to say, a filming tip and a captio
     expect(film.caption).toContain('Book a visit');
     expect(film.hooks.length).toBeGreaterThan(0);
   }
+});
+test('new words on screen are read out too, unless the voice line is their own', () => {
+  const scene = workflowFilm('dish', brand, full('dish')).scenes[0]!;
+  expect(reword(scene, 'Say *hello*').voice).toBe('Say hello.');
+  expect(reword({ ...scene, voice: 'My own words' }, 'Say hello').voice).toBeUndefined();
 });

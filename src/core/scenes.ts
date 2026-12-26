@@ -43,3 +43,9 @@ export function applyReply(film: Film, reply: string): { scenes: Scene[]; change
   }
   return { scenes, changed };
 }
+
+/** New words on screen. A voice line that begins by reading the old words reads the new ones; one they wrote themselves is left alone. */
+export function reword(s: Scene, headline: string): Partial<Scene> {
+  const bare = (x: string) => x.replaceAll('*', '').replace(/[.:,;]+$/, '').trim(), was = bare(s.headline), now = bare(headline);
+  return was && now && s.voice.startsWith(was) ? { headline, voice: `${now}${s.voice.slice(was.length)}`.slice(0, 400) } : { headline };
+}

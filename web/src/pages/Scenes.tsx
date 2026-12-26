@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { aiPrompt, applyReply, insertPart, missingParts, otherLines, sceneFor } from '../../../src/core/scenes.ts';
+import { aiPrompt, applyReply, insertPart, missingParts, otherLines, reword, sceneFor } from '../../../src/core/scenes.ts';
 import { LOOP_WHY } from '../../../src/core/loop.ts';
 import { WHY } from '../../../src/core/shop.ts';
 import { whyIn } from '../../../src/core/workflows.ts';
@@ -37,9 +37,9 @@ export function SceneByScene({ film, brand, look, format, lib, patch, checks, op
         {checks.filter((c) => c.scene === s.id).map((c, n) => <p key={n} className={`note ${c.level}`}><b>{c.level === 'fix' ? 'Fix: ' : 'Better: '}</b>{c.text}</p>)}
         {shotFor(film.workflow, s.role) && <p className="shot-tip"><b>Film this:</b> {shotFor(film.workflow, s.role)}</p>}
         <SceneMedia scene={s} at={i} lib={lib} patch={patch} />
-        <Field label="Words on screen"><textarea data-suggest="line" rows={2} maxLength={140} value={s.headline} onChange={(e) => set(i, { headline: e.target.value })} /></Field>
-        {lines.length > 0 && <details><summary>Other lines that work here</summary><div className="lines-pick">{lines.map((x) => <button key={x} type="button" className="btn plain" onClick={() => set(i, { headline: x })}>{x.replaceAll('*', '')}</button>)}</div></details>}
-        {backend.live && <Suggest business={`${brand.name}: ${brand.what}`} part={s.role} line={s.headline} pick={(x) => set(i, { headline: x.slice(0, 140) })} />}
+        <Field label="Words on screen"><textarea data-suggest="line" rows={2} maxLength={140} value={s.headline} onChange={(e) => set(i, reword(s, e.target.value))} /></Field>
+        {lines.length > 0 && <details><summary>Other lines that work here</summary><div className="lines-pick">{lines.map((x) => <button key={x} type="button" className="btn plain" onClick={() => set(i, reword(s, x))}>{x.replaceAll('*', '')}</button>)}</div></details>}
+        {backend.live && <Suggest business={`${brand.name}: ${brand.what}`} part={s.role} line={s.headline} pick={(x) => set(i, reword(s, x.slice(0, 140)))} />}
         <div className="grid"><Field label="Small text"><input data-suggest="text" maxLength={160} value={s.sub} onChange={(e) => set(i, { sub: e.target.value })} /></Field><Field label="Voice line"><input maxLength={400} value={s.voice} onChange={(e) => set(i, { voice: e.target.value })} /></Field></div>
         <div className="grid three"><Field label="Picture"><select value={s.visual} onChange={(e) => set(i, { visual: e.target.value as Scene['visual'] })}>{Object.keys(options.visuals).map((v) => <option key={v} value={v}>{v[0]!.toUpperCase() + v.slice(1)}</option>)}</select></Field><Field label="Seconds"><input type="number" min={1} max={20} step={0.5} value={s.seconds} onChange={(e) => { const n = Number(e.target.value); if (n >= 1 && n <= 20) set(i, { seconds: n }); }} /></Field></div>
         <div className="acts"><Button onClick={() => open(i)}>Lists and layout</Button><Button kind="quiet" disabled={i === 0} onClick={() => move(i, i - 1)}>Move up</Button><Button kind="quiet" disabled={i === film.scenes.length - 1} onClick={() => move(i, i + 1)}>Move down</Button><Button kind="quiet" disabled={film.scenes.length >= 24} onClick={() => edit({ scenes: film.scenes.flatMap((x, n) => (n === i ? [x, { ...x, id: newId() }] : [x])) })}>Copy</Button><Button kind="danger" disabled={film.scenes.length === 1} onClick={() => edit({ scenes: film.scenes.filter((_, n) => n !== i) })}>Remove</Button></div>
