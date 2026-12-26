@@ -13,15 +13,17 @@ function fill(text: string, values: Record<string, string>) {
 
 export function values(brand: Brand, brief: Brief) {
   const trade = industry(brand.industry);
-  const services = brand.what.split(/[,;\n]|\band\b/).map((s) => s.trim().replace(/\.$/, '')).filter((s) => s.length > 1 && s.length <= 34);
+  const named = brand.what.split(/[,;\n]|\band\b/).map((s) => s.trim().replace(/\.$/, '')).filter((s) => s.length > 1 && s.length <= 34);
+  // One named service leads, and the trade's usual ones fill the rest.
+  const services = named.length >= 2 ? named : [...named, ...trade.services].slice(0, Math.max(3, trade.services.length));
   return {
-    services: services.length >= 2 ? services : trade.services,
+    services,
     map: {
       name: brand.name, location: brand.location, audience: brand.audience ? clip(brand.audience, 40) : 'you',
       what: clip(brand.what, 90) || trade.services.join(', '), pain: trade.pain, benefit: trade.benefit, doubt: trade.doubt, answer: trade.answer,
       proof: brand.proof[0] ?? trade.benefit, offer: brief.offer || brand.offer || 'Ask about our current offer',
       action: brief.action || brand.action || 'Get in touch', topic: brief.topic || trade.ideas[0]!,
-      search: clip(`${(services.length >= 2 ? services : trade.services)[0]!.toLowerCase()} near me`, 40),
+      search: clip(`${named.length || trade.id !== 'other' ? services[0]!.toLowerCase() : 'someone good'} near me`, 40),
     } as Record<string, string>,
   };
 }

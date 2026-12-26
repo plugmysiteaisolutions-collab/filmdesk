@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Brand } from '../src/core/schema.ts';
+import { Brand, Brief } from '../src/core/schema.ts';
+import { draftFilm } from '../src/core/draft.ts';
+import { STRUCTURES } from '../src/core/structures.ts';
 import { Card, cardNotes, draftCard, SIZES, TEMPLATES, TONES } from '../src/core/cards.ts';
 import { pack, unpack } from '../src/core/pack.ts';
 import { dayOf, Play, PLAYBOOKS, playPosts, TOOLBOX } from '../src/core/playbooks.ts';
@@ -13,6 +15,10 @@ const inbox = (status = 200) => vi.fn(async (..._: Parameters<typeof fetch>) => 
 describe('posts and memes', () => {
   it('drafts every layout with no notes to fix, in every shape and tone', () => { for (const t of TEMPLATES) { const c = draftCard(t.id, brand); expect(Card.safeParse(c).success, t.id).toBe(true); expect(cardNotes(c), t.id).toEqual(t.picture ? ['Add your own photo. This layout needs one.'] : t.id === 'number' ? [expect.stringContaining('only a sample')] : []); for (const size of Object.keys(SIZES) as Array<keyof typeof SIZES>) for (const tone of Object.keys(TONES) as Array<keyof typeof TONES>) expect(cardHtml({ ...c, size, tone }, brand, () => '')).toContain('data-box'); } });
   it('shows typed code as words', () => { const c = draftCard(TEMPLATES[0]!.id, brand), html = cardHtml({ ...c, lines: ['<img src=x onerror=alert(1)>', ...c.lines.slice(1)] }, brand, () => ''); expect(html).not.toContain('<img src=x'); expect(html).toContain('&#60;img'); });
+});
+describe('a business that gave only its name', () => {
+  it('never gets sample words in a film', () => { for (const what of ['', 'Cakes']) for (const x of STRUCTURES) expect(JSON.stringify(draftFilm({ ...brand, what }, Brief.parse({ structure: x.id })).scenes), x.id).not.toMatch(/service (one|two|three)/i); });
+  it('leads with the one service it named', () => { expect(JSON.stringify(STRUCTURES.map((x) => draftFilm({ ...brand, what: 'Cakes' }, Brief.parse({ structure: x.id })).scenes))).toContain('cakes near me'); });
 });
 describe('playbooks', () => {
   it('has steps in order, its own ids and a source or a reason', () => { for (const p of PLAYBOOKS) { expect(new Set(p.steps.map((s) => s.id)).size, p.id).toBe(p.steps.length); const days = p.steps.map((s) => s.day); expect(days, p.id).toEqual([...days].sort((a, b) => a - b)); expect(p.why.length).toBeGreaterThan(20); for (const s of p.sources) expect(s).toMatch(/^https:\/\//); } expect(new Set(TOOLBOX.map((t) => t.id)).size).toBe(TOOLBOX.length); });
