@@ -1,4 +1,5 @@
 import { type ButtonHTMLAttributes, cloneElement, type ReactElement, type ReactNode, useEffect, useId, useRef } from 'react';
+import { studioName } from './api.ts';
 
 export function Button({ kind = 'plain', busy, children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'main' | 'plain' | 'quiet' | 'danger'; busy?: boolean }) {
   return <button type="button" {...p} className={`btn ${kind} ${p.className ?? ''}`} aria-busy={busy || undefined} disabled={p.disabled || busy}>{children}</button>;
@@ -10,7 +11,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 export const Problem = ({ children }: { children?: ReactNode }) => (children ? <p className="problem" role="alert">{children}</p> : null);
 export const Waiting = ({ error }: { error?: string }) => (error ? <Problem>{error}</Problem> : <p className="wait" role="status">Loading</p>);
 export function Page({ title, lead, action, children }: { title: string; lead?: ReactNode; action?: ReactNode; children: ReactNode }) {
-  useEffect(() => { document.title = `${title} | Plug Studio`; }, [title]);
+  useEffect(() => { document.title = `${title} | ${studioName()}`; }, [title]);
   return <main id="main" className="page"><header className="head"><div><h1>{title}</h1>{lead && <p>{lead}</p>}</div>{action && <div className="acts">{action}</div>}</header>{children}</main>;
 }
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {

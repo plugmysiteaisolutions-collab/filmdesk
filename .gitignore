@@ -5,3 +5,5 @@ data
 .venv-blender
 *.log
 web/show
+web/live
+.vercel

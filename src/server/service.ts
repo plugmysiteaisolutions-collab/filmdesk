@@ -18,7 +18,12 @@ import { LOOKS } from '../core/looks.ts';
 import { Autopilot } from './autopilot.ts';
 import { Hooks } from './hooks.ts';
 import { ShopDesk } from './shop.ts';
+import { Card } from '../core/cards.ts';
+import { Play, playbook, playPosts } from '../core/playbooks.ts';
 import type { Store } from './db.ts';
+
+/** What the studio needs from its storage. A server keeps it in a database, the live site in the visitor's browser. */
+export type Keep = Omit<Store, 'db'>;
 
 /** A message that is safe and useful to show to the person. */
 export class UserError extends Error { constructor(message: string, readonly status: 400 | 402 | 404 | 409 | 429 = 400) { super(message); } }
@@ -33,20 +38,21 @@ type Settings = { provider: string; model: string; key: string };
 export const PlanAsk = z.object({ start: z.iso.date(), weeks: z.number().int().min(1).max(12).default(4), perWeek: z.number().int().min(1).max(7).default(3), channels: Post.shape.channel.array().min(1).max(10).default(['instagram', 'facebook', 'google']) });
 export const SettingsAsk = z.object({ provider: z.enum(PROVIDERS.map((p) => p.id) as [string, ...string[]]), model: z.string().trim().min(1).max(120), key: z.string().trim().max(400).default('') });
 
-const SNIFF: Array<[ext: string, type: string, test: (b: Buffer) => boolean]> = [
-  ['png', 'image/png', (b) => b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))],
-  ['jpg', 'image/jpeg', (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
-  ['webp', 'image/webp', (b) => b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP'],
-  ['mov', 'video/quicktime', (b) => b.toString('latin1', 4, 12) === 'ftypqt  '],
-  ['mp4', 'video/mp4', (b) => b.toString('latin1', 4, 8) === 'ftyp' && !/heic|heix|mif1|avif/.test(b.toString('latin1', 8, 12))],
-  ['webm', 'video/webm', (b) => b.readUInt32BE(0) === 0x1a45dfa3],
+const text = (b: Uint8Array, from: number, to: number) => String.fromCharCode(...b.subarray(from, to)), starts = (b: Uint8Array, ...x: number[]) => x.every((v, i) => b[i] === v);
+const SNIFF: Array<[ext: string, type: string, test: (b: Uint8Array) => boolean]> = [
+  ['png', 'image/png', (b) => starts(b, 137, 80, 78, 71, 13, 10, 26, 10)],
+  ['jpg', 'image/jpeg', (b) => starts(b, 0xff, 0xd8, 0xff)],
+  ['webp', 'image/webp', (b) => text(b, 0, 4) === 'RIFF' && text(b, 8, 12) === 'WEBP'],
+  ['mov', 'video/quicktime', (b) => text(b, 4, 12) === 'ftypqt  '],
+  ['mp4', 'video/mp4', (b) => text(b, 4, 8) === 'ftyp' && !/heic|heix|mif1|avif/.test(text(b, 8, 12))],
+  ['webm', 'video/webm', (b) => starts(b, 0x1a, 0x45, 0xdf, 0xa3)],
 ];
 
 /** Everything the platform can do for one workspace. The web app, the API and the MCP server all call this. */
 export class Studio {
   renderer?: Renderer; readonly growth = new Growth(this); readonly hooks = new Hooks(this); readonly autopilot = new Autopilot(this); readonly desk = new ShopDesk(this);
   /** `shopUrl` is where customers open the customer site. It can differ from the address of the studio itself. */
-  constructor(readonly store: Store, readonly publicUrl: string, readonly shopUrl = publicUrl) {}
+  constructor(readonly store: Keep, readonly publicUrl: string, readonly shopUrl = publicUrl) {}
 
   private must<T>(x: T | null, what: string): T { if (!x) throw new UserError(`We could not find that ${what}.`, 404); return x; }
   private limit(ws: string, what: string, n: number, text: string) { if (!this.store.spend(ws, what, n)) throw new UserError(text, 429); }
@@ -153,6 +159,20 @@ export class Studio {
     const { id: _i, version: _v, updatedAt: _u, ...post } = p; this.savePost(ws, { ...post, filmId: made.film.id, caption: post.caption || made.film.caption }, id); return made;
   }
 
+  // Posts and memes
+  cards(ws: string) { return this.store.list<Card>(ws, 'card'); }
+  saveCard(ws: string, data: unknown, id?: string) { if (id) this.must(this.store.get(ws, 'card', id), 'post'); return this.store.put(ws, 'card', id ?? randomUUID(), Card.parse(data)); }
+  removeCard(ws: string, id: string) { if (!this.store.remove(ws, 'card', id)) this.must(null, 'post'); }
+
+  // Playbooks
+  plays(ws: string) { return this.store.list<Play>(ws, 'play').sort((a, b) => b.start.localeCompare(a.start)); }
+  private play(ws: string, id: string) { const { id: _i, version: _v, updatedAt: _u, ...p } = this.must(this.store.get<Play>(ws, 'play', id), 'playbook'); return p; }
+  startPlay(ws: string, data: unknown) { const p = Play.parse(data); this.must(playbook(p.playbook) ?? null, 'playbook'); return this.store.put(ws, 'play', randomUUID(), p); }
+  tickPlay(ws: string, id: string, step: string, done: boolean) { const p = this.play(ws, id); this.must(playbook(p.playbook)?.steps.find((s) => s.id === step) ?? null, 'step'); return this.store.put<Play>(ws, 'play', id, { ...p, done: done ? [...new Set([...p.done, step])] : p.done.filter((x) => x !== step) }); }
+  /** Puts the playbook's posts on the calendar once. Nothing is published. */
+  planPlay(ws: string, id: string) { const p = this.play(ws, id); if (p.planned) throw new UserError('These posts are already on your calendar.', 409); const posts = playPosts(p, this.brand(ws)?.website ?? '').map((x) => this.savePost(ws, x)); this.store.put<Play>(ws, 'play', id, { ...p, planned: true }); return { added: posts.length }; }
+  removePlay(ws: string, id: string) { if (!this.store.remove(ws, 'play', id)) this.must(null, 'playbook'); }
+
   // Results
   results(ws: string) { return this.store.list<Result>(ws, 'result'); }
   addResult(ws: string, data: unknown) { const r = Result.parse(data); this.must(this.store.get(ws, 'post', r.postId), 'post'); return this.store.put(ws, 'result', `${r.postId}:${r.date}`, r); }
@@ -180,7 +200,7 @@ export class Studio {
   assetPath(ws: string, id: string, ext: string) { return join(this.store.dir, 'files', ws, `${id}.${ext}`); }
   assets(ws: string) { return this.store.list<Asset>(ws, 'asset'); }
   asset(ws: string, id: string) { const a = this.must(this.store.get<Asset>(ws, 'asset', id), 'file'); return { ...a, path: this.assetPath(ws, id, a.ext) }; }
-  addAsset(ws: string, name: string, body: Buffer) {
+  addAsset(ws: string, name: string, body: Uint8Array) {
     const kind = body.length > 12 ? SNIFF.find(([, , test]) => test(body)) : undefined;
     if (!kind) throw new UserError('Use a PNG, JPG or WebP picture, or an MP4, MOV or WebM video.');
     const id = randomUUID(); mkdirSync(join(this.store.dir, 'files', ws), { recursive: true }); writeFileSync(this.assetPath(ws, id, kind[0]), body);

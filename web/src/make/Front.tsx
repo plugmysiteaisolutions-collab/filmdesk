@@ -1,0 +1,74 @@
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { Card, draftCard, TEMPLATES, template } from '../../../src/core/cards.ts';
+import { draftFilm } from '../../../src/core/draft.ts';
+import { format } from '../../../src/core/formats.ts';
+import { unpack } from '../../../src/core/pack.ts';
+import { PLAYBOOKS, playbook, TOOLBOX } from '../../../src/core/playbooks.ts';
+import { Brief } from '../../../src/core/schema.ts';
+import { DEMOS, forBudget, Make, makeBrand, makeFilm, story, THEMES } from '../../../src/core/shop.ts';
+import { STRUCTURES } from '../../../src/core/structures.ts';
+import { sendLead } from '../lead.ts';
+import { CardStyles, CardView, cardPng, saveAs } from '../pages/Cards.tsx';
+import { Frame, Player } from '../Preview.tsx';
+import { calm, demo, useInfo } from './api.ts';
+import { BudgetSlider, Packages, Plans } from './Budget.tsx';
+import { startFrom } from './draft.ts';
+
+const NONE: never[] = [], VIRAL = ['old-way', 'odd-number', 'pain-point', 'dare', 'x-for-y', 'pov', 'system-map'];
+const Clip = ({ id, label }: { id: string; label: string }) => <video src={demo(id, 'clip.mp4')} poster={demo(id, '1.jpg')} muted loop playsInline autoPlay={!calm()} preload="none" aria-label={label} />;
+
+export function FrontPage() {
+  const info = useInfo(), [name, setName] = useState(''), [theme, setTheme] = useState(0), [scene, setScene] = useState(0), [budget, setBudget] = useState(500), [tale, setTale] = useState('old-way');
+  const mine = useMemo(() => Make.parse({ story: 'local', name: name.trim() || 'Your business', colors: THEMES[theme]!.colors, font: 'outfit' }), [name, theme]), brand = useMemo(() => makeBrand(mine), [mine]);
+  const film = useMemo(() => draftFilm(brand, Brief.parse({ structure: tale, formats: ['reel'] })), [brand, tale]), keep = () => startFrom({ name: name.trim(), colors: THEMES[theme]!.colors }, '', budget), open = (e: FormEvent) => { e.preventDefault(); keep(); location.href = '/studio'; };
+  const shapes = useMemo(() => (['expect', 'take', 'old-new'] as const).map((id) => draftCard(id, brand)), [brand]), order = (pack = '') => { startFrom({ name: name.trim(), colors: THEMES[theme]!.colors }, pack, budget); location.hash = 'create'; };
+  return <main id="main" tabIndex={-1} className="front"><CardStyles />
+    <section className="open"><div className="say"><h1>A month of films, memes and posts, from one browser tab</h1><p>Type your business name and watch it all change. Make the files yourself for free, or send us the draft and we finish it in 3D.</p>
+      <form onSubmit={open}><label>Business name<input value={name} maxLength={60} autoComplete="organization" placeholder="Oakline Repairs" onChange={(e) => setName(e.target.value)} /></label><button className="btn main big">Open my studio</button></form>
+      <fieldset className="dabs"><legend className="hide">Colors</legend>{THEMES.map((t, i) => <label key={t.id} title={t.name}><input type="radio" name="dab" aria-label={t.name} checked={i === theme} onChange={() => setTheme(i)} /><span style={{ background: `linear-gradient(120deg,${t.colors.primary} 0 58%,${t.colors.accent} 58%)` }} /></label>)}</fieldset><p className="fine">No account. Nothing is uploaded. Your work stays in your browser.</p></div>
+      <div className="bench"><Player film={film} brand={brand} format={format('reel')} assets={NONE} scene={Math.min(scene, film.scenes.length - 1)} onScene={setScene} auto={!calm()} /><div>{shapes.map((c) => <CardView key={c.template} card={c} brand={brand} />)}</div></div></section>
+
+    <section className="tales" id="films"><header><h2>Seven openings borrowed from X</h2><p>Each one is a full film with a script, pictures, music and a video file. There are {STRUCTURES.length} story types in the studio.</p></header>
+      <div className="tale"><ul>{VIRAL.map((id) => { const s = STRUCTURES.find((x) => x.id === id)!; return <li key={id}><button type="button" aria-pressed={id === tale} onClick={() => { setTale(id); setScene(0); }}><b>{s.name}</b><span>{s.use}</span></button></li>; })}</ul>
+        <div><ol aria-label="The scenes of this film">{film.scenes.slice(0, 4).map((s) => <li key={s.id}><Frame scene={s} brand={brand} format={format('reel')} /></li>)}</ol>{STRUCTURES.find((x) => x.id === tale)?.evidence && <p>{STRUCTURES.find((x) => x.id === tale)!.evidence}</p>}</div></div></section>
+
+    <MemeMaker brand={brand} onOpen={keep} />
+
+    <section id="playbooks" className="plansheet"><header><h2>Run it like a team that does this every week</h2><p>{PLAYBOOKS.length} playbooks tell you what to make, what to post and when. Tick off the steps and send the posts to your calendar.</p></header><Sheet onOpen={keep} />
+      <p className="kit"><b>Going further?</b> The studio lists {TOOLBOX.length} open-source tools that teams pair with it, such as {TOOLBOX.slice(0, 3).map((t) => t.name).join(', ')} and Remotion, with their licenses.</p></section>
+
+    <section id="examples" className="wall"><header><h2>Or have us finish it in 3D</h2><p>These businesses are made up. The scenes are real output from our 3D workshop.</p></header><ul>{DEMOS.map((d) => <li key={d.id}><a href={`#create-${d.id}`}><Clip id={d.id} label={`3D scene for ${d.make.name}`} /><b>{story(d.make.story).name}</b><small>{story(d.make.story).for}</small></a></li>)}</ul></section>
+    <section id="prices" className="prices"><header><h2>The studio is free. 3D films have a price.</h2><p>Move the slider and we show the most complete film it covers.</p></header><BudgetSlider value={budget} onChange={setBudget} /><Packages best={forBudget(info, budget).pick.id} onPick={order} /></section>
+    <Plans />
+    <section className="how"><h2>What happens after you send a film</h2><ol><li><b>We draw your storyboard</b><p>One finished picture for each scene, sent by email. This part is free.</p></li><li><b>You say yes, or change it</b><p>Reply with what is off and we draw it again.</p></li><li><b>You pay, and we make it</b><p>A person checks the finished film before you get it.</p></li><li><b>You download it</b><p>In every shape you ordered, ready to post.</p></li></ol><button type="button" className="btn main" onClick={() => order()}>Send us a film</button></section>
+    <Contact company={name} /></main>;
+}
+
+const EASY = TEMPLATES.filter((t) => t.kind === 'meme' && !t.picture);
+function MemeMaker({ brand, onOpen }: { brand: ReturnType<typeof makeBrand>; onOpen: () => void }) {
+  const [c, set] = useState<Card>(() => ({ ...draftCard('buttons', brand), tone: 'light' })), [bad, setBad] = useState(''), t = template(c.template);
+  return <section id="memes" className="memes"><header><h2>Make a meme now</h2><p>Pick a layout, change the words, download the picture. Every layout is drawn by us, so there is nothing to license.</p></header>
+    <div className="tabs wrap">{EASY.map((x) => <button key={x.id} type="button" aria-pressed={x.id === c.template} onClick={() => set({ ...draftCard(x.id, brand), size: c.size })}>{x.name}</button>)}</div>
+    <div className="maker"><CardView card={c} brand={brand} /><div>{t.slots.map((s, i) => <label className="field" key={`${t.id}${i}`}>{s.label}<input maxLength={s.max} value={c.lines[i] ?? ''} onChange={(e) => set({ ...c, lines: t.slots.map((_, n) => (n === i ? e.target.value : c.lines[n] ?? '')) })} /></label>)}
+      <div className="acts"><button type="button" className="btn main" onClick={() => { setBad(''); cardPng(c, brand, () => '').then((b) => saveAs(b, `${c.template}.png`), () => setBad('This browser could not save the picture. Try Chrome, Edge or Safari.')); }}>Download picture</button><a className="btn" href={`/studio#cards/new-${c.template}`} onClick={onOpen}>More options</a></div>{bad && <p className="bad" role="alert">{bad}</p>}</div></div></section>;
+}
+function Sheet({ onOpen }: { onOpen: () => void }) {
+  const [id, setId] = useState('x-launch'), b = playbook(id)!, who = { studio: 'Studio', you: 'You', team: 'Us' };
+  return <div className="sheet"><ul>{PLAYBOOKS.map((p) => <li key={p.id}><button type="button" aria-pressed={p.id === id} onClick={() => setId(p.id)}><b>{p.name}</b><span>{p.time}</span></button></li>)}</ul>
+    <div><p>{b.why}</p><ol>{b.steps.slice(0, 7).map((s) => <li key={s.id}><i>Day {s.day}</i><b>{s.title}</b><span>{who[s.who]}</span></li>)}</ol><div className="acts"><a className="btn" href={`/studio#playbooks/about-${id}`} onClick={onOpen}>{b.steps.length > 7 ? `See all ${b.steps.length} steps` : 'Open this playbook'}</a><small>Based on {new URL(b.sources[0]!).hostname.replace('www.', '')}{b.sources.length > 1 ? ` and ${b.sources.length - 1} more` : ''}</small></div></div></div>;
+}
+
+function Contact({ company }: { company: string }) {
+  const [f, setF] = useState({ name: '', email: '', text: '', website: '' }), [state, setState] = useState<'' | 'busy' | 'sent'>(''), [bad, setBad] = useState(''), put = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const send = async () => { setState('busy'); setBad(''); try { await sendLead({ kind: 'help', company, ...f }); setState('sent'); } catch (e) { setBad((e as Error).message); setState(''); } };
+  return <section id="contact" className="contact"><div><h2>Something bigger in mind?</h2><p>A product launch, a film every week, or your own setup with n8n and your posting tools. Tell us and we reply by email.</p><a className="btn" href="https://plugmysite.com/book?source=filmdesk">Book a call</a></div>
+    {state === 'sent' ? <p className="heads" role="status">Thank you. We reply by email. It comes from PlugMySite, the company behind Filmdesk.</p> : <form onSubmit={(e) => { e.preventDefault(); void send(); }}><div className="twoup"><label className="field">Your name<input required maxLength={80} autoComplete="name" value={f.name} onChange={put('name')} /></label><label className="field">Email<input required type="email" maxLength={120} autoComplete="email" value={f.email} onChange={put('email')} /></label></div><label className="field">What do you need?<textarea required minLength={5} rows={4} maxLength={1500} value={f.text} onChange={put('text')} /></label><input className="hide" tabIndex={-1} autoComplete="off" aria-hidden="true" name="website" value={f.website} onChange={put('website')} />{bad && <p className="bad" role="alert">{bad}</p>}<button className="btn main" disabled={state === 'busy'}>{state === 'busy' ? 'Sending' : 'Send'}</button></form>}</section>;
+}
+
+export const SentPage = ({ code }: { code: string }) => <main id="main" tabIndex={-1} className="alone"><h1>We have your film</h1><p>Your reference is <b>{code}</b>. We draw the storyboard and email it to you. The email comes from PlugMySite, the company behind Filmdesk. If you added a logo or a picture, reply to that email with it.</p><a className="btn main" href="/studio">Open the studio</a></main>;
+/** Opens a film from the link in a request. */
+export function BuildPage({ packed }: { packed: string }) {
+  const [bad, setBad] = useState('');
+  useEffect(() => { unpack(packed).then((x) => { const m = Make.safeParse(x); if (!m.success) return setBad('This link is not a film.'); startFrom(m.data, '', 500); location.hash = 'create'; }, (e: Error) => setBad(e.message)); }, [packed]);
+  return <main id="main" className="alone">{bad ? <><h1>We could not open this link</h1><p role="alert">{bad}</p></> : <p role="status">Loading</p>}</main>;
+}
