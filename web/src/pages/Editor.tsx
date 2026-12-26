@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { STYLES, style as styleOf, styled } from '../../../src/core/styles.ts';
+import { STYLES, style as styleOf, styled, tighten } from '../../../src/core/styles.ts';
 import { type ApiError, type Asset, type Brand, call, type Film, go, type Home, type Options, type RenderRow, type Reviewed, type Saved, secs, useAction, useData } from '../api.ts';
 import { Frame, Player } from '../Preview.tsx';
 import { Button, Field, Page, Pick, Problem, Waiting } from '../ui.tsx';
@@ -48,7 +48,8 @@ export function EditorPage({ id, options }: { id: string; options: Options }) {
       </section>
     </div>
     <section><h2>Style</h2>
-      <ul className="films">{STYLES.map((x) => <li key={x.id}><button type="button" className="styletile" aria-pressed={film.style === x.id} onClick={() => edit({ style: x.id })}><div className="thumb"><Frame scene={film.scenes[0]!} brand={styled(brand, { style: x.id, ownColors: film.ownColors })} format={format} assets={assets.data} label={`${x.name} style`} /></div><b>{x.name}</b><span className="dim">{x.about}</span></button></li>)}</ul>
+      <ul className="films">{STYLES.map((x) => <li key={x.id}><button type="button" className="styletile" aria-pressed={film.style === x.id} onClick={() => edit({ style: x.id, ...(['bigtype', 'typed', 'assemble'].includes(x.id) ? { scenes: tighten(film.scenes) } : {}) })}><div className="thumb"><Frame scene={film.scenes[0]!} brand={styled(brand, { style: x.id, ownColors: film.ownColors })} format={format} assets={assets.data} label={`${x.name} style`} /></div><b>{x.name}</b><span className="dim">{x.about}</span></button></li>)}</ul>
+      <div className="acts"><Button disabled={tighten(film.scenes).every((x, n) => x.seconds === film.scenes[n]!.seconds)} onClick={() => edit({ scenes: tighten(film.scenes) })}>Tighten timing</Button><span className="dim">Cuts each scene to the time it takes to read. Big type, Typed line and Assemble do this when you pick them.</span></div>
       {chosen.id !== 'studio' && <label className="check"><input type="checkbox" checked={film.ownColors} onChange={(e) => edit({ ownColors: e.target.checked })} />Use my brand colors in this style</label>}
       <p className="note"><b>Blueprint for {chosen.name}:</b> {chosen.blueprint.use} Story: {options.structures.find((x) => x.id === chosen.blueprint.structure)?.name}, {chosen.blueprint.length}. Opening: {chosen.blueprint.hook}</p></section>
     <Make id={id} film={film} format={format.id} has3d={!!home?.has3d} before={flush} blocked={notes.filter((c) => c.level === 'fix').length} />

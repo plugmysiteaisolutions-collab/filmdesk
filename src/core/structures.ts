@@ -16,21 +16,21 @@ export const STRUCTURES: Structure[] = [
     b('Product', 1.4, 'Show the real screen.', 'dashboard', 'light', 'So we built *{name}*', '', ['{services}']),
     b('Why me', 1, 'Back on camera: why you built it.', 'footage', 'dark', 'Why *I built it*'),
     b('Action', 0.7, 'One next step.', 'logo', 'bold', '{action}', '{name}')] },
-  { id: 'teaser', name: 'Teaser', use: 'A very short announcement or waitlist post.', goals: ['launch', 'awareness'], seconds: 12, beats: [
+  { id: 'teaser', name: 'Teaser', use: 'A very short announcement or waitlist post.', goals: ['launch', 'awareness'], seconds: 9, beats: [
     b('Hook', 1, 'Three words.', 'words', 'bold', '*Stop* doing this.'),
     b('Reveal', 1.2, 'Name it.', 'logo', 'dark', 'Meet *{name}*', '{benefit}'),
     b('Action', 0.8, 'One next step.', 'logo', 'light', '{action}', '{name}')] },
-  { id: 'feature-drop', name: 'Feature drop', use: 'One new feature, shown working.', goals: ['launch', 'retention', 'leads'], seconds: 22, beats: [
+  { id: 'feature-drop', name: 'Feature drop', use: 'One new feature, shown working.', goals: ['launch', 'retention', 'leads'], seconds: 16, beats: [
     b('New', 0.8, 'Name the new thing.', 'words', 'bold', 'New: *{topic}*'),
     b('Shown', 1.6, 'The real screen.', 'dashboard', 'light', 'Here it *is*', '', ['{services}']),
     b('Why it helps', 1, 'Three short gains.', 'cards', 'dark', 'What *changes*', '', ['{services}']),
     b('Action', 0.7, 'One next step.', 'logo', 'light', '{action}', '{name}')] },
-  { id: 'dev-tool', name: 'Developer tool', use: 'Problem, the tool, what it connects to.', goals: ['launch', 'leads', 'awareness'], seconds: 28, beats: [
+  { id: 'dev-tool', name: 'Developer tool', use: 'Problem, the tool, what it connects to.', goals: ['launch', 'leads', 'awareness'], seconds: 22, beats: [
     b('Hook', 1, 'The error or the chore.', 'words', 'dark', '{pain}'),
     b('Fix', 1.2, 'What you do now instead.', 'cards', 'dark', 'One *command.*', '', ['Install | {what}', 'Run | {benefit}']),
     b('Fits in', 1.2, 'What it connects to.', 'hub', 'dark', 'Works with *your stack*', '', ['API', 'CLI', 'Git', 'Cloud', 'Logs']),
     b('Action', 0.8, 'One next step.', 'logo', 'bold', '{action}', '{name}')] },
-  { id: 'traction', name: 'Traction update', use: 'Share progress with numbers you can prove.', goals: ['awareness', 'hiring', 'leads'], seconds: 18, beats: [
+  { id: 'traction', name: 'Traction update', use: 'Share progress with numbers you can prove.', goals: ['awareness', 'hiring', 'leads'], seconds: 13, beats: [
     b('The number', 1.2, 'One number you can prove.', 'stat', 'dark', 'This *month*', '', ['{proof}']),
     b('How', 1.2, 'What got you there.', 'cards', 'light', 'What *worked*', '', ['{services}']),
     b('Next', 0.8, 'What comes next.', 'logo', 'bold', '{action}', '{name}')] },

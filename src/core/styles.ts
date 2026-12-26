@@ -5,10 +5,10 @@ import type { Brand } from './schema.ts';
  * the story that suits it and how to use it. 'studio' is the original look in the brand's own colors.
  * These are our own designs. No code or artwork comes from other people's videos or templates.
  */
-export const STYLE_IDS = ['studio', 'editorial', 'terminal', 'bigtype', 'grid', 'glow', 'collage', 'retro', 'captions', 'receipt'] as const;
+export const STYLE_IDS = ['studio', 'editorial', 'terminal', 'bigtype', 'grid', 'glow', 'collage', 'retro', 'captions', 'receipt', 'typed', 'assemble'] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 type Blueprint = { structure: string; length: string; hook: string; use: string };
-export type Style = { id: StyleId; name: string; about: string; font: Brand['font'] | null; colors: Brand['colors'] | null; anim: 'rise' | 'fade' | 'type' | 'punch' | 'slide' | 'blur' | 'pop'; blueprint: Blueprint };
+export type Style = { id: StyleId; name: string; about: string; font: Brand['font'] | null; colors: Brand['colors'] | null; anim: 'rise' | 'fade' | 'type' | 'punch' | 'slide' | 'blur' | 'pop' | 'build' | 'assemble'; blueprint: Blueprint };
 const c = (ink: string, paper: string, primary: string, accent: string) => ({ ink, paper, primary, accent });
 const s = (id: StyleId, name: string, about: string, font: Style['font'], colors: Style['colors'], anim: Style['anim'], structure: string, length: string, hook: string, use: string): Style =>
   ({ id, name, about, font, colors, anim, blueprint: { structure, length, hook, use } });
@@ -24,10 +24,22 @@ export const STYLES: Style[] = [
   s('retro', 'Retro window', 'Old desktop windows and blocky borders.', 'spacemono', c('#14213d', '#fdf6e3', '#1f6f78', '#ff8fab'), 'pop', 'feature-drop', '15 to 30 s', 'Show the old way as a pop-up, then close it.', 'Playful software and side projects.'),
   s('captions', 'Founder captions', 'Your filmed footage with boxed captions low on screen.', 'montserrat', c('#101010', '#ffffff', '#101010', '#ffd400'), 'pop', 'founder-launch', '30 to 60 s', 'Look at the camera and say who it is for.', 'Founder videos and behind the scenes.'),
   s('receipt', 'Numbers', 'Ledger paper and monospace figures for proof.', 'spacemono', c('#111111', '#fbfaf4', '#111111', '#12a150'), 'type', 'traction', '15 to 25 s', 'Lead with one number you can prove.', 'Traction updates, pricing, before and after.'),
+  s('typed', 'Typed line', 'A sentence builds word by word, the key words get a red underline, then a bold title card.', 'space', c('#111111', '#faf7ee', '#111111', '#e8321f'), 'build', 'teaser', '8 to 12 s', 'One plain sentence, building from the first frame: "We made a *thing that does X.*"', 'Product and tool launches on X.'),
+  s('assemble', 'Assemble', 'Scattered words fly together into one clean line on white.', 'outfit', c('#161616', '#ffffff', '#161616', '#e08300'), 'assemble', 'launch-story', '20 to 40 s', 'Say what is not the problem, then what is.', 'Model and app announcements.'),
 ];
 export const style = (id: string | undefined) => STYLES.find((x) => x.id === id) ?? STYLES[0]!;
 /** The brand as this film wears it. Every drawing of a scene starts here. */
 export function styled(brand: Brand, film: { style?: string; ownColors?: boolean }): Brand {
   const x = style(film.style); if (x.id === 'studio') return brand;
   return { ...brand, style: x.id, font: x.font ?? brand.font, colors: film.ownColors ? brand.colors : x.colors ?? brand.colors };
+}
+
+/** Cuts each scene to the time it takes to read, so words never sit still. It only ever shortens. Footage keeps its length. */
+export function tighten<S extends { visual: string; headline: string; sub: string; items: string[]; seconds: number }>(scenes: S[]): S[] {
+  return scenes.map((x, i) => {
+    if (x.visual === 'footage') return x;
+    const textOnly = x.visual === 'words' || x.visual === 'logo', count = `${x.headline} ${x.sub}`.trim().split(/\s+/).length;
+    const need = textOnly ? 0.8 + count / 3.2 : 2 + Math.min(4, x.items.length) * 0.35, most = i === scenes.length - 1 ? Math.max(2.5, need) : need;
+    return { ...x, seconds: Math.max(1.5, Math.min(x.seconds, Math.ceil(most * 2) / 2)) };
+  });
 }

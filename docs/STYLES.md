@@ -93,6 +93,31 @@ Ledger paper and monospace figures for proof.
 - **Opening:** Lead with one number you can prove.
 - **Story (Traction update):** The number → How → Next
 
+## Typed line
+
+A sentence builds word by word, the key words get a red underline, then a bold title card.
+
+- **For:** Product and tool launches on X.
+- **Length:** 8 to 12 s
+- **Opening:** One plain sentence, building from the first frame.
+- **Story (Teaser):** Hook → Reveal → Action
+
+## Assemble
+
+Scattered words fly together into one clean line on white.
+
+- **For:** Model and app announcements.
+- **Length:** 20 to 40 s
+- **Opening:** Say what is not the problem, then what is.
+- **Story (Launch story):** Hook → Problem → Promise → How it works → Proof → Answer the doubt → Ending
+
+## Seen on X (December 2026)
+
+From frames of two launch posts. A new line lands about every second; words arrive one at a time or fly into place; one mark draws attention to the key words; a hard cut goes to a full-color title card whose pattern keeps moving. Nothing sits still.
+
+- [Juice-1 launch](https://x.com/skirano/status/2128907172826288167)
+- [Slop Sans launch](https://x.com/michael_chomsky/status/2135554079753711864)
+
 ## What the research says (December 2026)
 
 Mostly vendor blogs and directories, so treat it as direction, not proof. The opening seconds matter most; short films hold better; many posts play muted, so words should carry it. Reports disagree on founder-on-camera against motion graphics, so test both.
