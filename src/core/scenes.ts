@@ -21,7 +21,8 @@ export function sceneFor(role: string, brand: Brand, id: string): Scene | null {
 }
 /** Puts a new part where it belongs: before the first scene whose part comes later. */
 export function insertPart(scenes: Scene[], scene: Scene): Scene[] {
-  const at = PARTS.indexOf(scene.role), i = scenes.findIndex((s) => PARTS.indexOf(s.role) > at), list = [...scenes];
+  // A part that is not in the story order goes at the end, not ahead of everything.
+  const at = PARTS.indexOf(scene.role), i = at < 0 ? -1 : scenes.findIndex((s) => PARTS.indexOf(s.role) > at), list = [...scenes];
   list.splice(i < 0 ? list.length : i, 0, scene); return list.slice(0, 24);
 }
 

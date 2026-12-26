@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { aiPrompt, applyReply, insertPart, missingParts, otherLines, sceneFor } from '../../../src/core/scenes.ts';
 import { WHY } from '../../../src/core/shop.ts';
+import { whyIn } from '../../../src/core/workflows.ts';
 import { type Brand, type Film, type Options, type Reviewed } from '../api.ts';
 import { Frame } from '../Preview.tsx';
 import { Button, copy, Field } from '../ui.tsx';
@@ -13,15 +14,15 @@ export function SceneByScene({ film, brand, look, format, assets, checks, option
   const set = (i: number, x: Partial<Scene>) => edit({ scenes: film.scenes.map((s, n) => (n === i ? { ...s, ...x } : s)) });
   const move = (i: number, to: number) => { const list = [...film.scenes]; list.splice(to, 0, ...list.splice(i, 1)); edit({ scenes: list }); };
   // A part is only offered when there is something true to put in it: credibility needs a proven fact.
-  const missing = missingParts(film).filter((p) => sceneFor(p, brand, 'x')), total = film.scenes.reduce((n, s) => n + s.seconds, 0);
+  const missing = film.workflow ? [] : missingParts(film).filter((p) => sceneFor(p, brand, 'x')), total = film.scenes.reduce((n, s) => n + s.seconds, 0);
   return <section className="bys" aria-label="Scene by scene">
-    <div className="order-check"><p><b>{film.scenes.length} scenes, {Math.round(total)} seconds.</b> {missing.length ? 'A film usually also has:' : 'Every part of the story is here.'}</p>
+    <div className="order-check"><p><b>{film.scenes.length} scenes, {Math.round(total)} seconds.</b> {missing.length ? 'A film usually also has:' : film.workflow ? 'In the order this workflow builds it.' : 'Every part of the story is here.'}</p>
       {missing.map((p) => <button key={p} type="button" className="btn plain" title={WHY[p]} disabled={film.scenes.length >= 24} onClick={() => { const s = sceneFor(p, brand, newId()); if (s) edit({ scenes: insertPart(film.scenes, s) }); }}>Add {p.toLowerCase()}</button>)}</div>
     <AiHelper film={film} brand={brand} edit={edit} />
     <ol>{film.scenes.map((s, i) => { const lines = otherLines(s.role, brand).filter((x) => x !== s.headline); return <li key={s.id}>
       <button type="button" className="shot" aria-label={`Edit pictures for scene ${i + 1}`} onClick={() => open(i)}><Frame scene={s} brand={look} format={format} assets={assets} /></button>
       <div className="flow tight">
-        <header><h3>{i + 1}. {s.role}</h3><p className="dim">{WHY[s.role] ?? options.visuals[s.visual]}</p></header>
+        <header><h3>{i + 1}. {s.role}</h3><p className="dim">{whyIn(film.workflow, s.role) ?? WHY[s.role] ?? options.visuals[s.visual]}</p></header>
         {checks.filter((c) => c.scene === s.id).map((c, n) => <p key={n} className={`note ${c.level}`}><b>{c.level === 'fix' ? 'Fix: ' : 'Better: '}</b>{c.text}</p>)}
         <Field label="Words on screen"><textarea rows={2} maxLength={140} value={s.headline} onChange={(e) => set(i, { headline: e.target.value })} /></Field>
         {lines.length > 0 && <details><summary>Other lines that work here</summary><div className="lines-pick">{lines.map((x) => <button key={x} type="button" className="btn plain" onClick={() => set(i, { headline: x })}>{x.replaceAll('*', '')}</button>)}</div></details>}

@@ -96,6 +96,8 @@ export const Film = z.object({
   caption: line(2200).default(''),
   hashtags: z.array(line(40)).max(15).default([]),
   status: z.enum(['draft', 'ready', 'published']).default('draft'),
+  /** The scene-by-scene workflow this film came from, so its parts keep that order. */
+  workflow: line(40).default(''),
 });
 export type Film = z.infer<typeof Film>;
 
