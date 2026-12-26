@@ -5,7 +5,7 @@ import { extraPages, head } from './pages.ts';
 import { frontPage } from './prerender.ts';
 
 /** Packs getfilmdesk.com for Vercel: the pages from `vite build --mode live`, and two small functions, for requests and for website checks. */
-const root = resolve(import.meta.dirname, '..'), out = join(root, '.vercel/output'), fns = ['start', 'suggest', 'lead', 'site', 'plan', 'unlock'].map((n) => join(out, `functions/api/${n}.func`));
+const root = resolve(import.meta.dirname, '..'), out = join(root, '.vercel/output'), fns = ['start', 'suggest', 'lead', 'site', 'plan', 'unlock', 'video'].map((n) => join(out, `functions/api/${n}.func`));
 rmSync(out, { recursive: true, force: true }); for (const f of fns) mkdirSync(f, { recursive: true }); cpSync(join(root, 'web/live'), join(out, 'static'), { recursive: true }); renameSync(join(out, 'static/live.html'), join(out, 'static/index.html'));
 for (const [file, path, title] of [['index.html', '/', 'Filmdesk'], ['studio.html', '/studio', 'Filmdesk Studio']] as const) { const at = join(out, 'static', file); writeFileSync(at, readFileSync(at, 'utf8').replace('</head>', () => `${head(path, title)}</head>`)); }
 extraPages(join(out, 'static'));
@@ -17,7 +17,7 @@ const words = { 'index.html': `${await frontPage()}<footer><span>Filmdesk</span>
 for (const [file, html] of Object.entries(words)) { const at = join(out, 'static', file), page = readFileSync(at, 'utf8'); if (!page.includes('<div id="root"></div>')) throw new Error(`${file} has no place for its words`); writeFileSync(at, page.replace('<div id="root"></div>', () => `<div id="root">${html}</div>`)); }
 for (const fn of fns) {
   await build({ entryPoints: [join(root, 'src/site/api.ts')], outfile: join(fn, 'index.mjs'), bundle: true, platform: 'node', target: 'node22', format: 'esm', minify: true, banner: { js: "import{createRequire}from'node:module';const require=createRequire(import.meta.url);" } });
-  writeFileSync(join(fn, '.vc-config.json'), JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: false, maxDuration: 20 }));
+  writeFileSync(join(fn, '.vc-config.json'), JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: false, ...(fn.endsWith('video.func') ? { maxDuration: 60, supportsResponseStreaming: true } : { maxDuration: 20 }) }));
 }
 const csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' data: blob: https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 writeFileSync(join(out, 'config.json'), JSON.stringify({ version: 3, routes: [

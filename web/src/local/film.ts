@@ -22,8 +22,8 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
   try {
     report(0, total, 'Getting your pictures ready');
     for (const id of new Set([brand.logo, ...scenes.flatMap((s) => s.assets)].filter(Boolean))) {
-      const a = job.asset(id); if (!a.type.startsWith('video/')) { pictures.set(id, await inline(a.blob, 1400)); continue; }
-      const v = await film(a.blob), shot = await new CanvasSink(v.track, { width: 1280 }).getCanvas(Math.min(0.5, v.length / 2)); if (shot) pictures.set(id, await inline(await new Promise<Blob>((ok) => (shot.canvas as HTMLCanvasElement).toBlob((b) => ok(b!), 'image/jpeg', 0.9)), 1400)); v.input.dispose();
+      const a = job.asset(id), sharp = job.quality === '4k' ? 2800 : 1400; if (!a.type.startsWith('video/')) { pictures.set(id, await inline(a.blob, sharp)); continue; }
+      const v = await film(a.blob), shot = await new CanvasSink(v.track, { width: sharp }).getCanvas(Math.min(0.5, v.length / 2)); if (shot) pictures.set(id, await inline(await new Promise<Blob>((ok) => (shot.canvas as HTMLCanvasElement).toBlob((b) => ok(b!), 'image/jpeg', 0.9)), sharp)); v.input.dispose();
     }
     let picture: CanvasSource | null = null;
     if (!still) {
@@ -39,7 +39,7 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
       const page = await painter.show(sceneHtml(s, brand, f, (id) => pictures.get(id) ?? '', clip && s.visual === 'footage' ? { html: '', shade: true } : undefined), STAGE_CSS, fitText); if (clip && s.visual === 'footage') (page.firstElementChild as HTMLElement).style.background = 'none';
       // A screen recording plays inside the demo window, so its picture there is swapped on every frame.
       const screen = s.visual === 'demo' ? page.querySelector<HTMLImageElement>('.shot img') : null;
-      const shots = clip && new CanvasSink(clip.track, s.visual === 'demo' ? { width: 1280, poolSize: 2 } : { width: W, height: H, fit: 'cover', poolSize: 2 }).canvasesAtTimestamps(Array.from({ length: n }, (_, q) => ((s.from ?? 0) + q / FPS) % clip.length));
+      const shots = clip && new CanvasSink(clip.track, s.visual === 'demo' ? { width: job.quality === '4k' ? 2560 : 1280, poolSize: 2 } : { width: W, height: H, fit: 'cover', poolSize: 2 }).canvasesAtTimestamps(Array.from({ length: n }, (_, q) => ((s.from ?? 0) + q / FPS) % clip.length));
       for (let q = 0; q < n; q++) {
         stop.throwIfAborted(); const t = still ? Math.max(3, s.seconds) : q / FPS, shot = shots ? (await shots.next()).value : null;
         if (screen && shot) { screen.src = (shot.canvas as HTMLCanvasElement).toDataURL('image/jpeg', 0.9); await screen.decode().catch(() => {}); }

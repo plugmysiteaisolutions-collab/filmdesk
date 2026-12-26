@@ -1,6 +1,6 @@
 import { VOICE_IDS } from '../core/voice.ts';
 import { randomUUID } from 'node:crypto';
-import { STORIES, storyFilm } from '../core/shop.ts';
+import { story, storyFilm, type Version } from '../core/shop.ts';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -116,9 +116,9 @@ export class Studio {
     return { film: this.store.put(ws, 'film', randomUUID(), Film.parse(film)), by: ai ? 'ai' as const : 'template' as const };
   }
   /** A film that follows one of the six stories scene by scene, with its storyboard already being drawn. */
-  createFromStory(ws: string, id: string) {
-    const brand = this.needBrand(ws), s = STORIES.find((x) => x.id === id); if (!s) throw new UserError('Pick one of the stories.');
-    const film = this.store.put(ws, 'film', randomUUID(), Film.parse(storyFilm(s.id, brand)));
+  createFromStory(ws: string, id: string, version: Version = {}) {
+    const brand = this.needBrand(ws), s = story(id); if (s.id !== id) throw new UserError('Pick one of the stories.');
+    const film = this.store.put(ws, 'film', randomUUID(), Film.parse(storyFilm(s.id, brand, version)));
     let note = '';
     if (this.renderer) try { this.render(ws, { filmId: film.id, format: 'reel', look: this.renderer.has3d ? 'immersive' : 'motion', quality: 'storyboard', music: true }); } catch (e) { if (!(e instanceof UserError)) throw e; note = e.message; }
     return { film, note };

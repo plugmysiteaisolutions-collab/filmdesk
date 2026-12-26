@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { mark, tidyFilm } from './ad.ts';
 import { Costs } from './cost.ts';
+import { tighten } from './styles.ts';
+import library from './sectors.json' with { type: 'json' };
 import { FORMATS } from './formats.ts';
 import { Brand, Brief, Film, Scene, type VisualType } from './schema.ts';
 
@@ -159,7 +161,12 @@ export const JOBS: Record<string, string> = {
   stay: 'Taking bookings direct',
   moving: 'Getting price requests',
 };
-export const story = (id: string) => STORIES.find((s) => s.id === id) ?? STORIES[0]!;
+/** A sector in the studio's library. The first twenty use a story above, the rest bring their own. */
+export type Sector = { id: string; group: string; existing: boolean; story?: Story; business?: string; job: string; plan: { buyer: string; trigger: string; where: string[]; post: string[]; season: string; offer: string; measure: string; care: string } };
+export const SECTORS = library as unknown as Sector[];
+// The data file writes "LIST" where the company's own services go.
+const EXTRA: Story[] = SECTORS.flatMap((s) => (s.story ? [JSON.parse(JSON.stringify(s.story).replaceAll('"LIST"', JSON.stringify(LIST))) as Story] : []));
+export const story = (id: string) => STORIES.find((s) => s.id === id) ?? EXTRA.find((s) => s.id === id) ?? STORIES[0]!;
 
 type Colors = Brand['colors'];
 export const THEMES: Array<{ id: string; name: string; colors: Colors }> = ([
@@ -170,7 +177,7 @@ export const THEMES: Array<{ id: string; name: string; colors: Colors }> = ([
 const line = (n: number) => z.string().trim().max(n);
 /** Everything a customer chooses. The film is always made from this, never sent in by the browser. */
 export const Make = z.object({
-  story: z.enum(STORIES.map((s) => s.id) as [string, ...string[]]).default('local'), opening: z.number().int().min(0).max(2).default(0), length: z.enum(['full', 'short']).default('full'),
+  story: z.enum([...STORIES, ...EXTRA].map((s) => s.id) as [string, ...string[]]).default('local'), opening: z.number().int().min(0).max(2).default(0), length: z.enum(['full', 'short']).default('full'),
   name: line(60).min(1, 'Add your business name'), what: line(300).default(''), website: z.union([z.literal(''), z.url({ protocol: /^https?$/, error: 'Write the website like https://example.com' })]).default(''),
   facts: z.array(line(120)).max(5).default([]), claim: line(80).default(''), action: line(60).default(''), closing: line(80).default(''),
   colors: Brand.shape.colors, font: Brand.shape.font, formats: z.array(z.enum(FORMATS.map((f) => f.id) as [string, ...string[]])).min(1, 'Pick at least one shape').max(6).default(['reel']),
@@ -265,9 +272,11 @@ export type Member = Join & { code: string; status: 'asked' | 'on' | 'off'; pric
 /** Why each part of the film is there, in plain words. */
 export const WHY: Record<string, string> = { Hype: 'A moment they know, so they stop scrolling.', Credibility: 'One fact you can prove.', 'Bold claim': 'Your promise, in one line.', Premise: 'How it works, in three steps.', Problem: 'What their day is like without you.', Demo: 'What you do, shown at work.', Objections: 'The doubt they would not say out loud.', Outro: 'Your name and one thing to do.' };
 /** The same scene-by-scene story, told about your own company. */
-export function storyFilm(storyId: string, b: Brand): Film {
+export type Version = { opening?: number; length?: 'full' | 'short'; /** Each scene only as long as it takes to read. */ quick?: boolean };
+export function storyFilm(storyId: string, b: Brand, v: Version = {}): Film {
   const cut = (x: string | undefined, n: number) => (x ?? '').slice(0, n);
-  return makeFilm(Make.parse({ story: storyId, name: cut(b.name, 60), what: cut(b.what, 300), website: /^https?:/.test(b.website) ? b.website : '', colors: b.colors, font: b.font, action: cut(b.action, 60), closing: cut(b.tagline, 80), facts: b.proof.slice(0, 5).map((x) => cut(x, 120)), logo: b.logo, picture: b.screens.site }));
+  const film = makeFilm(Make.parse({ story: storyId, opening: v.opening ?? 0, length: v.length ?? 'full', name: cut(b.name, 60), what: cut(b.what, 300), website: /^https?:/.test(b.website) ? b.website : '', colors: b.colors, font: b.font, action: cut(b.action, 60), closing: cut(b.tagline, 80), facts: b.proof.slice(0, 5).map((x) => cut(x, 120)), logo: b.logo, picture: b.screens.site }));
+  return v.quick ? { ...film, scenes: tighten(film.scenes) } : film;
 }
 
 /** Made-up businesses that show each story. The site says so next to them. */
