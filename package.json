@@ -41,6 +41,7 @@
     "@hono/node-server": "^2.2.0",
     "@huggingface/transformers": "^3.8.1",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@vercel/blob": "^3.0.1",
     "ai": "^7.1.20",
     "cmu-pronouncing-dictionary": "^3.0.0",
     "esbuild": "^0.28.2",

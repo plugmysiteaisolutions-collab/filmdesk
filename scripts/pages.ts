@@ -20,6 +20,7 @@ const PAGES = {
 <p>If you add a voiceover, your browser downloads the voice from Hugging Face the first time. Your words are not sent there.</p>
 <p>When you ask the studio to check a website, our server reads the public address you give.</p>
 <p>If you buy AI video, the photo and description you send for a clip go through PlugMySite to fal.ai, which makes the clip with Google's Veo model. We keep your email and how many seconds you have bought and used.</p>
+<h2>Posting to your accounts</h2><p>Nothing is posted unless you press the button. If you use automatic posting, the video you choose is uploaded to our storage at Vercel and sent with your caption to Upload-Post, which holds the connection to your social accounts and publishes it. The uploaded file has a long, unguessable web address. You can disconnect an account on Upload-Post's page at any time.</p>
 <h2>Hosting</h2><p>The site is hosted by Vercel, which keeps ordinary server records such as your IP address. We do not use advertising or tracking cookies.</p>
 <h2>Your choices</h2><p>To see or delete what you sent us, write to us through the <a href="/#contact">contact form</a>. PlugMySite's full privacy policy is at <a href="https://plugmysite.com/privacy">plugmysite.com/privacy</a>.</p>` },
   terms: { title: 'Terms', body: `<p>Filmdesk is made by PlugMySite.</p>
