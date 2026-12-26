@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { videoSeconds } from './probe.ts';
 import { z } from 'zod';
 import type { Brand, Film, Saved } from '../core/schema.ts';
 import { filmCost, renderHours } from '../core/cost.ts';
@@ -11,6 +12,9 @@ const Uploads = z.object({ logo: Picture, picture: Picture }).default({});
 type Uploads = z.infer<typeof Uploads>;
 export const PriceAsk = z.object({ price: z.number().min(0).max(1e6), payUrl: Shop.shape.payUrl, note: z.string().trim().max(600).default('') });
 type Stored = Order & { payUrl: string };
+
+/** Orders saved by an earlier version lack newer fields. */
+const whole = <T extends Stored>(o: T): T => ({ ...o, make: { ...o.make, clips: o.make.clips ?? [] } });
 
 /** The customer site: anyone can order a film, and the owner decides the price, starts the work and hands it over. */
 export class ShopDesk {
@@ -27,7 +31,7 @@ export class ShopDesk {
   }
   private open() { const w = this.store.workspaces().find((x) => this.shop(x.id).on); if (!w) throw new UserError('This site is closed right now.', 404); return w.id; }
   info() { const { name, email, extraShape, extraOpening, packages, plans } = this.shop(this.open()); return { name, email, extraShape, extraOpening, packages, plans }; }
-  desk(ws: string) { const s = this.shop(ws); return { shop: s, costs: s.packages.map((p) => { const n = p.shapes * p.openings; return { id: p.id, ...filmCost(s.costs, p.price, renderHours(p, n)) }; }), spent: { ai: this.store.costThisMonth(ws, 'ai'), hours: this.store.costThisMonth(ws, 'render') / 3600 }, members: this.members(ws), link: `${this.studio.shopUrl}/make`, orders: this.store.list<Stored>(ws, 'order').sort((a, b) => b.created.localeCompare(a.created)).map((o) => this.owner(ws, o)) }; }
+  desk(ws: string) { const s = this.shop(ws); return { shop: s, costs: s.packages.map((p) => { const n = p.shapes * p.openings; return { id: p.id, ...filmCost(s.costs, p.price, renderHours(p, n)) }; }), spent: { ai: this.store.costThisMonth(ws, 'ai'), hours: this.store.costThisMonth(ws, 'render') / 3600 }, members: this.members(ws), link: `${this.studio.shopUrl}/make`, orders: this.store.list<Stored>(ws, 'order').map(whole).sort((a, b) => b.created.localeCompare(a.created)).map((o) => this.owner(ws, o)) }; }
 
   // Monthly members: a private link with a set number of credits, counted by calendar month
   private used(ws: string, code: string) { const month = new Date().toISOString().slice(0, 7); return this.store.list<Stored>(ws, 'order').filter((o) => o.member === code && o.credits && o.created.startsWith(month) && (o.status !== 'closed' || o.paidAt)).reduce((n, o) => n + o.credits, 0); }
@@ -46,7 +50,7 @@ export class ShopDesk {
   membership(code: string) { const s = this.store.share(code, 'member'); if (!s) throw new UserError('This member link is not active. Write to us and we will help.', 404); const m = this.member(s.workspace, s.target), plan = this.shop(s.workspace).plans.find((p) => p.id === m.plan), d = new Date(); return { code, name: m.name, business: m.business, email: m.email, plan: plan?.name ?? 'Monthly', credits: m.credits, left: Math.max(0, m.credits - this.used(s.workspace, code)), resets: new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString().slice(0, 10) }; }
 
   // Reading an order
-  private must(ws: string, code: string) { const o = this.store.get<Stored>(ws, 'order', code); if (!o) throw new UserError('We could not find that order.', 404); return o; }
+  private must(ws: string, code: string) { const o = this.store.get<Stored>(ws, 'order', code); if (!o) throw new UserError('We could not find that order.', 404); return whole(o); }
   private find(code: string) { const s = this.store.share(code, 'order'); if (!s) throw new UserError('We could not find that order. Check the link.', 404); return { ws: s.workspace, o: this.must(s.workspace, s.target) }; }
   private keep(ws: string, code: string, change: Partial<Stored>) { const { id: _i, version: _v, updatedAt: _u, ...o } = this.must(ws, code); return this.store.put<Stored>(ws, 'order', code, { ...o, ...change }); }
   private render(ws: string, id: string) { return id ? this.store.get<Render>(ws, 'render', id) : null; }
@@ -71,7 +75,27 @@ export class ShopDesk {
   private pictures(ws: string, m: Make, up: Uploads, old?: Make): Make {
     // Ids from the browser are ignored, so nobody can point an order at someone else's file.
     const add = (name: 'logo' | 'picture') => { const x = up[name]; if (x) return this.studio.addAsset(ws, `${m.name} ${name}`, Buffer.from(x.slice(x.indexOf(',') + 1), 'base64')).id; return m[name] ? old?.[name] ?? '' : ''; };
-    return { ...m, logo: add('logo'), picture: add('picture') };
+    return { ...m, logo: add('logo'), picture: add('picture'), clips: old?.clips ?? [] };
+  }
+  /** Says no before a big file is read, when the order cannot take another clip. */
+  clipRoom(code: string) {
+    const { ws, o } = this.find(code);
+    if (!['draft', 'review'].includes(this.stage(ws, o))) throw new UserError('This film is already approved. Write to us and we will help.', 409);
+    if (o.make.clips.length >= 3) throw new UserError('A film takes up to three clips. Remove one first.', 409); return { ws, o };
+  }
+  /** A customer's own video. It needs their private order link, and only real video files are kept. */
+  async addClip(code: string, name: string, body: Buffer) {
+    const { ws } = this.clipRoom(code); if (!this.store.spend(ws, 'clip', Number(process.env.SHOP_DAILY_CLIPS || 40))) throw new UserError('We have a lot of uploads today. Please try again tomorrow.', 429);
+    const a = this.studio.addAsset(ws, name, body);
+    const seconds = a.type.startsWith('video/') ? await videoSeconds(this.studio.asset(ws, a.id).path) : 0;
+    // Looked up again, because another upload may have finished while this one was being read.
+    let o: Stored; try { if (!(seconds >= 1 && seconds <= 60)) throw new UserError('Use an MP4, MOV or WebM video between 1 and 60 seconds long.'); o = this.clipRoom(code).o; } catch (e) { this.studio.removeAsset(ws, a.id); throw e; }
+    this.keep(ws, code, { make: { ...o.make, clips: [...o.make.clips, { id: a.id, seconds }] } }); this.draw(ws, code); this.tell(ws, code, 'order.changed'); return this.public(code);
+  }
+  removeClip(code: string, id: string) {
+    const { ws, o } = this.find(code); if (!['draft', 'review'].includes(this.stage(ws, o))) throw new UserError('This film is already approved. Write to us and we will help.', 409);
+    if (!o.make.clips.some((c) => c.id === id)) throw new UserError('There is nothing here.', 404);
+    this.keep(ws, code, { make: { ...o.make, clips: o.make.clips.filter((c) => c.id !== id) } }); this.studio.removeAsset(ws, id); this.draw(ws, code); return this.public(code);
   }
   create(data: unknown) {
     const ws = this.open(), { uploads, ...rest } = z.object({ uploads: Uploads }).loose().parse(data), ask = OrderAsk.parse(rest), shop = this.shop(ws), p = shop.packages.find((x) => x.id === ask.package); if (!p) throw new UserError('Pick a package.');
@@ -87,7 +111,7 @@ export class ShopDesk {
   private draw(ws: string, code: string) {
     const o = this.must(ws, code), p = this.pack(ws, o.package), has3d = !!this.studio.renderer?.has3d; if (!this.studio.renderer) return;
     const film = makeFilm(o.make), old = this.render(ws, o.boardId); if (old && ['waiting', 'running'].includes(old.status)) this.studio.stopRender(ws, old.id);
-    const b = this.studio.queue(ws, { filmId: `order:${code}`, format: o.make.formats[0]!, look: p?.look === 'motion' || !has3d ? 'motion' : 'immersive', quality: 'storyboard', music: false }, film, makeBrand(o.make)); this.keep(ws, code, { boardId: b.id, boardOf: randomBytes(6).toString('hex'), status: 'draft' });
+    const b = this.studio.queue(ws, { filmId: `order:${code}`, format: o.make.formats[0]!, look: p?.look === 'motion' || !has3d ? 'motion' : 'immersive', quality: 'storyboard', music: false, sound: false }, film, makeBrand(o.make)); this.keep(ws, code, { boardId: b.id, boardOf: randomBytes(6).toString('hex'), status: 'draft' });
   }
   /** A round of changes: new words, a new look, or a written request. */
   revise(code: string, data: unknown) {
@@ -107,14 +131,14 @@ export class ShopDesk {
   }
   /** A file the customer may open: the storyboard at any time, videos once they are handed over, and their own pictures. */
   file(code: string, render: string, file: string) {
-    const { ws, o } = this.find(code); if (render === 'own') { const id = file === 'logo' ? o.make.logo : file === 'picture' ? o.make.picture : ''; if (!id) throw new UserError('There is nothing here.', 404); return this.studio.asset(ws, id).path; }
+    const { ws, o } = this.find(code); if (render === 'own') { const id = file === 'logo' ? o.make.logo : file === 'picture' ? o.make.picture : o.make.clips.find((_, i) => file === `clip${i}`)?.id ?? ''; if (!id) throw new UserError('There is nothing here.', 404); return this.studio.asset(ws, id).path; }
     if (render !== o.boardId && !(o.status === 'done' && o.videoIds.includes(render))) throw new UserError('There is nothing here.', 404); return this.studio.renderFile(ws, render, file);
   }
 
   // The owner's side
   board(ws: string, code: string) { if (!['draft', 'review'].includes(this.get(ws, code).status)) throw new UserError('This order is already approved.', 409); this.draw(ws, code); return this.get(ws, code); }
   price(ws: string, code: string, data: unknown) { const a = PriceAsk.parse(data); if (!['draft', 'review'].includes(this.get(ws, code).status)) throw new UserError('The customer already agreed to a price.', 409); this.keep(ws, code, { ...a, quoted: true }); return this.get(ws, code); }
-  edit(ws: string, code: string, data: unknown) { const o = this.must(ws, code), m = Make.parse(data); if (!['draft', 'review'].includes(this.get(ws, code).status)) throw new UserError('This order is already approved.', 409); this.keep(ws, code, { make: { ...m, logo: o.make.logo, picture: o.make.picture, formats: o.make.formats } }); this.draw(ws, code); return this.get(ws, code); }
+  edit(ws: string, code: string, data: unknown) { const o = this.must(ws, code), m = Make.parse(data); if (!['draft', 'review'].includes(this.get(ws, code).status)) throw new UserError('This order is already approved.', 409); this.keep(ws, code, { make: { ...m, logo: o.make.logo, picture: o.make.picture, formats: o.make.formats, clips: o.make.clips } }); this.draw(ws, code); return this.get(ws, code); }
   /** The money arrived, so the real work starts: one video for each shape and opening. */
   paid(ws: string, code: string) {
     const o = this.must(ws, code); if (o.status !== 'approved') throw new UserError('The customer has to approve the storyboard first.', 409); const p = this.pack(ws, o.package), motion = p?.look === 'motion', brand = makeBrand(o.make);
@@ -123,7 +147,7 @@ export class ShopDesk {
     this.keep(ws, code, { status: 'making', paidAt: new Date().toISOString() });
     for (const f of films) for (const shape of o.make.formats) this.start(ws, code, f, shape, motion ? 'motion' : 'immersive', p?.quality ?? 'final', brand); this.tell(ws, code, 'order.paid'); return this.get(ws, code);
   }
-  private start(ws: string, code: string, film: Film, format: string, look: 'motion' | 'immersive', quality: 'final' | '4k', brand: Brand) { const v = this.studio.queue(ws, { filmId: `order:${code}`, format, look, quality, music: true }, film, brand); this.keep(ws, code, { videoIds: [...this.must(ws, code).videoIds, v.id] }); }
+  private start(ws: string, code: string, film: Film, format: string, look: 'motion' | 'immersive', quality: 'final' | '4k', brand: Brand) { const v = this.studio.queue(ws, { filmId: `order:${code}`, format, look, quality, music: true, sound: film.scenes.some((s) => s.visual === 'footage' && s.assets.length > 0) }, film, brand); this.keep(ws, code, { videoIds: [...this.must(ws, code).videoIds, v.id] }); }
   /** Starts the videos that failed or were stopped once more. */
   again(ws: string, code: string) {
     const o = this.must(ws, code); if (o.status !== 'making') throw new UserError('Nothing to retry on this order.', 409);

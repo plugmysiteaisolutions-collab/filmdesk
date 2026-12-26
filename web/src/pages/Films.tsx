@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { styled } from '../../../src/core/styles.ts';
 import { Brief } from '../../../src/core/schema.ts';
 import { backend, type Brand, call, type Film, go, type Home, type Options, type Reviewed, type Saved, secs, useAction, useData } from '../api.ts';
 import { Frame } from '../Preview.tsx';
@@ -6,10 +7,29 @@ import { Button, Field, Page, Pick, PickMany, Problem, Waiting } from '../ui.tsx
 
 export function FilmsPage({ options }: { options: Options }) {
   const { data, error } = useData<(Saved<Film> & { score: number })[]>('/films'), { data: brand } = useData<Brand | null>('/brand');
-  return <Page title="Films" action={<a className="btn main" href="#films/new">New film</a>}>
+  return <Page title="Films" action={<><a className="btn plain" href="#films/stories">Stories, scene by scene</a><FromFootage /><a className="btn main" href="#films/new">New film</a></>}>
     {!data ? <Waiting error={error} /> : !data.length ? <div className="empty"><h2>No films yet</h2><p>Pick a story, say what it is about, and get a full script with pictures in a minute.</p><a className="btn main" href="#films/new">Make your first film</a></div>
-      : <ul className="films">{data.map((f) => { const fmt = options.formats.find((x) => x.id === f.brief.formats[0])!; return <li key={f.id}><a href={`#films/${f.id}`}><div className="thumb">{brand && <Frame scene={f.scenes[0]!} brand={brand} format={fmt} />}</div><b>{f.title}</b><span className="dim">{fmt.name}, {secs(f)} s. {f.score === 100 ? 'Ready to make' : 'Has notes to fix'}</span></a></li>; })}</ul>}
+      : <ul className="films">{data.map((f) => { const fmt = options.formats.find((x) => x.id === f.brief.formats[0])!; return <li key={f.id}><a href={`#films/${f.id}`}><div className="thumb">{brand && <Frame scene={f.scenes[0]!} brand={styled(brand, f)} format={fmt} />}</div><b>{f.title}</b><span className="dim">{fmt.name}, {secs(f)} s. {f.score === 100 ? 'Ready to make' : 'Has notes to fix'}</span></a></li>; })}</ul>}
   </Page>;
+}
+
+/** A film built from your own clips: one full-screen scene for every 20 seconds, then the usual editor. */
+function FromFootage() {
+  const { busy, error, run } = useAction();
+  const length = (f: File) => new Promise<number>((done, fail) => { const v = document.createElement('video'), url = URL.createObjectURL(f); v.preload = 'metadata'; v.onloadedmetadata = () => { URL.revokeObjectURL(url); done(v.duration); }; v.onerror = () => { URL.revokeObjectURL(url); fail(new Error(`${f.name} could not be read in this browser.`)); }; v.src = url; });
+  const make = (files: File[]) => run('make', async () => {
+    const title = files[0]!.name.replace(/\.[^.]+$/, '').slice(0, 100) || 'My video', scenes = [];
+    for (const f of files) {
+      const total = await length(f), asset = await call<{ id: string }>(`/assets?name=${encodeURIComponent(f.name)}`, 'POST', f as Blob);
+      for (let from = 0; from < total - 0.5 && scenes.length < 24; from += 20) scenes.push({ id: `s${scenes.length + 1}-${Date.now()}`, role: `Clip ${scenes.length + 1}`, headline: scenes.length ? '' : title, visual: 'footage', assets: [asset.id], from, seconds: Math.max(1, Math.round(Math.min(20, total - from) * 10) / 10), tone: 'dark' });
+    }
+    if (!scenes.length) throw new Error('Those clips are too short.');
+    const made = await call<Reviewed>('/films', 'POST', { structure: 'problem-solution', formats: ['reel'], ai: false });
+    const { id, updatedAt: _u, ...film } = made.film;
+    await call(`/films/${id}`, 'PUT', { ...film, title, scenes, hooks: [], caption: '', hashtags: [] });
+    go(`films/${id}`);
+  });
+  return <><label className="btn plain">{busy ? 'Adding your clips' : 'From my footage'}<input type="file" className="hide" multiple accept="video/mp4,video/quicktime,video/webm" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void make(f); }} /></label><Problem>{error}</Problem></>;
 }
 
 const GOALS = [['leads', 'Get inquiries'], ['bookings', 'Fill the calendar'], ['sales', 'Sell something'], ['awareness', 'Get known'], ['launch', 'Launch something'], ['retention', 'Bring customers back'], ['hiring', 'Hire people']].map(([id, name]) => ({ id: id as Brief['goal'], name: name! }));

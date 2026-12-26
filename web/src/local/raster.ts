@@ -1,3 +1,15 @@
+import instrument from '@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2?url';
+import instrumentExt from '@fontsource/instrument-serif/files/instrument-serif-latin-ext-400-normal.woff2?url';
+import jetbrains from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2?url';
+import jetbrainsExt from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-700-normal.woff2?url';
+import space from '@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2?url';
+import spaceExt from '@fontsource/space-grotesk/files/space-grotesk-latin-ext-700-normal.woff2?url';
+import sora from '@fontsource/sora/files/sora-latin-800-normal.woff2?url';
+import soraExt from '@fontsource/sora/files/sora-latin-ext-800-normal.woff2?url';
+import bricolage from '@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff2?url';
+import bricolageExt from '@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-ext-800-normal.woff2?url';
+import spacemono from '@fontsource/space-mono/files/space-mono-latin-700-normal.woff2?url';
+import spacemonoExt from '@fontsource/space-mono/files/space-mono-latin-ext-700-normal.woff2?url';
 import anton from '@fontsource/anton/files/anton-latin-400-normal.woff2?url';
 import antonExt from '@fontsource/anton/files/anton-latin-ext-400-normal.woff2?url';
 import caveat from '@fontsource/caveat/files/caveat-latin-700-normal.woff2?url';
@@ -10,7 +22,7 @@ import montserratExt from '@fontsource/montserrat/files/montserrat-latin-ext-800
 import outfit from '@fontsource/outfit/files/outfit-latin-800-normal.woff2?url';
 import outfitExt from '@fontsource/outfit/files/outfit-latin-ext-800-normal.woff2?url';
 
-const FACES: Array<[family: string, weight: number, latin: string, more?: string]> = [['Outfit', 800, outfit, outfitExt], ['Montserrat', 800, montserrat, montserratExt], ['Anton', 400, anton, antonExt], ['Inter', 500, inter5, inter5Ext], ['Inter', 700, inter7, inter7Ext], ['Caveat', 700, caveat]];
+const FACES: Array<[family: string, weight: number, latin: string, more?: string]> = [['Outfit', 800, outfit, outfitExt], ['Montserrat', 800, montserrat, montserratExt], ['Anton', 400, anton, antonExt], ['Inter', 500, inter5, inter5Ext], ['Inter', 700, inter7, inter7Ext], ['Caveat', 700, caveat], ['Instrument Serif', 400, instrument, instrumentExt], ['JetBrains Mono', 700, jetbrains, jetbrainsExt], ['Space Grotesk', 700, space, spaceExt], ['Sora', 800, sora, soraExt], ['Bricolage Grotesque', 800, bricolage, bricolageExt], ['Space Mono', 700, spacemono, spacemonoExt]];
 export const dataUrl = (b: Blob) => new Promise<string>((ok, fail) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => fail(r.error); r.readAsDataURL(b); });
 const loaded = new Map<string, Promise<string>>();
 const load = (url: string) => { let p = loaded.get(url); if (!p) loaded.set(url, (p = fetch(url).then((r) => { if (!r.ok) throw new Error('A font did not load.'); return r.blob(); }).then(dataUrl))); p.catch(() => loaded.delete(url)); return p; };

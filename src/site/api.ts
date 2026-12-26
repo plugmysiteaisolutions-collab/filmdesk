@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { checkSite } from '../core/sitecheck.ts';
+import { codeEnds } from './access.ts';
 
 /** The two things getfilmdesk.com does on a server: pass a request to the team, and read a website that a visitor names. */
 export const CRM = process.env.LEAD_URL || 'https://plugmysite.com/api/contact';
@@ -33,17 +34,32 @@ export async function site(url: string): Promise<Answer> {
   try { const { text: words, ...r } = await checkSite(url); return { status: 200, body: { ...r, text: words.slice(0, 8000) } }; } catch (e) { return no(422, e instanceof Error ? e.message : 'We could not read that site.'); }
 }
 
-const slow = { lead: new Pace(4, 60_000), site: new Pace(10, 60_000) };
+/** What it costs after the trial and where to pay, from the site's settings. Nothing is shown until they are set. */
+export function plan(env: Record<string, string | undefined> = process.env): Answer {
+  const payUrl = env.STUDIO_PAY_URL ?? '';
+  return { status: 200, body: { price: (env.STUDIO_PRICE ?? '').slice(0, 80), payUrl: payUrl.startsWith('https://') ? payUrl : '' } };
+}
+export function unlock(data: unknown, secret = process.env.ACCESS_SECRET ?? ''): Answer {
+  const code = z.object({ code: z.string().max(60) }).safeParse(data), until = code.success ? codeEnds(code.data.code, secret) : 0;
+  return until ? { status: 200, body: { until } } : no(403, 'That code did not work. Check it, or ask us for a new one.');
+}
+
+const slow = { lead: new Pace(4, 60_000), site: new Pace(10, 60_000), unlock: new Pace(8, 60_000) };
 const read = (req: IncomingMessage) => new Promise<string>((ok, fail) => { let s = ''; req.setEncoding('utf8'); req.on('data', (d: string) => { s += d; if (s.length > 20_000) { fail(new Error('large')); req.destroy(); } }); req.on('end', () => ok(s)); req.on('error', fail); });
-/** Answers both /api/lead and /api/site. */
+/** Answers /api/lead, /api/site, /api/plan and /api/unlock. */
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const say = ({ status, body }: Answer) => { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.setHeader('x-content-type-options', 'nosniff'); res.end(JSON.stringify(body)); };
   const at = new URL(req.url ?? '/', 'http://x'), who = String(req.headers['x-real-ip'] ?? req.headers['x-forwarded-for'] ?? 'someone').split(',')[0]!, from = req.headers.origin;
-  const own = req.headers['sec-fetch-site'] === 'same-origin' || (!!from && URL.canParse(from) && new URL(from).host === (req.headers['x-forwarded-host'] ?? req.headers.host)); if (!own) return say(no(403, 'Use the form on the site.'));
+  const own = req.headers['sec-fetch-site'] === 'same-origin' || (!!from && URL.canParse(from) && new URL(from).host === (req.headers['x-forwarded-host'] ?? req.headers.host)); if (!own && at.pathname !== '/api/plan') return say(no(403, 'Use the form on the site.'));
   if (at.pathname === '/api/lead') {
     if (req.method !== 'POST') return say(no(405, 'Use the form on the site.')); if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.lead.over(who)) return say(no(429, 'Please wait a minute and try again.'));
     let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); } return say(await lead(data));
   }
+  if (at.pathname === '/api/unlock' && req.method === 'POST') {
+    if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.unlock.over(who)) return say(no(429, 'Please wait a minute and try again.'));
+    let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); } return say(unlock(data));
+  }
+  if (at.pathname === '/api/plan' && req.method === 'GET') return say(plan());
   if (at.pathname === '/api/site' && req.method === 'GET') { if (slow.site.over(who)) return say(no(429, 'Please wait a minute and try again.')); return say(await site(at.searchParams.get('url') ?? '')); }
   return say(no(404, 'There is nothing here.'));
 }

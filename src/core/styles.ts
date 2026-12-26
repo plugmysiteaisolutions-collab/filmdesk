@@ -1,0 +1,45 @@
+import type { Brand } from './schema.ts';
+
+/**
+ * The looks a film can wear. A style sets the fonts, colors, texture and motion, and carries a blueprint:
+ * the story that suits it and how to use it. 'studio' is the original look in the brand's own colors.
+ * These are our own designs. No code or artwork comes from other people's videos or templates.
+ */
+export const STYLE_IDS = ['studio', 'editorial', 'terminal', 'bigtype', 'grid', 'glow', 'collage', 'retro', 'captions', 'receipt', 'typed', 'assemble'] as const;
+export type StyleId = (typeof STYLE_IDS)[number];
+type Blueprint = { structure: string; length: string; hook: string; use: string };
+export type Style = { id: StyleId; name: string; about: string; font: Brand['font'] | null; colors: Brand['colors'] | null; anim: 'rise' | 'fade' | 'type' | 'punch' | 'slide' | 'blur' | 'pop' | 'build' | 'assemble'; blueprint: Blueprint };
+const c = (ink: string, paper: string, primary: string, accent: string) => ({ ink, paper, primary, accent });
+const s = (id: StyleId, name: string, about: string, font: Style['font'], colors: Style['colors'], anim: Style['anim'], structure: string, length: string, hook: string, use: string): Style =>
+  ({ id, name, about, font, colors, anim, blueprint: { structure, length, hook, use } });
+
+export const STYLES: Style[] = [
+  s('studio', 'Studio', 'Your brand colors and fonts, with 3D props.', null, null, 'rise', 'marketing-ad', '30 to 45 s', 'A line that makes the right person stop.', 'The full agency-style ad.'),
+  s('editorial', 'Editorial', 'Serif headlines on warm paper. Calm and confident.', 'instrument', c('#1c1a17', '#f3eee3', '#1c1a17', '#c8452d'), 'fade', 'launch-story', '30 to 45 s', 'Open on one honest sentence, like a magazine headline.', 'Services, studios, consultancies, considered products.'),
+  s('terminal', 'Terminal', 'Code type on black, typed out word by word.', 'jetbrains', c('#07090a', '#0e1411', '#0a0f0c', '#4cf08a'), 'type', 'dev-tool', '20 to 40 s', 'Type the problem as a command or an error.', 'Developer tools, APIs, AI agents.'),
+  s('bigtype', 'Big type', 'Huge capitals on solid color. Reads with the sound off.', 'anton', c('#0b0b0b', '#fff6e8', '#0b0b0b', '#ff4a1c'), 'punch', 'teaser', '10 to 20 s', 'Three words or fewer, moving in the first frame.', 'Teasers, waitlists, announcements.'),
+  s('grid', 'Clean grid', 'Thin grid lines, sharp type, one blue.', 'space', c('#0d1117', '#f7f8fa', '#0d1117', '#2f6bff'), 'slide', 'feature-drop', '20 to 30 s', 'Name the new thing and show it at once.', 'Software features and product updates.'),
+  s('glow', 'Glow', 'Near black with soft violet light.', 'sora', c('#0a0714', '#f4f2ff', '#0d0820', '#a78bfa'), 'blur', 'launch-story', '30 to 45 s', 'A bold claim, then the product.', 'AI products and big launches.'),
+  s('collage', 'Collage', 'Paper, marker highlights and handwritten notes.', 'bricolage', c('#22201c', '#f6f0e4', '#22201c', '#ffd23f'), 'pop', 'problem-solution', '20 to 30 s', 'Say the annoyance the way a customer says it.', 'Consumer apps, shops, food, creators.'),
+  s('retro', 'Retro window', 'Old desktop windows and blocky borders.', 'spacemono', c('#14213d', '#fdf6e3', '#1f6f78', '#ff8fab'), 'pop', 'feature-drop', '15 to 30 s', 'Show the old way as a pop-up, then close it.', 'Playful software and side projects.'),
+  s('captions', 'Founder captions', 'Your filmed footage with boxed captions low on screen.', 'montserrat', c('#101010', '#ffffff', '#101010', '#ffd400'), 'pop', 'founder-launch', '30 to 60 s', 'Look at the camera and say who it is for.', 'Founder videos and behind the scenes.'),
+  s('receipt', 'Numbers', 'Ledger paper and monospace figures for proof.', 'spacemono', c('#111111', '#fbfaf4', '#111111', '#12a150'), 'type', 'traction', '15 to 25 s', 'Lead with one number you can prove.', 'Traction updates, pricing, before and after.'),
+  s('typed', 'Typed line', 'A sentence builds word by word, the key words get a red underline, then a bold title card.', 'space', c('#111111', '#faf7ee', '#111111', '#e8321f'), 'build', 'teaser', '8 to 12 s', 'One plain sentence, building from the first frame: "We made a *thing that does X.*"', 'Product and tool launches on X.'),
+  s('assemble', 'Assemble', 'Scattered words fly together into one clean line on white.', 'outfit', c('#161616', '#ffffff', '#161616', '#e08300'), 'assemble', 'launch-story', '20 to 40 s', 'Say what is not the problem, then what is.', 'Model and app announcements.'),
+];
+export const style = (id: string | undefined) => STYLES.find((x) => x.id === id) ?? STYLES[0]!;
+/** The brand as this film wears it. Every drawing of a scene starts here. */
+export function styled(brand: Brand, film: { style?: string; ownColors?: boolean }): Brand {
+  const x = style(film.style); if (x.id === 'studio') return brand;
+  return { ...brand, style: x.id, font: x.font ?? brand.font, colors: film.ownColors ? brand.colors : x.colors ?? brand.colors };
+}
+
+/** Cuts each scene to the time it takes to read, so words never sit still. It only ever shortens. Footage keeps its length. */
+export function tighten<S extends { visual: string; headline: string; sub: string; items: string[]; seconds: number }>(scenes: S[]): S[] {
+  return scenes.map((x, i) => {
+    if (x.visual === 'footage' || x.visual === 'demo') return x;
+    const textOnly = x.visual === 'words' || x.visual === 'logo', count = `${x.headline} ${x.sub}`.trim().split(/\s+/).length;
+    const need = textOnly ? 0.8 + count / 3.2 : 2 + Math.min(4, x.items.length) * 0.35, most = i === scenes.length - 1 ? Math.max(2.5, need) : need;
+    return { ...x, seconds: Math.max(1.5, Math.min(x.seconds, Math.ceil(most * 2) / 2)) };
+  });
+}

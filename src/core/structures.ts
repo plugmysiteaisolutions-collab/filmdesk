@@ -10,6 +10,34 @@ const b = (role: string, weight: number, purpose: string, visual: VisualType, to
   ({ role, weight, purpose, visual, tone, headline, sub, items });
 
 export const STRUCTURES: Structure[] = [
+  { id: 'product-demo', name: 'Product demo', use: 'Your real screen with a cursor showing how it works.', goals: ['launch', 'leads', 'sales'], seconds: 16, needs: 'A screen recording or screenshot', beats: [
+    b('Hook', 0.7, 'What they can now do.', 'words', 'bold', 'Watch *this*'),
+    b('Demo', 2.6, 'Upload your screen and mark where to click.', 'demo', 'dark', 'See it *work*'),
+    b('Action', 0.7, 'One next step.', 'logo', 'light', '{action}', '{name}')] },
+  { id: 'founder-launch', name: 'Founder launch', use: 'You on camera, then the product. For a startup announcing itself.', goals: ['launch', 'leads', 'awareness'], seconds: 40, needs: 'Two short clips of you talking', beats: [
+    b('Hook', 1, 'Say who it is for, to camera.', 'footage', 'dark', 'If you *{pain}*'),
+    b('Problem', 0.8, 'The annoyance, in their words.', 'clutter', 'dark', 'The old way is *slow.*'),
+    b('Product', 1.4, 'Show the real screen.', 'dashboard', 'light', 'So we built *{name}*', '', ['{services}']),
+    b('Why me', 1, 'Back on camera: why you built it.', 'footage', 'dark', 'Why *I built it*'),
+    b('Action', 0.7, 'One next step.', 'logo', 'bold', '{action}', '{name}')] },
+  { id: 'teaser', name: 'Teaser', use: 'A very short announcement or waitlist post.', goals: ['launch', 'awareness'], seconds: 9, beats: [
+    b('Hook', 1, 'Three words.', 'words', 'bold', '*Stop* doing this.'),
+    b('Reveal', 1.2, 'Name it.', 'logo', 'dark', 'Meet *{name}*', '{benefit}'),
+    b('Action', 0.8, 'One next step.', 'logo', 'light', '{action}', '{name}')] },
+  { id: 'feature-drop', name: 'Feature drop', use: 'One new feature, shown working.', goals: ['launch', 'retention', 'leads'], seconds: 16, beats: [
+    b('New', 0.8, 'Name the new thing.', 'words', 'bold', 'New: *{topic}*'),
+    b('Shown', 1.6, 'The real screen.', 'dashboard', 'light', 'Here it *is*', '', ['{services}']),
+    b('Why it helps', 1, 'Three short gains.', 'cards', 'dark', 'What *changes*', '', ['{services}']),
+    b('Action', 0.7, 'One next step.', 'logo', 'light', '{action}', '{name}')] },
+  { id: 'dev-tool', name: 'Developer tool', use: 'Problem, the tool, what it connects to.', goals: ['launch', 'leads', 'awareness'], seconds: 22, beats: [
+    b('Hook', 1, 'The error or the chore.', 'words', 'dark', '{pain}'),
+    b('Fix', 1.2, 'What you do now instead.', 'cards', 'dark', 'One *command.*', '', ['Install | {what}', 'Run | {benefit}']),
+    b('Fits in', 1.2, 'What it connects to.', 'hub', 'dark', 'Works with *your stack*', '', ['API', 'CLI', 'Git', 'Cloud', 'Logs']),
+    b('Action', 0.8, 'One next step.', 'logo', 'bold', '{action}', '{name}')] },
+  { id: 'traction', name: 'Traction update', use: 'Share progress with numbers you can prove.', goals: ['awareness', 'hiring', 'leads'], seconds: 13, beats: [
+    b('The number', 1.2, 'One number you can prove.', 'stat', 'dark', 'This *month*', '', ['{proof}']),
+    b('How', 1.2, 'What got you there.', 'cards', 'light', 'What *worked*', '', ['{services}']),
+    b('Next', 0.8, 'What comes next.', 'logo', 'bold', '{action}', '{name}')] },
   { id: 'marketing-ad', name: 'Marketing ad', use: 'The launch-ad order that agencies use: hype, credibility, bold claim, premise, problem, demo, objections, outro.', goals: ['launch', 'leads', 'awareness', 'sales'], seconds: 45, beats: [
     b('Hype', 1, 'A line that makes the right person stop.', 'growth', 'dark', 'Every big company *started small.*', '', ['First sale', 'Team', 'Locations', 'Enterprise']),
     b('Credibility', 0.9, 'One fact you can prove.', 'tiles', 'light', '{proof}', '', ['{services}']),

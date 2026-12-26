@@ -13,3 +13,6 @@ export async function checkSite(url: string): Promise<SiteReport> {
 }
 export const readSite = off;
 export class Hooks { get() { return null; } save() { return null; } link() { return ''; } opens() { return false; } async send() {} }
+
+/** Customers' clips are only taken where there is a server. */
+export const videoSeconds = async (_: string) => 0;

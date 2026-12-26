@@ -2,7 +2,7 @@ import { type Card, SIZES } from '../core/cards.ts';
 import type { Brand } from '../core/schema.ts';
 import { blend, contrast, esc, type Src } from './stage.ts';
 
-const FONT: Record<Brand['font'], string> = { outfit: "800 1em 'Outfit'", anton: "400 1em 'Anton'", montserrat: "800 1em 'Montserrat'", inter: "700 1em 'Inter'" };
+const FONT: Record<Brand['font'], string> = { outfit: "800 1em 'Outfit'", anton: "400 1em 'Anton'", montserrat: "800 1em 'Montserrat'", inter: "700 1em 'Inter'", instrument: "400 1em 'Instrument Serif'", jetbrains: "700 1em 'JetBrains Mono'", space: "700 1em 'Space Grotesk'", sora: "800 1em 'Sora'", bricolage: "800 1em 'Bricolage Grotesque'", spacemono: "700 1em 'Space Mono'" };
 export const CARD_CSS = `.cd{position:relative;overflow:hidden;font-family:'Inter',sans-serif;font-weight:500;line-height:1.3}.cd *{box-sizing:border-box;margin:0}.cd [data-box]{position:absolute;display:flex;flex-direction:column;overflow:hidden}.cd [data-box]>*{max-width:100%;overflow-wrap:break-word;text-wrap:balance}.cd svg{position:absolute;left:0;top:0}.cd .pic{position:absolute;object-fit:cover}`;
 
 /** Draws a card at its real pixel size. The page shows this and saves the picture from it. */

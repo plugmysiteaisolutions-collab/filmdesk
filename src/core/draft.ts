@@ -40,7 +40,7 @@ export function draftFilm(brand: Brand, brief: Brief): Film {
     const headline = clip(fill(beat.headline, map), 140), sub = clip(fill(beat.sub ?? '', map), 160);
     return {
       id: `s${n + 1}`, role: beat.role, headline, sub, voice: [plain(headline), sub].filter(Boolean).join(' '),
-      seconds: Math.max(1, Math.round((brief.seconds * beat.weight * 2) / total) / 2), visual, items: items.map((s) => clip(s, 160)), assets: [visual === 'website' ? brand.screens.site : visual === 'dashboard' ? brand.screens.app : ''].filter(Boolean), tone: beat.tone,
+      seconds: Math.max(1, Math.round((brief.seconds * beat.weight * 2) / total) / 2), visual, items: items.map((s) => clip(s, 160)), from: 0, assets: [visual === 'website' ? brand.screens.site : visual === 'dashboard' ? brand.screens.app : ''].filter(Boolean), tone: beat.tone,
     };
   });
   // People decide in the first seconds, so a long opening gives its extra time to the rest of the film.
@@ -49,7 +49,7 @@ export function draftFilm(brand: Brand, brief: Brief): Film {
   const trade = industry(brand.industry);
   return {
     title: `${plan.name}: ${clip(brief.topic || brand.name, 70)}`, brief, scenes, hooks: trade.ideas.slice(0, 3),
-    caption: [plain(scenes[0]!.headline), brief.topic, map.action, brand.website].filter(Boolean).join('\n\n'), hashtags: [], status: 'draft',
+    caption: [plain(scenes[0]!.headline), brief.topic, map.action, brand.website].filter(Boolean).join('\n\n'), hashtags: [], status: 'draft', style: 'studio', ownColors: false,
   };
 }
 

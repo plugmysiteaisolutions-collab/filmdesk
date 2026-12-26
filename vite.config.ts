@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
 const api = `http://127.0.0.1:${process.env.PORT ?? 4310}`, here = import.meta.dirname, local = join(here, 'web/src/local');
 /** For the public site: the studio's own code runs in the visitor's browser, so the parts that need a server are swapped for ones that do not. */
 const inBrowser = (): Plugin => {
-  const swap: Record<string, string> = { 'node:crypto': 'node/crypto.ts', 'node:fs': 'node/fs.ts', 'node:path': 'node/path.ts' }, server = ['src/ai/write.ts', 'src/ai/provider.ts', 'src/core/sitecheck.ts', 'src/server/hooks.ts'].map((f) => resolve(here, f));
+  const swap: Record<string, string> = { 'node:crypto': 'node/crypto.ts', 'node:fs': 'node/fs.ts', 'node:path': 'node/path.ts' }, server = ['src/ai/write.ts', 'src/ai/provider.ts', 'src/core/sitecheck.ts', 'src/server/hooks.ts', 'src/server/probe.ts'].map((f) => resolve(here, f));
   return { name: 'in-browser', enforce: 'pre', resolveId(id, from) { if (swap[id]) return join(local, swap[id]); if (id.startsWith('.') && from && server.includes(resolve(from, '..', id))) return join(local, 'ai.ts'); return id.startsWith('node:') ? this.error(`${from} brings ${id} into the browser`) : null; } };
 };
 // `npm run site` builds getfilmdesk.com: the front page and the studio, with no server. `npm run show` builds one page for showing it to someone.

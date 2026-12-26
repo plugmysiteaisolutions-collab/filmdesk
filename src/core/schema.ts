@@ -1,3 +1,4 @@
+import { STYLE_IDS } from './styles.ts';
 import { z } from 'zod';
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a six-digit hex color such as #0b543b');
@@ -23,7 +24,9 @@ export const Brand = z.object({
   logo: z.string().default(''),
   /** Uploaded pictures of a website and of a product screen. Films show them in the laptop and on the monitor, with the note under the headline. */
   screens: z.object({ site: z.string().default(''), app: z.string().default(''), note: line(70).default('') }).default({ site: '', app: '', note: '' }),
-  font: z.enum(['outfit', 'anton', 'montserrat', 'inter']).default('outfit'),
+  font: z.enum(['outfit', 'anton', 'montserrat', 'inter', 'instrument', 'jetbrains', 'space', 'sora', 'bricolage', 'spacemono']).default('outfit'),
+  /** Set only while drawing a styled film. */
+  style: z.string().max(30).optional(),
 });
 export type Brand = z.infer<typeof Brand>;
 
@@ -46,6 +49,7 @@ export const VISUALS = {
   booking: 'A 3D calendar with a day picked out. Item 1 is the time slot.',
   logo: 'Your name or logo as a 3D badge. For the ending.',
   footage: 'Your own photo or video, full screen. Needs an upload.',
+  demo: 'Your screen recording or screenshot in a window, with a cursor that clicks and a camera that zooms. Needs an upload.',
   words: 'Only the words, large, on your brand color.',
   stat: 'One big number. Item 1 is the number. Only use a number listed in your facts.',
 } as const;
@@ -60,6 +64,8 @@ export const Scene = z.object({
   sub: line(160).default(''),
   voice: line(400).default(''),
   seconds: z.number().min(1).max(20),
+  /** Footage only: how far into the clip this scene starts, so one long clip can run across several scenes. */
+  from: z.number().min(0).max(3600).default(0),
   visual: VisualType,
   items: z.array(line(160)).max(18).default([]),
   assets: z.array(z.string()).max(6).default([]),
@@ -82,6 +88,9 @@ export type Brief = z.infer<typeof Brief>;
 export const Film = z.object({
   title: line(120).min(1),
   brief: Brief,
+  style: z.enum(STYLE_IDS).default('studio'),
+  /** Keep the brand's colors inside a style. */
+  ownColors: z.boolean().default(false),
   scenes: z.array(Scene).min(1).max(24),
   hooks: z.array(line(140)).max(8).default([]),
   caption: line(2200).default(''),

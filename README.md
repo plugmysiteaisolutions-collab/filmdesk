@@ -166,3 +166,16 @@ To add a story, add an entry to `src/core/structures.ts`. To add a trade, use `s
 - Posting to Instagram, TikTok and others, and reading their numbers automatically. Each needs an approved developer app. Until then, a webhook can hand finished films to a tool that posts.
 - Recorded voiceover. Scripts and subtitles are ready for one.
 - Checking the look of customer photos or footage.
+
+## My videos (personal automation)
+
+On your own computer you can run your own video scripts as steps, with a stop for your OK. Set `PERSONAL=1` in `.env`, describe the steps in `data/personal/pipelines.json`, restart, and open **My videos**.
+
+```json
+[{ "id": "clips", "name": "Edit clips", "cwd": "/path/to/kit", "steps": [
+  { "name": "Edit", "run": "OUTPUT_DIR=\"$RUN_DIR\" ./edit.sh" },
+  { "name": "Watch", "approve": "Watch the files in the run folder." }
+] }]
+```
+
+It answers only on `localhost`, only to the first workspace, and the web can start, approve and stop a run but never write a command. It is not offered to assistants over MCP. `data/` is not committed.

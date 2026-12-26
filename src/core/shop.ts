@@ -12,6 +12,8 @@ type Shot = [visual: VisualType, headline: string, items?: string[], sub?: strin
 export type Story = { id: string; name: string; for: string; openings: [Shot, Shot, Shot]; problem: [headline: string, notes: string[]]; claim: string; premise: [headline: string, steps: string[]]; demos: Shot[]; doubt: [headline: string, answers: string[]]; what: string; action: string };
 /** `{first}` becomes the first thing the business sells. LIST shows everything it sells. */
 const LIST = '{list}';
+/** How much of each customer clip the film uses. */
+export const CLIP_SECONDS = 12;
 export const STORIES: Story[] = [
   { id: 'local', name: 'Local service', for: 'Repairs, cleaning, landscaping, trades', what: 'Repairs, Installation, Maintenance, Emergency visits', action: 'Book a visit',
     openings: [['search', 'Something broke. *Now what?*', ['{first} near me']], ['booking', 'They said Tuesday. *Nobody came.*', ['Tuesday 10:00']], ['search', 'You looked it up. *Now get it fixed.*', ['how to fix it myself']]],
@@ -67,6 +69,8 @@ export const Make = z.object({
   colors: Brand.shape.colors, font: Brand.shape.font, formats: z.array(z.enum(FORMATS.map((f) => f.id) as [string, ...string[]])).min(1, 'Pick at least one shape').max(6).default(['reel']),
   /** The customer's own words, by scene. */
   edits: z.record(z.string().max(12), z.object({ headline: line(100), sub: line(100) })).default({}), logo: z.string().max(80).default(''), picture: z.string().max(80).default(''),
+  /** The customer's own video clips, added on their order page. Only the server fills this in. */
+  clips: z.array(z.object({ id: z.string().max(80), seconds: z.number().min(1).max(60) })).max(3).default([]),
 });
 export type Make = z.infer<typeof Make>;
 
@@ -85,8 +89,11 @@ export function makeFilm(m: Make, opening = m.opening): Film {
     const mine = m.edits[id], h = mine?.headline || headline, small = mine ? mine.sub : sub, before = scenes.at(-1)?.tone;
     scenes.push(Scene.parse({ id, role, visual, headline: h, sub: small, items: its, seconds, tone: before === 'dark' ? 'light' : 'dark', assets: m.picture && (visual === 'website' || visual === 'dashboard') ? [m.picture] : [], voice: '' }));
   };
+  // Orders saved before customers could upload have no list of clips.
+  const clips = () => (m.clips ?? []).forEach((c, i) => { add(`clip${i}`, 'Your video', 'footage', '', Math.min(CLIP_SECONDS, Math.round(c.seconds * 10) / 10)); scenes.at(-1)!.assets = [c.id]; });
   const open = s.openings[opening] ?? s.openings[0], fact = m.facts.find(Boolean), short = m.length === 'short', demos = s.demos.filter((d) => d[0] !== open[0]);
   add(`open${opening}`, 'Hype', open[0], fill(open[1]), 4, '', items(open[2], open[0]));
+  clips();
   if (fact && !short) add('proof', 'Credibility', 'logo', mark(fact), 4.5);
   add('claim', 'Bold claim', fact && !short ? 'phones' : 'logo', m.claim ? mark(m.claim) : fill(s.claim), 4, m.name);
   if (!short) { add('how', 'Premise', 'cards', s.premise[0], 5, '', s.premise[1]); add('problem', 'Problem', 'clutter', s.problem[0], 4, '', s.problem[1]); }
@@ -147,6 +154,14 @@ export function creditsFor(p: Package, shapes: number, openings: number) { retur
 export const JoinAsk = z.object({ plan: z.string(), name: line(80).min(1, 'Add your name'), business: line(80).default(''), email: z.email('Add an email so we can reply'), need: line(1000).default('') });
 export type Join = z.infer<typeof JoinAsk>;
 export type Member = Join & { code: string; status: 'asked' | 'on' | 'off'; price: number; credits: number; created: string };
+
+/** Why each part of the film is there, in plain words. */
+export const WHY: Record<string, string> = { Hype: 'A moment they know, so they stop scrolling.', Credibility: 'One fact you can prove.', 'Bold claim': 'Your promise, in one line.', Premise: 'How it works, in three steps.', Problem: 'What their day is like without you.', Demo: 'What you do, shown at work.', Objections: 'The doubt they would not say out loud.', Outro: 'Your name and one thing to do.' };
+/** The same scene-by-scene story, told about your own company. */
+export function storyFilm(storyId: string, b: Brand): Film {
+  const cut = (x: string | undefined, n: number) => (x ?? '').slice(0, n);
+  return makeFilm(Make.parse({ story: storyId, name: cut(b.name, 60), what: cut(b.what, 300), website: /^https?:/.test(b.website) ? b.website : '', colors: b.colors, font: b.font, action: cut(b.action, 60), closing: cut(b.tagline, 80), facts: b.proof.slice(0, 5).map((x) => cut(x, 120)), logo: b.logo, picture: b.screens.site }));
+}
 
 /** Made-up businesses that show each story. The site says so next to them. */
 export const DEMOS: Array<{ id: string; note: string; make: Make }> = ([

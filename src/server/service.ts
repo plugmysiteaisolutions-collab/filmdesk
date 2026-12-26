@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { STORIES, storyFilm } from '../core/shop.ts';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -29,7 +30,7 @@ export type Keep = Omit<Store, 'db'>;
 export class UserError extends Error { constructor(message: string, readonly status: 400 | 402 | 404 | 409 | 429 = 400) { super(message); } }
 
 export type Asset = { name: string; type: string; ext: string; size: number };
-export const RenderAsk = z.object({ filmId: z.string(), format: z.string(), look: z.enum(LOOKS).default('3d'), quality: z.enum(['storyboard', 'draft', 'final', '4k']).default('draft'), music: z.boolean().default(true) });
+export const RenderAsk = z.object({ filmId: z.string(), format: z.string(), look: z.enum(LOOKS).default('3d'), quality: z.enum(['storyboard', 'draft', 'final', '4k']).default('draft'), music: z.boolean().default(true), sound: z.boolean().default(false) });
 export type RenderAsk = z.infer<typeof RenderAsk>;
 export type Render = RenderAsk & { title: string; status: 'waiting' | 'running' | 'done' | 'failed' | 'stopped'; done: number; total: number; note: string; left?: number; tries?: number; files: string[]; created: string; film: Film; brand: Brand };
 export type Renderer = { start(ws: string, id: string): void; stop(ws: string, id: string): void; close(): Promise<void>; has3d: boolean };
@@ -112,6 +113,14 @@ export class Studio {
     const brand = this.needBrand(ws), brief = this.validBrief(briefData), ai = useAi && this.ai(ws).ready;
     const film = ai ? await writeFilm(this.model(ws), brand, brief) : draftFilm(brand, brief);
     return { film: this.store.put(ws, 'film', randomUUID(), Film.parse(film)), by: ai ? 'ai' as const : 'template' as const };
+  }
+  /** A film that follows one of the six stories scene by scene, with its storyboard already being drawn. */
+  createFromStory(ws: string, id: string) {
+    const brand = this.needBrand(ws), s = STORIES.find((x) => x.id === id); if (!s) throw new UserError('Pick one of the six stories.');
+    const film = this.store.put(ws, 'film', randomUUID(), Film.parse(storyFilm(s.id, brand)));
+    let note = '';
+    if (this.renderer) try { this.render(ws, { filmId: film.id, format: 'reel', look: this.renderer.has3d ? 'immersive' : 'motion', quality: 'storyboard', music: true }); } catch (e) { if (!(e instanceof UserError)) throw e; note = e.message; }
+    return { film, note };
   }
   /** Lets another assistant save a script it wrote itself. */
   saveNewFilm(ws: string, data: unknown) { const f = Film.parse(data); this.validBrief(f.brief); return this.store.put(ws, 'film', randomUUID(), f); }
@@ -217,7 +226,7 @@ export class Studio {
     if (!this.renderer) throw new UserError('Video rendering is not running on this server.');
     if (!FORMATS.some((f) => f.id === ask.format)) throw new UserError(`There is no format called "${ask.format}".`);
     if (ask.look !== 'motion' && !this.renderer.has3d) throw new UserError('3D needs Blender on this server. Use the motion look, or see the setup guide.');
-    const stop = film.scenes.findIndex((s) => s.visual === 'footage' && !s.assets.length);
+    const stop = film.scenes.findIndex((s) => (s.visual === 'footage' || s.visual === 'demo') && !s.assets.length);
     if (stop >= 0) throw new UserError(`Scene ${stop + 1} needs your photo or video first.`);
     this.limit(ws, 'render', Number(process.env.RENDER_DAILY_LIMIT || 40), 'You reached the daily limit for renders.');
     const id = randomUUID();

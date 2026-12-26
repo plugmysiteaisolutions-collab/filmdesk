@@ -1,3 +1,4 @@
+import type { Personal } from './personal.ts';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
@@ -47,8 +48,10 @@ export function customerSite(app: ReturnType<typeof api>) {
   site.use(async (c, next) => (/^\/(make|shop\/.+|assets\/.+|demo\/.+)$/.test(c.req.path) ? app.fetch(c.req.raw, c.env) : next())); site.notFound((c) => c.text('There is nothing here.', 404)); return site;
 }
 
-export function api(studio: Studio, webDir = resolve('web/dist')) {
+export function api(studio: Studio, webDir = resolve('web/dist'), personal?: Personal) {
   const app = new Hono<Env>(), { store } = studio, tries = new Tries(12, 10 * 60_000), secure = studio.publicUrl.startsWith('https:');
+  // Cookies ignore ports, so two studios on one computer would sign each other out without their own names.
+  const COOKIE = `studio${new URL(studio.publicUrl).port}`;
   const who = (c: Context<Env>) => (process.env.TRUST_PROXY === '1' && c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim()) || c.env?.incoming?.socket.remoteAddress || 'local';
   const signIn = (c: Context<Env>, key: string) => { if (tries.blocked(who(c))) throw new UserError('Too many tries. Wait ten minutes and try again.', 429); const ws = store.byKey(key.trim()); if (!ws) tries.miss(who(c)); return ws; };
   const problem = (e: Error) => e instanceof z.ZodError ? { status: 400 as const, error: e.issues.map((i) => `${i.path.length ? `${i.path.join('.')}: ` : ''}${i.message}`).join('. ') }
@@ -72,13 +75,20 @@ export function api(studio: Studio, webDir = resolve('web/dist')) {
   // The customer site. Orders open with a private code in the address.
   const d = studio.desk, busy = new Tries(20, 10 * 60_000), json = async (c: Context<Env>) => {
     if (!/^application\/json/.test(c.req.header('content-type') ?? '')) throw new UserError('Send JSON.'); if (busy.blocked(who(c))) throw new UserError('Too many tries. Wait ten minutes and try again.', 429); busy.miss(who(c)); return (await c.req.json()) as Record<string, unknown>; };
-  const shop = new Hono<Env>(); shop.use(sameOrigin, bodyLimit({ maxSize: 20_000_000, onError: () => { throw new UserError('Those pictures are too large. Use files up to 6 MB.'); } }), async (c, next) => { c.header('cache-control', 'no-store'); c.header('referrer-policy', 'no-referrer'); await next(); });
+  const shop = new Hono<Env>(); const small = bodyLimit({ maxSize: 20_000_000, onError: () => { throw new UserError('Those pictures are too large. Use files up to 6 MB.'); } }), big = bodyLimit({ maxSize: 100_000_000, onError: () => { throw new UserError('Videos can be up to 100 MB.'); } });
+  shop.use(sameOrigin, (c, next) => (c.req.method === 'POST' && c.req.path.endsWith('/clips') ? big : small)(c, next), async (c, next) => { c.header('cache-control', 'no-store'); c.header('referrer-policy', 'no-referrer'); await next(); });
   shop.get('/info', (c) => c.json(d.info()));
   shop.post('/members', async (c) => c.json(d.join(await json(c))));
   shop.get('/members/:code', (c) => c.json(d.membership(c.req.param('code'))));
   shop.post('/orders', async (c) => c.json(d.create(await json(c))));
   shop.get('/orders/:code', (c) => c.json(d.public(c.req.param('code'))));
   shop.post('/orders/:code/changes', async (c) => c.json(d.revise(c.req.param('code'), await json(c))));
+  // The raw video is the body. A video type cannot be sent from another site without permission we never give.
+  shop.post('/orders/:code/clips', async (c) => {
+    if (!/^video\//.test(c.req.header('content-type') ?? '')) throw new UserError('Send an MP4, MOV or WebM video.'); if (busy.blocked(who(c))) throw new UserError('Too many tries. Wait ten minutes and try again.', 429); busy.miss(who(c));
+    d.clipRoom(c.req.param('code')); return c.json(await d.addClip(c.req.param('code'), c.req.query('name') ?? 'clip', Buffer.from(await c.req.arrayBuffer())));
+  });
+  shop.post('/orders/:code/clips/remove', async (c) => c.json(d.removeClip(c.req.param('code'), String((await json(c)).id))));
   shop.post('/orders/:code/approve', async (c) => { const b = z.object({ name: z.string().max(200), revision: z.string().max(40), price: z.number() }).parse(await json(c)); return c.json(d.approve(c.req.param('code'), b.name, b.revision, b.price)); });
   shop.get('/orders/:code/files/:render/:file', (c) => sendFile(c, d.file(c.req.param('code'), c.req.param('render'), c.req.param('file')), { 'cache-control': 'private, max-age=600', 'x-robots-tag': 'noindex', ...(c.req.query('save') ? { 'content-disposition': `attachment; filename="${c.req.param('file')}"` } : {}) }));
   app.route('/shop', shop);
@@ -135,10 +145,10 @@ export function api(studio: Studio, webDir = resolve('web/dist')) {
   a.use((c, next) => (bearer(c) ? next() : sameSite(c, next)));
   a.post('/login', bodyLimit({ maxSize: 2000 }), async (c) => {
     const { key } = z.object({ key: z.string().max(200) }).parse(await c.req.json()); if (!signIn(c, key)) throw new UserError('That key does not match. Check it and try again.');
-    setCookie(c, 'studio', store.createSession(key.trim()), { httpOnly: true, sameSite: 'Strict', secure, path: '/', maxAge: 30 * 86400 }); return c.json({ ok: true });
+    setCookie(c, COOKIE, store.createSession(key.trim()), { httpOnly: true, sameSite: 'Strict', secure, path: '/', maxAge: 30 * 86400 }); return c.json({ ok: true });
   });
   a.use(async (c, next) => {
-    const key = bearer(c), cookie = getCookie(c, 'studio'), ws = key ? signIn(c, key) : cookie ? store.bySession(cookie) : undefined;
+    const key = bearer(c), cookie = getCookie(c, COOKIE), ws = key ? signIn(c, key) : cookie ? store.bySession(cookie) : undefined;
     if (!ws) return c.json({ error: 'Sign in with your access key.' }, 401);
     // The browser form check above only covers form posts, so JSON writes must say they are JSON.
     if (!key && !['GET', 'HEAD'].includes(c.req.method) && !/^(application\/json|application\/octet-stream)/.test(c.req.header('content-type') ?? '')) return c.json({ error: 'Send JSON.' }, 415);
@@ -147,11 +157,24 @@ export function api(studio: Studio, webDir = resolve('web/dist')) {
   a.post('/assets', bodyLimit({ maxSize: 300_000_000, onError: () => { throw new UserError('Files can be up to 300 MB.'); } }), async (c) => c.json(studio.addAsset(c.get('ws'), c.req.query('name') ?? 'file', new Uint8Array(await c.req.arrayBuffer()))));
   a.use(bodyLimit({ maxSize: 2_000_000 }));
   const body = async (c: Context<Env>) => (await c.req.json()) as Record<string, unknown>;
-  a.post('/logout', (c) => { const t = getCookie(c, 'studio'); if (t) store.endSession(t); deleteCookie(c, 'studio', { path: '/' }); return c.json({ ok: true }); });
+  a.post('/logout', (c) => { const t = getCookie(c, COOKIE); if (t) store.endSession(t); deleteCookie(c, COOKIE, { path: '/' }); return c.json({ ok: true }); });
   a.get('/keys', (c) => c.json(store.keys(c.get('ws'))));
   a.post('/keys', async (c) => c.json(store.createKey(c.get('ws'), z.string().trim().min(1).max(60).parse((await body(c)).label))));
   a.delete('/keys/:id', (c) => { if (!store.removeKey(c.get('ws'), c.req.param('id'))) throw new UserError('Keep at least one key, or you would lock yourself out.'); return c.json({ ok: true }); });
-  studioRoutes(a, studio, sendFile, base);
+  // Personal automation runs commands on this computer, so only the first workspace, from this computer, can reach it.
+  const mine = (c: Context<Env>) => {
+    const host = (c.req.header('host') ?? new URL(c.req.url).host).replace(/:\d+$/, '');
+    const from = c.env?.incoming?.socket.remoteAddress ?? '127.0.0.1';
+    return !!personal && ['localhost', '127.0.0.1', '[::1]'].includes(host) && /^(::1|127\.|::ffff:127\.)/.test(from)
+      && !c.req.header('x-forwarded-for') && c.get('ws') === store.workspaces()[0]?.id;
+  };
+  const own = (c: Context<Env>) => { if (!mine(c)) throw new UserError('There is nothing here.', 404); return personal!; };
+  const attempt = <T>(f: () => T): T => { try { return f(); } catch (e) { if (e instanceof z.ZodError || e instanceof SyntaxError) throw e; throw new UserError((e as Error).message); } };
+  a.get('/personal', (c) => { const p = own(c); return c.json(attempt(() => p.view())); });
+  a.post('/personal/:id/run', (c) => { const p = own(c); return c.json(attempt(() => p.start(c.req.param('id')))); });
+  a.post('/personal/runs/:id/approve', async (c) => { const p = own(c), step = z.number().int().parse((await body(c)).step); return c.json(attempt(() => p.approve(c.req.param('id'), step))); });
+  a.post('/personal/runs/:id/stop', (c) => { const p = own(c); return c.json(attempt(() => p.stop(c.req.param('id')))); });
+  studioRoutes(a, studio, sendFile, base, (c) => ({ personal: mine(c) }));
   a.all('*', (c) => c.json({ error: 'There is nothing here.' }, 404));
   app.route('/api', a);
 

@@ -16,9 +16,9 @@ export type Env = { Variables: { ws: string }; Bindings: { incoming?: { socket: 
 export type SendFile = (c: Context, path: string, headers?: Record<string, string>) => Response;
 
 /** Everything the studio's pages can ask for. The server puts a sign-in in front of it. The live site runs the same routes inside the visitor's browser. */
-export function studioRoutes(a: Hono<Env>, studio: Studio, sendFile: SendFile, base: string) {
+export function studioRoutes(a: Hono<Env>, studio: Studio, sendFile: SendFile, base: string, extra: (c: Context<Env>) => object = () => ({ personal: false })) {
   const body = async (c: Context<Env>) => (await c.req.json()) as Record<string, unknown>;
-  a.get('/options', (c) => c.json({ steps: STEPS, structures: STRUCTURES, templates: TEMPLATES, playbooks: PLAYBOOKS, toolbox: TOOLBOX, formats: FORMATS, visuals: VISUALS, industries: INDUSTRIES.map(({ id, name }) => ({ id, name })), areas: AREAS, sizes: SIZES, solutions: SOLUTIONS, questions: QUESTIONS, stages: STAGES, providers: PROVIDERS, mcp: `${base}/mcp` }));
+  a.get('/options', (c) => c.json({ ...extra(c), steps: STEPS, structures: STRUCTURES, templates: TEMPLATES, playbooks: PLAYBOOKS, toolbox: TOOLBOX, formats: FORMATS, visuals: VISUALS, industries: INDUSTRIES.map(({ id, name }) => ({ id, name })), areas: AREAS, sizes: SIZES, solutions: SOLUTIONS, questions: QUESTIONS, stages: STAGES, providers: PROVIDERS, mcp: `${base}/mcp` }));
   a.get('/home', (c) => c.json(studio.home(c.get('ws'))));
   a.get('/brand', (c) => c.json(studio.brand(c.get('ws'))));
   a.put('/brand', async (c) => c.json(studio.saveBrand(c.get('ws'), await body(c))));
@@ -64,6 +64,7 @@ export function studioRoutes(a: Hono<Env>, studio: Studio, sendFile: SendFile, b
   a.post('/shop/:code/:do', (c) => { const run = { board: d.board, paid: d.paid, again: d.again, deliver: d.deliver, close: d.close }[c.req.param('do')]; if (!run) throw new UserError('There is nothing here.', 404); return c.json(run.call(d, c.get('ws'), c.req.param('code'))); });
   a.get('/films', (c) => c.json(studio.films(c.get('ws')).map((f) => ({ ...f, score: studio.review(c.get('ws'), f).score }))));
   a.post('/films', async (c) => { const { ai, ...brief } = await body(c); return c.json(await studio.createFilm(c.get('ws'), brief, ai !== false)); });
+  a.post('/films/from-story', async (c) => c.json(studio.createFromStory(c.get('ws'), String((await body(c)).story ?? ''))));
   a.get('/films/:id', (c) => { const film = studio.film(c.get('ws'), c.req.param('id')); return c.json({ film, ...studio.review(c.get('ws'), film) }); });
   a.put('/films/:id', async (c) => { const { version, ...d } = await body(c), film = studio.saveFilm(c.get('ws'), c.req.param('id'), d, z.number().optional().parse(version)); return c.json({ film, ...studio.review(c.get('ws'), film) }); });
   a.delete('/films/:id', (c) => { studio.removeFilm(c.get('ws'), c.req.param('id')); return c.json({ ok: true }); });

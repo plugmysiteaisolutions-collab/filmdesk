@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { type Env, studioRoutes } from '../../../src/server/routes.ts';
 import { type Render, type Renderer, Studio, UserError } from '../../../src/server/service.ts';
 import { type Backend, useBackend } from '../api.ts';
+import { needAccess } from '../trial.ts';
 import { AiError } from './ai.ts';
 import { settled, files, load, records, trouble } from './files.ts';
 import { dataUrl } from './raster.ts';
@@ -22,6 +23,8 @@ class TabRenderer implements Renderer {
     if (this.now) return; const id = this.waiting.shift(); if (!id) return; const r = this.studio.store.get<Render>(HOME, 'render', id); if (!r) return this.next();
     const stop = new AbortController(), dir = `studio/files/${HOME}/renders/${id}`, began = Date.now(); this.now = { id, stop }; let last = 0;
     try {
+      // Storyboard pictures stay free. Videos need the trial or a plan.
+      if (r.quality !== 'storyboard') needAccess();
       this.save(id, { status: 'running', note: 'Starting' });
       const { makeFilm } = await import('./film.ts'), names = await makeFilm({ ...r, asset: (a) => { const x = this.studio.asset(HOME, a), blob = files.get(x.path); if (!blob) throw new Error('One of your pictures is missing. Add it again.'); return { blob, type: x.type }; } }, (name, body) => files.put(`${dir}/${name}`, body), (done, total, note) => { const t = Date.now(); if (t - last > 500) { last = t; this.save(id, { done, total, note, left: done > 20 ? Math.round(((total - done) * (t - began)) / done / 1000) : undefined }); } }, stop.signal);
       this.save(id, { status: 'done', done: 1, total: 1, note: 'Ready', left: 0, files: names });
