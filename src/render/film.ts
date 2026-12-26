@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, renameSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -110,7 +110,16 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
     }
 
     const score = join(tmp, 'score.wav');
-    if (job.sound) await clipSound(job, tmp, score, signal); else if (job.music) writeScore(score, scenes, deep);
+    if (job.music) writeScore(score, scenes, deep);
+    if (job.sound) {
+      const own = join(tmp, 'own.wav'); await clipSound(job, tmp, own, signal);
+      if (!job.music) renameSync(own, score);
+      else {
+        // With both, the music drops low while a clip plays.
+        let at = 0; const spans = scenes.flatMap((s) => { const from = at; at += s.seconds; return s.visual === 'footage' && s.assets[0] && job.asset(s.assets[0]).type.startsWith('video/') ? [`between(t,${from},${at})`] : []; });
+        const mixed = join(tmp, 'mixed.wav'); await run('ffmpeg', ['-v', 'error', '-y', '-i', score, '-i', own, '-filter_complex', `[0:a]volume='if(${spans.join('+') || 0},0.15,1)':eval=frame[m];[m][1:a]amix=inputs=2:duration=first:normalize=0`, mixed], signal); renameSync(mixed, score);
+      }
+    }
     const video = 'film.mp4', enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', ...(job.music || job.sound ? ['-i', score, '-c:a', 'aac', '-b:a', '256k', '-af', 'loudnorm=I=-14:TP=-1.5'] : []), '-c:v', 'libx264', '-crf', '17', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-shortest', '-movflags', '+faststart', join(dir, video)], { signal, stdio: ['pipe', 'ignore', 'pipe'] });
     ff = enc; let bad = '', gone: Error | null = null; enc.stderr.on('data', (d) => { bad += d; }); enc.stdin.on('error', () => {}); const finished = new Promise<void>((ok) => { enc.on('error', (e) => { gone = e; ok(); }); enc.on('close', (c) => { if (c) gone = new Error(`ffmpeg: ${bad}`); ok(); }); });
     for (const [i, s] of scenes.entries()) {

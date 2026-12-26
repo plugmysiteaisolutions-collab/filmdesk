@@ -13,6 +13,14 @@ async function ask<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch(`/shop${path}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error('We could not reach the site. Check your connection and try again.'); });
   const data = await r.json().catch(() => ({})); if (!r.ok) throw new Error(data.error ?? 'Something went wrong. Please try again.'); return data as T;
 }
+/** Where a customer's clips are shown from, and what they are, for the drawn previews. */
+export const clipAssets = (make: Make) => make.clips.map((c) => ({ id: c.id, type: 'video/mp4' })) as never[];
+export const clipFile = (code: string, make: Make, id: string) => { const i = make.clips.findIndex((c) => c.id === id); return i < 0 ? '' : `/shop/orders/${code}/files/own/clip${i}`; };
+export async function sendClip(code: string, file: File): Promise<OrderView> {
+  const r = await fetch(`/shop/orders/${encodeURIComponent(code)}/clips?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'content-type': file.type.startsWith('video/') ? file.type : 'video/mp4' }, body: file }).catch(() => { throw new Error('The upload stopped. Check your connection and try again.'); });
+  const data = await r.json().catch(() => ({})); if (!r.ok) throw new Error(data.error ?? 'Something went wrong. Please try again.'); return data as OrderView;
+}
+export const dropClip = (code: string, id: string) => ask<OrderView>(`/orders/${encodeURIComponent(code)}/clips/remove`, { id });
 const kept = new Map<string, OrderView>();
 const local = {
   info: async (): Promise<Info> => { const { name, email, extraShape, extraOpening, packages, plans } = Shop.parse({}); return { name, email, extraShape, extraOpening, packages, plans }; },

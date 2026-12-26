@@ -80,13 +80,20 @@ export function api(studio: Studio, webDir = resolve('web/dist'), personal?: Per
   // The customer site. Orders open with a private code in the address.
   const d = studio.desk, busy = new Tries(20, 10 * 60_000), json = async (c: Context<Env>) => {
     if (!/^application\/json/.test(c.req.header('content-type') ?? '')) throw new UserError('Send JSON.'); if (busy.blocked(who(c))) throw new UserError('Too many tries. Wait ten minutes and try again.', 429); busy.miss(who(c)); return (await c.req.json()) as Record<string, unknown>; };
-  const shop = new Hono<Env>(); shop.use(sameOrigin, bodyLimit({ maxSize: 20_000_000, onError: () => { throw new UserError('Those pictures are too large. Use files up to 6 MB.'); } }), async (c, next) => { c.header('cache-control', 'no-store'); c.header('referrer-policy', 'no-referrer'); await next(); });
+  const shop = new Hono<Env>(); const small = bodyLimit({ maxSize: 20_000_000, onError: () => { throw new UserError('Those pictures are too large. Use files up to 6 MB.'); } }), big = bodyLimit({ maxSize: 100_000_000, onError: () => { throw new UserError('Videos can be up to 100 MB.'); } });
+  shop.use(sameOrigin, (c, next) => (c.req.method === 'POST' && c.req.path.endsWith('/clips') ? big : small)(c, next), async (c, next) => { c.header('cache-control', 'no-store'); c.header('referrer-policy', 'no-referrer'); await next(); });
   shop.get('/info', (c) => c.json(d.info()));
   shop.post('/members', async (c) => c.json(d.join(await json(c))));
   shop.get('/members/:code', (c) => c.json(d.membership(c.req.param('code'))));
   shop.post('/orders', async (c) => c.json(d.create(await json(c))));
   shop.get('/orders/:code', (c) => c.json(d.public(c.req.param('code'))));
   shop.post('/orders/:code/changes', async (c) => c.json(d.revise(c.req.param('code'), await json(c))));
+  // The raw video is the body. A video type cannot be sent from another site without permission we never give.
+  shop.post('/orders/:code/clips', async (c) => {
+    if (!/^video\//.test(c.req.header('content-type') ?? '')) throw new UserError('Send an MP4, MOV or WebM video.'); if (busy.blocked(who(c))) throw new UserError('Too many tries. Wait ten minutes and try again.', 429); busy.miss(who(c));
+    d.clipRoom(c.req.param('code')); return c.json(await d.addClip(c.req.param('code'), c.req.query('name') ?? 'clip', Buffer.from(await c.req.arrayBuffer())));
+  });
+  shop.post('/orders/:code/clips/remove', async (c) => c.json(d.removeClip(c.req.param('code'), String((await json(c)).id))));
   shop.post('/orders/:code/approve', async (c) => { const b = z.object({ name: z.string().max(200), revision: z.string().max(40), price: z.number() }).parse(await json(c)); return c.json(d.approve(c.req.param('code'), b.name, b.revision, b.price)); });
   shop.get('/orders/:code/files/:render/:file', (c) => sendFile(c, d.file(c.req.param('code'), c.req.param('render'), c.req.param('file')), { 'cache-control': 'private, max-age=600', 'x-robots-tag': 'noindex', ...(c.req.query('save') ? { 'content-disposition': `attachment; filename="${c.req.param('file')}"` } : {}) }));
   app.route('/shop', shop);
