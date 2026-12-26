@@ -11,7 +11,7 @@ export const Pictures = createContext((id: string) => `/api/assets/${encodeURICo
 export const Frame = memo(function Frame({ scene, brand, format, at, assets, label }: { scene: Film['scenes'][number]; brand: Brand; format: Format; at?: number; assets?: Asset[] | (Asset & { id: string })[]; label?: string }) {
   const box = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), [w, setW] = useState(0), src = useContext(Pictures);
   const clip = scene.visual === 'footage' && (assets as (Asset & { id: string })[] | undefined)?.find((a) => a.id === scene.assets[0] && a.type.startsWith('video/'));
-  const html = useMemo(() => sceneHtml(scene, brand, format, src, clip ? { html: `<video src="${src(clip.id)}" muted playsinline autoplay loop></video>`, shade: true } : undefined), [scene, brand, format, clip, src]);
+  const html = useMemo(() => sceneHtml(scene, brand, format, src, clip ? { html: `<video src="${src(clip.id)}#t=${scene.from}" muted playsinline autoplay loop></video>`, shade: true } : undefined), [scene, brand, format, clip, src]);
   useLayoutEffect(() => { const el = box.current!; const o = new ResizeObserver(() => setW(el.clientWidth)); o.observe(el); setW(el.clientWidth); return () => o.disconnect(); }, []);
   useLayoutEffect(() => { const el = inner.current!; el.innerHTML = html; fitText(el); let live = true; void document.fonts.ready.then(() => { if (live) fitText(el); }); return () => { live = false; }; }, [html]);
   useLayoutEffect(() => { pose(inner.current!, at ?? scene.seconds, scene.seconds); }, [html, at, scene.seconds]);

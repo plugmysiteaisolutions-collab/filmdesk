@@ -60,6 +60,8 @@ export const Scene = z.object({
   sub: line(160).default(''),
   voice: line(400).default(''),
   seconds: z.number().min(1).max(20),
+  /** Footage only: how far into the clip this scene starts, so one long clip can run across several scenes. */
+  from: z.number().min(0).max(3600).default(0),
   visual: VisualType,
   items: z.array(line(160)).max(18).default([]),
   assets: z.array(z.string()).max(6).default([]),

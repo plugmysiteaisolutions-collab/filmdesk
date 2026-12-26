@@ -12,7 +12,7 @@ import { blend, contrast, palette, pieces, sceneHtml, STAGE_CSS, windowBox, zone
 import { flights } from './flights.ts';
 import { writeScore } from './score.ts';
 
-export type RenderJob = { film: Film; brand: Brand; format: string; look: Look; quality: 'storyboard' | 'draft' | 'final' | '4k'; music: boolean; dir: string; /** True when finished frames should stay, so the next start continues from them. */ keep?: () => boolean; asset: (id: string) => { path: string; type: string } };
+export type RenderJob = { film: Film; brand: Brand; format: string; look: Look; quality: 'storyboard' | 'draft' | 'final' | '4k'; music: boolean; /** Use the clips' own sound instead of the made music. */ sound?: boolean; dir: string; /** True when finished frames should stay, so the next start continues from them. */ keep?: () => boolean; asset: (id: string) => { path: string; type: string } };
 export type Report = (done: number, total: number, note: string) => void;
 /** A 3D frame takes about this many times longer than putting a finished frame into the film. */
 const SOLID = 40;
@@ -43,6 +43,20 @@ function pageHtml() {
 }
 declare global { interface Window { fitText(r: ParentNode): void; pose(r: ParentNode, t: number, total: number): void } }
 
+/** The clips' own sound, scene by scene in the same order and length as the picture. Scenes without sound stay silent. */
+async function clipSound(job: RenderJob, tmp: string, out: string, signal: AbortSignal) {
+  const parts: string[] = [], same = ['-ac', '2', '-ar', '48000', '-c:a', 'pcm_s16le'];
+  for (const [i, s] of job.film.scenes.entries()) {
+    const part = join(tmp, `a${i}.wav`), a = s.visual === 'footage' && s.assets[0] ? job.asset(s.assets[0]) : null;
+    const silent = () => run('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', String(s.seconds), ...same, part], signal);
+    if (a?.type.startsWith('video/')) await run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-i', a.path, '-ss', String(s.from), '-t', String(s.seconds), '-vn', '-af', 'apad', ...same, part], signal).catch(silent);
+    else await silent();
+    parts.push(`file 'a${i}.wav'`);
+  }
+  const list = join(tmp, 'sound.txt'); writeFileSync(list, parts.join('\n'));
+  await run('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-i', list, '-c', 'copy', out], signal);
+}
+
 /** Makes the whole film, or one still per scene for a storyboard. Returns the names of the finished files. */
 export async function renderFilm(job: RenderJob, report: Report, signal: AbortSignal): Promise<string[]> {
   const { film, brand, dir } = job, f = format(job.format), still = job.quality === 'storyboard', tmp = join(dir, 'work'), scenes = film.scenes;
@@ -72,7 +86,7 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
       const at = join(tmp, `s${i}`); mkdirSync(at, { recursive: true }); const a = s.visual === 'footage' && s.assets[0] ? job.asset(s.assets[0]) : null;
       if (a?.type.startsWith('video/') && !still) {
         report(done, total, `Preparing footage for scene ${i + 1}`); const w = Math.round((f.w * out) / 2) * 2, h = Math.round((f.h * out) / 2) * 2;
-        await run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-stream_loop', '-1', '-i', a.path, '-t', String(s.seconds), '-vf', `fps=${FPS},scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}`, '-q:v', '2', join(at, '%04d.jpg')], signal);
+        await run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-stream_loop', '-1', '-i', a.path, '-ss', String(s.from), '-t', String(s.seconds), '-vf', `fps=${FPS},scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}`, '-q:v', '2', join(at, '%04d.jpg')], signal);
       } else if (solid(s)) {
         const ps = pieces(s, brand, src), textures: Record<string, { file: string; w: number; h: number; bg: string }> = {}, tex = await browser.newPage({ viewport: { width: 1300, height: 900 }, deviceScaleFactor: 2 });
         await tex.route(/^https?:/, (r) => r.abort()); await tex.goto(pathToFileURL(html).href);
@@ -95,8 +109,9 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
       return files;
     }
 
-    const score = join(tmp, 'score.wav'); if (job.music) writeScore(score, scenes, deep);
-    const video = 'film.mp4', enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', ...(job.music ? ['-i', score, '-c:a', 'aac', '-b:a', '256k', '-af', 'loudnorm=I=-14:TP=-1.5'] : []), '-c:v', 'libx264', '-crf', '17', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-shortest', '-movflags', '+faststart', join(dir, video)], { signal, stdio: ['pipe', 'ignore', 'pipe'] });
+    const score = join(tmp, 'score.wav');
+    if (job.sound) await clipSound(job, tmp, score, signal); else if (job.music) writeScore(score, scenes, deep);
+    const video = 'film.mp4', enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', ...(job.music || job.sound ? ['-i', score, '-c:a', 'aac', '-b:a', '256k', '-af', 'loudnorm=I=-14:TP=-1.5'] : []), '-c:v', 'libx264', '-crf', '17', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-shortest', '-movflags', '+faststart', join(dir, video)], { signal, stdio: ['pipe', 'ignore', 'pipe'] });
     ff = enc; let bad = '', gone: Error | null = null; enc.stderr.on('data', (d) => { bad += d; }); enc.stdin.on('error', () => {}); const finished = new Promise<void>((ok) => { enc.on('error', (e) => { gone = e; ok(); }); enc.on('close', (c) => { if (c) gone = new Error(`ffmpeg: ${bad}`); ok(); }); });
     for (const [i, s] of scenes.entries()) {
       await mount(i); const list = frames[i]!, n = Math.round(s.seconds * FPS);
