@@ -128,6 +128,10 @@ npm run workspace -- list
 
 ## Put it online
 
+**A copy to try, on Vercel.** `vercel.json` builds the customer site without a server on every push to `main`. People can write a film, see the live draft and walk through an order, but nothing is sent or kept. It asks search engines to stay away. Orders and rendering need the real app below.
+
+**The real app.**
+
 `docker build -t plug-studio .` then run it with a volume on `/data`, `PUBLIC_URL` set, and an HTTPS proxy in front. Use a normal server or container with a disk. It does not fit serverless hosting, because it renders video and keeps a database file. Run one copy at a time, and back up the data folder.
 
 ## How it is built
