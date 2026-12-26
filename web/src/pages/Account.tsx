@@ -1,3 +1,5 @@
+import { proof } from '../trial.ts';
+import { SignUpForm } from '../SignUpForm.tsx';
 import { useEffect, useState } from 'react';
 import { TRIAL_DAYS } from '../../../src/core/trial.ts';
 import { access, signOut } from '../trial.ts';
@@ -44,6 +46,7 @@ export function AccountPage() {
       <div><dt>Status</dt><dd>{status(a)}</dd></div>
       {a.until > 0 && <div><dt>{a.paid ? 'Access until' : 'Trial ends'}</dt><dd>{day(a.until)}</dd></div>}
     </dl>{!a.paid && <Days left={a.left} />}</section>
+    {!proof().pass && <section className="flow"><h2>Sign in</h2><SignUpForm /></section>}
     <PlanPanel />
     <section className="flow narrow"><h2>This browser</h2><p>Your films and brand are saved in this browser, not on our servers. Signing out keeps them here, so anyone who signs in on this computer can see them.</p>
       {a.email && <div className="acts"><Button onClick={signOut}>Sign out</Button></div>}</section>
