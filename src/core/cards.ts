@@ -1,14 +1,15 @@
 import { z } from 'zod';
 import { values } from './draft.ts';
+import { Photo } from './picture.ts';
 import { type Brand, Brief } from './schema.ts';
 
 /** A picture post or a meme: a layout, the words in it, and the text that goes above it. Every layout is drawn here, so there is no borrowed picture to license. */
-export const SIZES = { square: { name: 'Square', w: 1080, h: 1080 }, tall: { name: 'Tall 4:5', w: 1080, h: 1350 }, wide: { name: 'Wide 16:9', w: 1600, h: 900 } } as const;
+export const SIZES = { square: { name: 'Square', w: 1080, h: 1080 }, tall: { name: 'Tall 4:5', w: 1080, h: 1350 }, wide: { name: 'Wide 16:9', w: 1600, h: 900 }, story: { name: 'Story 9:16', w: 1080, h: 1920 } } as const;
 export type CardSize = keyof typeof SIZES;
 export const TONES = { light: 'Light', dark: 'Dark', bold: 'Bold color' } as const;
 
 type Slot = { label: string; max: number; sample: string };
-export type Template = { id: string; name: string; kind: 'meme' | 'post'; use: string; slots: Slot[]; caption: string; picture?: boolean; evidence?: string };
+export type Template = { id: string; name: string; kind: 'meme' | 'post'; use: string; slots: Slot[]; caption: string; picture?: boolean; /** Takes two photos. */ pair?: boolean; evidence?: string };
 const s = (label: string, max: number, sample: string): Slot => ({ label, max, sample });
 const t = (id: string, kind: Template['kind'], name: string, use: string, caption: string, slots: Slot[], more: Partial<Template> = {}): Template => ({ id, kind, name, use, caption, slots, ...more });
 
@@ -31,13 +32,26 @@ export const TEMPLATES: Template[] = [
   t('texts', 'post', 'The text thread', 'A short conversation that sells without selling.', 'A normal Tuesday.', [s('Customer', 80, '{doubt}'), s('You', 80, '{answer}'), s('Customer', 80, 'That is it?'), s('You', 80, 'That is it.')]),
   t('photo', 'post', 'Photo and one line', 'Your own picture with a headline over it.', '{action}', [s('Headline', 70, 'Made *this week*'), s('Small line', 60, '{name}')], { picture: true }),
   t('launch', 'post', 'We made a thing', 'A launch post with the result first.', '{action}', [s('What is new', 60, '{benefit}'), s('One line about it', 90, '{what}'), s('What to do', 40, '{action}')], { evidence: 'Launch posts did 2.62 times the author’s usual likes in the same study of posts on X.' }),
+  t('top-bottom', 'meme', 'Your photo, top and bottom', 'The classic: a line above and a line below your own picture.', 'Tell me this is not you.', [s('Top', 60, 'When the customer says'), s('Bottom', 60, 'It should only take a minute')], { picture: true }),
+  t('caption-bar', 'meme', 'Caption over your photo', 'A white bar with the joke, your picture under it.', 'Every time.', [s('Caption', 110, 'Me explaining that we are fully booked, for the third time today')], { picture: true }),
+  t('two-up', 'post', 'Before and after', 'Two of your photos side by side. The most shared proof there is.', 'Same place, same day.', [s('First label', 24, 'Before'), s('Second label', 24, 'After')], { picture: true, pair: true }),
+  t('quote-photo', 'post', 'Review on your photo', 'A real review, word for word, over your work.', 'In their words.', [s('The review, exactly as written', 140, 'Paste a real review here'), s('Who wrote it', 30, 'Customer name')], { picture: true }),
+  t('price-photo', 'post', 'Photo with a price', 'Your product with its price on it.', '{action}', [s('What it is', 50, 'This week'), s('Price', 10, '$00'), s('Small line', 60, '{action}')], { picture: true }),
+  t('announce', 'post', 'Announcement', 'Your photo on top, the news underneath.', '{action}', [s('The news', 50, 'Now open Saturdays'), s('Details', 90, '9 to 2, starting this week'), s('What to do', 30, '{action}')], { picture: true }),
+  t('polaroid', 'post', 'Snapshot', 'Your photo in a white frame with a handwritten line.', 'A good day.', [s('Handwritten line', 40, 'Friday, 4pm. Done!')], { picture: true }),
+  t('big-words', 'post', 'Big words on a photo', 'A sale, an opening or a date, large across your picture.', '{action}', [s('Big words', 30, 'This weekend'), s('Small line', 60, '{name}')], { picture: true }),
 ];
 export const template = (id: string) => TEMPLATES.find((x) => x.id === id) ?? TEMPLATES[0]!;
 
 const line = (max: number) => z.string().trim().max(max);
 export const Card = z.object({
   template: z.string().refine((id) => TEMPLATES.some((x) => x.id === id), 'Pick a layout from the list'), lines: z.array(line(160)).max(8), caption: line(2200).default(''),
-  size: z.enum(Object.keys(SIZES) as [CardSize, ...CardSize[]]).default('square'), tone: z.enum(['light', 'dark', 'bold']).default('light'), asset: z.string().max(80).default(''), /** Shows the business name in the corner. */ signed: z.boolean().default(true),
+  size: z.enum(Object.keys(SIZES) as [CardSize, ...CardSize[]]).default('square'), tone: z.enum(['light', 'dark', 'bold']).default('light'), asset: z.string().max(80).default(''), asset2: z.string().max(80).default(''), photo: Photo.default(() => Photo.parse({})),
+  /** How the layout's own words look. */
+  type: z.object({ scale: z.number().min(0.6).max(1.6).default(1), align: z.enum(['', 'left', 'center', 'right']).default(''), color: z.union([z.literal(''), z.string().regex(/^#[0-9a-fA-F]{6}$/)]).default('') }).default({ scale: 1, align: '', color: '' }),
+  /** Words added on top and dragged into place. x and y are percentages. */
+  extras: z.array(z.object({ text: line(120), x: z.number().min(0).max(100), y: z.number().min(0).max(100), size: z.number().min(20).max(260).default(80), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#ffffff') })).max(6).default([]),
+  /** Shows the business name in the corner. */ signed: z.boolean().default(true),
 });
 export type Card = z.infer<typeof Card>;
 
@@ -51,6 +65,9 @@ export function cardNotes(card: Card): string[] {
   const x = template(card.template), words = card.lines.join(' ').split(/\s+/).filter(Boolean).length;
   return [
     ...(x.picture && !card.asset ? ['Add your own photo. This layout needs one.'] : []),
+    ...(x.pair && card.asset && !card.asset2 ? ['Add the second photo.'] : []),
+    ...(card.template === 'price-photo' && card.asset && card.lines[1] === '$00' ? ['Put in your real price.'] : []),
+    ...(card.template === 'quote-photo' && card.asset && card.lines[0] === 'Paste a real review here' ? ['Paste a real review, word for word.'] : []),
     ...card.lines.flatMap((l, i) => (!l && x.slots[i] ? [`"${x.slots[i]!.label}" is empty.`] : [])),
     ...(words > 60 ? ['That is a lot to read on a phone. Try to cut it in half.'] : []),
     ...(card.template === 'number' && /^24$/.test(card.lines[0] ?? '') ? ['24 is only a sample. Put in your own number, and be ready to show where it comes from.'] : []),
