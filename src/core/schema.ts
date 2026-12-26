@@ -1,3 +1,4 @@
+import { STYLE_IDS } from './styles.ts';
 import { z } from 'zod';
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a six-digit hex color such as #0b543b');
@@ -23,7 +24,9 @@ export const Brand = z.object({
   logo: z.string().default(''),
   /** Uploaded pictures of a website and of a product screen. Films show them in the laptop and on the monitor, with the note under the headline. */
   screens: z.object({ site: z.string().default(''), app: z.string().default(''), note: line(70).default('') }).default({ site: '', app: '', note: '' }),
-  font: z.enum(['outfit', 'anton', 'montserrat', 'inter']).default('outfit'),
+  font: z.enum(['outfit', 'anton', 'montserrat', 'inter', 'instrument', 'jetbrains', 'space', 'sora', 'bricolage', 'spacemono']).default('outfit'),
+  /** Set only while drawing a styled film. */
+  style: z.string().max(30).optional(),
 });
 export type Brand = z.infer<typeof Brand>;
 
@@ -84,6 +87,9 @@ export type Brief = z.infer<typeof Brief>;
 export const Film = z.object({
   title: line(120).min(1),
   brief: Brief,
+  style: z.enum(STYLE_IDS).default('studio'),
+  /** Keep the brand's colors inside a style. */
+  ownColors: z.boolean().default(false),
   scenes: z.array(Scene).min(1).max(24),
   hooks: z.array(line(140)).max(8).default([]),
   caption: line(2200).default(''),

@@ -1,3 +1,4 @@
+import { styled } from '../core/styles.ts';
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, renameSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -39,7 +40,7 @@ const require = createRequire(import.meta.url);
 function pageHtml() {
   const font = (pkg: string, weight: number, family: string) => { const dir = join(dirname(require.resolve(`@fontsource/${pkg}/package.json`)), 'files'); return readdirSync(dir).filter((f) => f.endsWith(`-${weight}-normal.woff2`) && /-(latin|latin-ext|cyrillic|greek|vietnamese)-\d/.test(f)).map((f) => { const css = readFileSync(join(dir, '..', `${weight}.css`), 'utf8'), at = css.indexOf(f), range = /unicode-range:\s*([^;]+);/.exec(css.slice(at))?.[1]; return `@font-face{font-family:'${family}';font-weight:${weight};src:url(${pathToFileURL(join(dir, f))})${range ? `;unicode-range:${range}` : ''}}`; }).join(''); };
   const js = buildSync({ stdin: { contents: `import { fitText, pose } from './stage.ts'; window.fitText = fitText; window.pose = pose;`, resolveDir: import.meta.dirname, loader: 'ts' }, bundle: true, write: false, format: 'iife', target: 'chrome120' }).outputFiles[0]!.text;
-  return `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:transparent}${font('outfit', 800, 'Outfit')}${font('inter', 500, 'Inter')}${font('inter', 700, 'Inter')}${font('anton', 400, 'Anton')}${font('montserrat', 800, 'Montserrat')}${font('caveat', 700, 'Caveat')}${STAGE_CSS}</style><div id="r"></div><script>${js}</script>`;
+  return `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:transparent}${font('outfit', 800, 'Outfit')}${font('inter', 500, 'Inter')}${font('inter', 700, 'Inter')}${font('anton', 400, 'Anton')}${font('montserrat', 800, 'Montserrat')}${font('caveat', 700, 'Caveat')}${font('instrument-serif', 400, 'Instrument Serif')}${font('jetbrains-mono', 700, 'JetBrains Mono')}${font('space-grotesk', 700, 'Space Grotesk')}${font('sora', 800, 'Sora')}${font('bricolage-grotesque', 800, 'Bricolage Grotesque')}${font('space-mono', 700, 'Space Mono')}${STAGE_CSS}</style><div id="r"></div><script>${js}</script>`;
 }
 declare global { interface Window { fitText(r: ParentNode): void; pose(r: ParentNode, t: number, total: number): void } }
 
@@ -59,7 +60,7 @@ async function clipSound(job: RenderJob, tmp: string, out: string, signal: Abort
 
 /** Makes the whole film, or one still per scene for a storyboard. Returns the names of the finished files. */
 export async function renderFilm(job: RenderJob, report: Report, signal: AbortSignal): Promise<string[]> {
-  const { film, brand, dir } = job, f = format(job.format), still = job.quality === 'storyboard', tmp = join(dir, 'work'), scenes = film.scenes;
+  const { film, dir } = job, brand = styled(job.brand, film), f = format(job.format), still = job.quality === 'storyboard', tmp = join(dir, 'work'), scenes = film.scenes;
   const out = job.quality === '4k' ? 2 : job.quality === 'draft' ? 2 / 3 : job.quality === 'storyboard' ? 0.5 : 1, animated = job.quality === 'final' || job.quality === '4k';
   mkdirSync(tmp, { recursive: true }); const exe = chromePath(); if (!exe) throw new Error('Chrome or Chromium was not found.');
   const tool = job.look !== 'motion' ? blender() : null, solid = (s: Scene) => !!tool && !['footage', 'words'].includes(s.visual);

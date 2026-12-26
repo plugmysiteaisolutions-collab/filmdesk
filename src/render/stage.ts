@@ -1,5 +1,6 @@
 import type { Format } from '../core/formats.ts';
 import type { Brand, Scene } from '../core/schema.ts';
+import { style as styleOf } from '../core/styles.ts';
 
 /**
  * Draws a scene as plain HTML at the format's real pixel size. The app's preview, the motion renderer and the
@@ -14,16 +15,39 @@ export const blend = (a: string, b: string, k: number) => { const y = rgb(b); re
 const on = (bg: string, c: Brand['colors']) => (contrast(bg, '#ffffff') >= contrast(bg, c.ink) ? '#ffffff' : c.ink);
 
 export function palette(brand: Brand, tone: Scene['tone']) {
+  // Terminal and glow stay dark, even on their color scenes.
+  if (tone === 'bold' && (brand.style === 'terminal' || brand.style === 'glow')) tone = 'dark';
   const c = brand.colors, bg = tone === 'light' ? c.paper : tone === 'bold' ? c.accent : lum(c.primary) < 0.18 ? blend(c.primary, '#000000', 0.35) : c.ink;
   const text = on(bg, c), mark = [c.accent, c.primary, blend(c.accent, '#ffffff', 0.45), blend(c.primary, '#000000', 0.5)].find((x) => contrast(x, bg) >= 3 && contrast(x, text) >= 1.25) ?? text;
   return { bg, text, mark, dark: contrast(bg, '#ffffff') > 4.5, soft: text === '#ffffff' ? 'rgba(255,255,255,.82)' : blend(text, bg, 0.22) };
 }
 
-const FONT: Record<Brand['font'], string> = { outfit: "800 1em 'Outfit'", anton: "400 1em 'Anton'", montserrat: "800 1em 'Montserrat'", inter: "700 1em 'Inter'" };
+const FONT: Record<Brand['font'], string> = { outfit: "800 1em 'Outfit'", anton: "400 1em 'Anton'", montserrat: "800 1em 'Montserrat'", inter: "700 1em 'Inter'", instrument: "400 1em 'Instrument Serif'", jetbrains: "700 1em 'JetBrains Mono'", space: "700 1em 'Space Grotesk'", sora: "800 1em 'Sora'", bricolage: "800 1em 'Bricolage Grotesque'", spacemono: "700 1em 'Space Mono'" };
+const lines = (color: string, gap: number) => `repeating-linear-gradient(0deg,${color} 0 2px,transparent 2px ${gap}px),repeating-linear-gradient(90deg,${color} 0 2px,transparent 2px ${gap}px)`;
+const grain = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E")`;
+/** Texture and type treatment for each style. Sizes are in format pixels. */
+const STYLE_CSS = `
+.st .fx-l{position:absolute;inset:0;pointer-events:none}
+.s-editorial .fx-l{background:${grain};opacity:.16;mix-blend-mode:multiply}.s-editorial .hl{letter-spacing:-.01em;line-height:1.06!important}.s-editorial .hl [data-word][style]{font-style:italic}.s-editorial .sb{border-top:3px solid currentColor;padding-top:22px}
+.s-terminal .fx-l{background:repeating-linear-gradient(0deg,rgba(76,240,138,.07) 0 2px,transparent 2px 7px)}.s-terminal .hl{letter-spacing:-.04em;font-size:.82em}.s-terminal .hl::before{content:'> ';opacity:.55}.s-terminal .sb{font-family:'JetBrains Mono',monospace}
+.s-bigtype .hl{text-transform:uppercase;letter-spacing:0;line-height:.98!important}.s-bigtype .sb{text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.s-grid .fx-l{background:${lines('rgba(127,140,165,.2)', 108)}}.s-grid .sb{border-left:8px solid #2f6bff;padding-left:22px}
+.s-glow .fx-l{background:radial-gradient(60% 40% at 80% 12%,rgba(167,139,250,.5),transparent 70%),radial-gradient(70% 45% at 10% 92%,rgba(56,189,248,.34),transparent 70%);mix-blend-mode:screen}.s-glow .hl{letter-spacing:-.035em}
+.s-collage .fx-l{background:${grain};opacity:.2;mix-blend-mode:multiply}.s-collage .hl [data-word][style]{color:#22201c!important;background:linear-gradient(transparent 52%,#ffd23f 52% 92%,transparent 92%)}.s-collage .sb{font-family:'Caveat',cursive;font-weight:700;font-size:1.3em;transform:rotate(-2deg)}
+.s-retro .fx-l{border:14px solid #14213d;border-top-width:76px;background:radial-gradient(circle at 48px -38px,#ff8fab 0 17px,transparent 18px),radial-gradient(circle at 100px -38px,#ffd166 0 17px,transparent 18px),radial-gradient(circle at 152px -38px,#8ee3c8 0 17px,transparent 18px);background-origin:padding-box;background-clip:border-box}.s-retro .hl{letter-spacing:-.04em;font-size:.86em}
+.s-captions .hl{font-weight:900}.s-captions .hl .w span,.s-captions .sb{background:#101010;color:#fff;padding:4px 18px;border-radius:14px}.s-captions .hl .w span[style]{color:#ffd400!important}.s-captions .hl{line-height:1.3!important}.s-captions .sb{align-self:flex-start;font-weight:700}
+.s-receipt .fx-l{background:repeating-linear-gradient(0deg,transparent 0 62px,rgba(18,161,80,.18) 62px 64px)}.s-receipt .hl{letter-spacing:-.05em;font-size:.86em}.s-receipt .sb{border-top:4px dashed currentColor;padding-top:20px}
+.s-editorial .tx,.s-glow .tx{align-items:center;text-align:center}.s-editorial .sb{align-self:center}
+.s-bigtype .tx{justify-content:center!important}.s-bigtype .hl{text-wrap:initial}
+.s-receipt .tx{justify-content:flex-end!important;padding-bottom:40px}.s-receipt .fx-l::after{content:'';position:absolute;left:9%;top:0;bottom:0;width:4px;background:rgba(200,45,45,.4)}
+.s-grid .tx{border-top:6px solid currentColor;padding-top:36px}
+.s-collage .tx{transform:rotate(-2deg)}.s-collage .fx-l::after{content:'';position:absolute;right:-60px;top:6%;width:380px;height:70px;background:rgba(255,210,63,.85);transform:rotate(32deg)}
+.st[data-anim=punch] .hl .w,.st[data-anim=pop] .hl .w,.st[data-anim=blur] .hl .w{overflow:visible}
+`;
 export const STAGE_CSS = `.st{position:relative;overflow:hidden;font-family:'Inter',sans-serif;font-weight:500;line-height:1.35}.st *{box-sizing:border-box}.st .bg,.st .bg>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .st .hl{margin:0;line-height:1.02;letter-spacing:-.022em;text-wrap:balance}.st .hl .w{display:inline-block;overflow:hidden;vertical-align:top;padding:.04em .05em .16em;margin:-.04em -.05em -.16em}.st .hl .w span{display:inline-block}.st .tx{position:absolute;display:flex;flex-direction:column;gap:.35em}.st .sb{margin:0;line-height:1.25}
 .st .pc{position:absolute;left:0;top:0;transform-origin:50% 50%;transform-style:preserve-3d}.st .art{position:absolute;perspective:2200px}
-.p{position:relative;overflow:hidden;width:100%;height:100%;font-family:'Inter',sans-serif;font-weight:500;line-height:1.35}.p *{box-sizing:border-box}.p h1,.p h2,.p p{margin:0}.p img{width:100%;height:100%;object-fit:cover;display:block}.p .fx{display:flex;justify-content:space-between;gap:20px}.p .col{display:flex;flex-direction:column;height:100%}`;
+.p{position:relative;overflow:hidden;width:100%;height:100%;font-family:'Inter',sans-serif;font-weight:500;line-height:1.35}.p *{box-sizing:border-box}.p h1,.p h2,.p p{margin:0}.p img{width:100%;height:100%;object-fit:cover;display:block}.p .fx{display:flex;justify-content:space-between;gap:20px}.p .col{display:flex;flex-direction:column;height:100%}${STYLE_CSS}`;
 
 export type Piece = { name: string; w: number; h: number; html: string; bg: string };
 const ICONS: Array<[RegExp, string]> = [
@@ -40,7 +64,7 @@ const svg = (d: string, size: number, w = 1.7) => `<svg width="${size}" height="
 const icon = (t: string, size: number) => svg(ICONS.find(([re]) => re.test(t))?.[1] ?? 'M5 13l5 5L20 7', size);
 const size = (s: string, steps: Array<[number, number]>, last: number) => steps.find(([n]) => s.length <= n)?.[1] ?? last;
 /** The largest size, up to `px`, at which the longest word of a name stays on one line. */
-const WIDTH: Record<Brand['font'], number> = { outfit: 0.64, anton: 0.5, montserrat: 0.73, inter: 0.66 };
+const WIDTH: Record<Brand['font'], number> = { outfit: 0.64, anton: 0.5, montserrat: 0.73, inter: 0.66, instrument: 0.5, jetbrains: 0.68, space: 0.68, sora: 0.76, bricolage: 0.68, spacemono: 0.7 };
 export const oneLine = (name: string, font: Brand['font'], room: number, px: number) => Math.min(px, Math.floor(room / Math.max(1, ...name.split(/\s+/).map((w) => [...w].reduce((n, x) => n + WIDTH[font] * (/[WMmw@]/.test(x) ? 1.65 : /[A-Z&]/.test(x) ? 1.2 : 1), 0)))));
 
 /** The faces of the props in a scene, in the brand's own colors. */
@@ -129,19 +153,20 @@ function headline(text: string, mark: string) {
 /** `back` is a rendered 3D frame or footage. Without it, the props are drawn flat. */
 export function sceneHtml(scene: Scene, brand: Brand, f: Pick<Format, 'w' | 'h' | 'safe'>, src: Src, back?: { html: string; shade: boolean; tint?: string }) {
   const pal = palette(brand, scene.tone), z = zones(f), only = scene.visual === 'words', film = back?.shade ?? scene.visual === 'footage';
+  const x = styleOf(brand.style), captions = x.id === 'captions' && film;
   const text = film ? '#ffffff' : pal.text, mark = film ? ([brand.colors.accent, blend(brand.colors.accent, '#ffffff', 0.5)].find((x) => contrast(x, '#1a1a1a') >= 6) ?? '#ffffff') : pal.mark;
-  const box = only ? { x: z.text.x, y: f.h * f.safe.top, w: f.w * (1 - f.safe.left - f.safe.right), h: f.h * (1 - f.safe.top - f.safe.bottom) } : z.text;
+  const box = captions ? { x: f.w * f.safe.left, y: f.h * 0.56, w: f.w * (1 - f.safe.left - f.safe.right), h: f.h * (1 - f.safe.bottom - 0.56) } : only ? { x: z.text.x, y: f.h * f.safe.top, w: f.w * (1 - f.safe.left - f.safe.right), h: f.h * (1 - f.safe.top - f.safe.bottom) } : z.text;
   let art = '';
   if (!back && !only && scene.visual !== 'footage') {
     const ps = pieces(scene, brand, src), k = Math.min(z.art.w / 960, z.art.h / 1000);
     art = `<div class="art" style="left:${z.art.x + z.art.w / 2 - 480 * k}px;top:${z.art.y + z.art.h / 2 - 500 * k}px;width:960px;height:1000px;transform:scale(${k});transform-origin:0 0">${places(scene, ps, z.wide).filter((pl) => ps[pl.n]).map((pl) => `<div class="pc" data-from="${pl.from}" data-at="${pl.at}" data-x="${pl.x}" data-y="${pl.y}" data-s="${pl.s}" data-r="${pl.r ?? 0}" data-rx="${pl.rx ?? 0}" data-ry="${pl.ry ?? 0}">${prop(ps[pl.n]!, pl)}</div>`).join('')}</div>`;
   }
   const own = !back && scene.visual === 'footage' ? (scene.assets[0] ? `<img src="${esc(src(scene.assets[0]))}" alt="">` : `<div style="background:#33383c;color:#fff;display:grid;place-items:center;font-size:40px">Add your photo or video</div>`) : '';
-  const veil = film ? `<div style="background:${z.wide ? 'linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.5) 42%,transparent 66%)' : 'linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.5) 34%,transparent 52%)'}"></div>` : '';
+  const veil = film && !captions ? `<div style="background:${z.wide ? 'linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.5) 42%,transparent 66%)' : 'linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.5) 34%,transparent 52%)'}"></div>` : '';
   const tint = back?.tint ? `<div style="background:${z.wide ? `linear-gradient(90deg,${back.tint}f2 26%,${back.tint}99 42%,${back.tint}00 50%)` : `linear-gradient(${back.tint}f2 ${(z.text.y + z.text.h * 0.6) / f.h * 100}%,${back.tint}00 ${(z.text.y + z.text.h * 1.35) / f.h * 100}%)`}"></div>` : '';
   const base = Math.min(f.w, f.h) / 1080;
-  return `<div class="st" style="width:${f.w}px;height:${f.h}px;background:${pal.bg}"><div class="bg" data-push>${back?.html ?? own}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${art}
-<div class="tx" data-fit style="left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;justify-content:${z.wide || only ? 'center' : 'flex-start'};color:${text}"><h2 class="hl" data-size="${(only ? 150 : z.wide ? 104 : 112) * base}" style="font:${FONT[brand.font]};font-size:${(only ? 150 : 104) * base}px;line-height:1.02">${headline(scene.headline, mark)}</h2>${scene.sub ? `<p class="sb" data-sub style="font-size:${44 * base}px;color:${film ? '#fff' : pal.soft}">${esc(scene.sub)}</p>` : ''}</div></div>`;
+  return `<div class="st s-${x.id}" data-anim="${x.anim}" style="width:${f.w}px;height:${f.h}px;background:${pal.bg}"><div class="bg" data-push>${back?.html ?? own}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${art}
+<div class="tx" data-fit style="left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;justify-content:${captions ? 'flex-end' : z.wide || only ? 'center' : 'flex-start'};color:${text}"><h2 class="hl" data-size="${(only ? 150 : z.wide ? 104 : 112) * base * (x.id === 'bigtype' ? 1.5 : x.id === 'editorial' ? 1.16 : 1)}" style="font:${FONT[brand.font]};font-size:${(only ? 150 : 104) * base}px;line-height:1.02">${headline(scene.headline, mark)}</h2>${scene.sub ? `<p class="sb" data-sub style="font-size:${44 * base}px;color:${film ? '#fff' : pal.soft}">${esc(scene.sub)}</p>` : ''}</div></div>`;
 }
 
 /** Shrinks the words until they fit the safe area. Runs in the page after the fonts load. */
@@ -156,7 +181,17 @@ export function fitText(root: ParentNode) {
 /** Puts every moving part where it belongs `t` seconds into a scene that lasts `total` seconds. */
 export function pose(root: ParentNode, t: number, total: number) {
   const cl = (x: number) => Math.max(0, Math.min(1, x)), out = (x: number) => 1 - (1 - cl(x)) ** 4, back = (x: number) => { const y = cl(x) - 1; return 1 + 2.2 * y ** 3 + 1.2 * y ** 2; };
-  root.querySelectorAll<HTMLElement>('[data-word]').forEach((w, i) => { w.style.transform = `translateY(${(1 - out((t - 0.04 - i * 0.07) / 0.5)) * 118}%)`; });
+  const anim = root.querySelector<HTMLElement>('.st')?.dataset.anim ?? 'rise';
+  root.querySelectorAll<HTMLElement>('[data-word]').forEach((w, i) => {
+    const u = (t - 0.04 - i * 0.07) / 0.5, k = out(u), st = w.style;
+    if (anim === 'type') st.opacity = t >= 0.05 + i * 0.16 ? '1' : '0';
+    else if (anim === 'fade') { st.opacity = String(out((t - 0.05 - i * 0.1) / 0.8)); st.transform = `translateY(${(1 - out((t - 0.05 - i * 0.1) / 0.8)) * 22}%)`; }
+    else if (anim === 'punch') { st.opacity = u > 0 ? '1' : '0'; st.transform = `scale(${1 + (1 - k) * 0.9})`; }
+    else if (anim === 'pop') { st.opacity = u > 0 ? '1' : '0'; st.transform = `scale(${Math.max(0.001, back(u))}) rotate(${(1 - k) * (i % 2 ? 7 : -7)}deg)`; }
+    else if (anim === 'blur') { st.opacity = String(k); st.filter = k < 1 ? `blur(${(1 - k) * 18}px)` : ''; }
+    else if (anim === 'slide') { st.transform = `translateX(${(1 - k) * -105}%)`; st.opacity = String(cl(u * 2)); }
+    else st.transform = `translateY(${(1 - k) * 118}%)`;
+  });
   root.querySelectorAll<HTMLElement>('[data-sub]').forEach((s) => { s.style.opacity = String(out((t - 0.55) / 0.5)); });
   root.querySelectorAll<HTMLElement>('[data-push]').forEach((b) => { b.style.transform = `scale(${1 + 0.05 * cl(t / total)})`; });
   root.querySelectorAll<HTMLElement>('.pc').forEach((el) => {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { styled } from '../../../src/core/styles.ts';
 import { Brief } from '../../../src/core/schema.ts';
 import { type Brand, call, type Film, go, type Home, type Options, type Reviewed, type Saved, secs, useAction, useData } from '../api.ts';
 import { Frame } from '../Preview.tsx';
@@ -8,7 +9,7 @@ export function FilmsPage({ options }: { options: Options }) {
   const { data, error } = useData<(Saved<Film> & { score: number })[]>('/films'), { data: brand } = useData<Brand | null>('/brand');
   return <Page title="Films" action={<><FromFootage /><a className="btn main" href="#films/new">New film</a></>}>
     {!data ? <Waiting error={error} /> : !data.length ? <div className="empty"><h2>No films yet</h2><p>Pick a story, say what it is about, and get a full script with pictures in a minute.</p><a className="btn main" href="#films/new">Make your first film</a></div>
-      : <ul className="films">{data.map((f) => { const fmt = options.formats.find((x) => x.id === f.brief.formats[0])!; return <li key={f.id}><a href={`#films/${f.id}`}><div className="thumb">{brand && <Frame scene={f.scenes[0]!} brand={brand} format={fmt} />}</div><b>{f.title}</b><span className="dim">{fmt.name}, {secs(f)} s. {f.score === 100 ? 'Ready to make' : 'Has notes to fix'}</span></a></li>; })}</ul>}
+      : <ul className="films">{data.map((f) => { const fmt = options.formats.find((x) => x.id === f.brief.formats[0])!; return <li key={f.id}><a href={`#films/${f.id}`}><div className="thumb">{brand && <Frame scene={f.scenes[0]!} brand={styled(brand, f)} format={fmt} />}</div><b>{f.title}</b><span className="dim">{fmt.name}, {secs(f)} s. {f.score === 100 ? 'Ready to make' : 'Has notes to fix'}</span></a></li>; })}</ul>}
   </Page>;
 }
 
