@@ -4,8 +4,21 @@ header{display:flex;justify-content:space-between;font-weight:800}a{color:#b0251
 h1{font-size:clamp(34px,7vw,52px);line-height:1.05;margin:12px 0 0}h2{margin:0 0 8px;font-size:21px}p{margin:0}
 section,form{background:#fff;border-radius:18px;padding:20px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}section form{padding:0}
 .row{display:flex;gap:8px;flex-wrap:wrap}input,textarea,button,.go{font:inherit;min-height:46px;border:1.5px solid #cdd1da;border-radius:12px;padding:9px 16px;background:#fff;color:inherit;max-width:100%}
-input{flex:1;min-width:200px}textarea{min-height:110px}button,.go{cursor:pointer;font-weight:700;text-decoration:none;justify-self:start}button:disabled{opacity:.5}
+label{display:grid;gap:4px;font-weight:700}input{width:100%;min-width:0;font-weight:400}textarea{min-height:110px}button,.go{cursor:pointer;font-weight:700;text-decoration:none;justify-self:start}button:disabled{opacity:.5}
 button[aria-pressed=true]{background:#12131a;border-color:#12131a;color:#fff}.go{background:#ff5a3c;border-color:#ff5a3c;color:#12131a}
 :focus-visible{outline:3px solid #ff5a3c;outline-offset:2px}ol,ul{margin:0;padding-left:20px;display:grid;gap:10px}small{display:block;color:#525766}
 pre{white-space:pre-wrap;font:inherit;background:#eceef2;border-radius:12px;padding:14px;margin:0}.dim{color:#525766;font-size:14px}.error{color:#b02510;font-weight:700}
 .tag{border:1px solid #cdd1da;border-radius:999px;padding:2px 12px;font-size:14px}.tag.on{background:#12131a;color:#fff}
+/* The page wears Filmdesk's dark stage, with each opening shown the way it will be seen: a tall video frame. */
+main{max-width:1000px;padding-top:0}
+.stage{background:radial-gradient(120% 100% at 80% 0,#3a2030,#12131a 70%);color:#f5f5f4;border-radius:0 0 28px 28px;margin:0 -16px;padding:20px 28px 40px;display:grid;gap:14px}
+.stage header a{color:#fff}.stage h1{font:400 clamp(44px,10vw,86px)/1.02 'Anton',sans-serif;text-transform:uppercase;margin:28px 0 0}.stage h1 em{font-style:normal;color:#ff5a3c}.stage p{color:#b6bbc8;max-width:520px}
+label b{display:inline-grid;place-content:center;width:26px;height:26px;border-radius:50%;background:#12131a;color:#fff;font-size:13px;margin-right:8px;justify-self:start}
+label{grid-template-columns:auto 1fr;align-items:center}label input{grid-column:1/-1}
+.row button{border-radius:999px;min-height:40px;font-size:14px}.go.big{justify-self:stretch;min-height:56px;font-size:18px}
+.working{color:#525766;animation:pulse 1.2s ease-in-out infinite alternate}@keyframes pulse{from{opacity:.4}}
+.frames{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}figure{margin:0;display:grid;gap:8px;align-content:start}figcaption{font-size:14px;color:#525766}
+.frame{aspect-ratio:9/16;max-height:360px;width:100%;border-radius:22px;background:linear-gradient(165deg,#191a24,#3a2030 75%,#ff5a3c 140%);color:#fff;padding:14px;display:grid;grid-template-rows:auto 1fr auto;align-items:center;animation:rise .4s both}
+.frame span{opacity:.6;font-weight:700}.frame strong{font:400 clamp(24px,3vw,30px)/1.12 'Anton',sans-serif;text-transform:uppercase;text-align:center}.frame button{justify-self:center;min-height:38px;font-size:13px;background:#fff;border:0;color:#12131a}
+summary{cursor:pointer;font-weight:700}summary small{font-weight:400}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
