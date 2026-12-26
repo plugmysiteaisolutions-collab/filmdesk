@@ -29,7 +29,8 @@ test('a PlugMySite pass opens the studio until its time, and sign-in is off unti
 test('a trial sign-up is passed to PlugMySite with the secret, and only its own messages come back', async () => {
   const env = { STUDIO_SIGNIN_URL: 'https://plugmysite.com/filmdesk', ACCESS_SECRET: secret }, sent: [string, RequestInit][] = [];
   const answer = (status: number, body: object) => (async (u: URL, init: RequestInit) => { sent.push([String(u), init]); return new Response(JSON.stringify(body), { status }); }) as unknown as typeof fetch;
-  const who = { email: 'a@example.com', phone: '415 555 0133' };
+  const who = { email: 'a@example.com', phone: '415 555 0133', contact_ok: true };
+  expect((await start({ ...who, contact_ok: false }, env, answer(200, { pass: 'x' }))).status).toBe(400);
   expect(await start(who, env, answer(200, { pass: 'FDP.x.y' }))).toEqual({ status: 200, body: { pass: 'FDP.x.y' } });
   expect(sent[0]![0]).toBe('https://plugmysite.com/api/filmdesk/start');
   expect((sent[0]![1].headers as Record<string, string>)['x-filmdesk-secret']).toBe(secret);

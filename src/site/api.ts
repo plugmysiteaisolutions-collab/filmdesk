@@ -50,7 +50,7 @@ export function unlock(data: unknown, secret = process.env.ACCESS_SECRET ?? ''):
 
 /** Starts or reopens someone's trial. Their email and phone go to PlugMySite, which keeps the clock and signs the pass. */
 export async function start(data: unknown, env: Record<string, string | undefined> = process.env, send: typeof fetch = fetch): Promise<Answer> {
-  const ok = z.object({ email: z.email('Enter your email.').max(120), phone: text(30).min(7, 'Enter a phone number we can reach you on.'), contact_ok: z.boolean().default(false) }).safeParse(data);
+  const ok = z.object({ email: z.email('Enter your email.').max(120), phone: text(30).min(7, 'Enter a phone number we can reach you on.'), contact_ok: z.literal(true, 'Tick the box to agree before you start.') }).safeParse(data);
   if (!ok.success) return no(400, ok.error.issues[0]!.message);
   const failed = no(502, 'That did not go through. Please try again in a few minutes.');
   if (!(plan(env).body as { signin: string }).signin) return failed;

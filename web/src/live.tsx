@@ -26,9 +26,9 @@ function gate(g: { state: 'signup' | 'over' | 'offline'; payUrl: string }) {
   const value = (f: HTMLFormElement, n: string) => f.elements.namedItem(n) as HTMLInputElement;
   if (g.state === 'over') { const pay = document.createElement('a'); pay.className = 'btn main'; pay.href = g.payUrl || '/#contact'; pay.textContent = g.payUrl ? 'Pay for access' : 'Ask us for access'; box.append(pay); }
   add('<label class="field"><span class="lab">Email</span><input name="email" type="email" maxlength="120" autocomplete="email" required></label><label class="field"><span class="lab">Phone number</span><input name="phone" type="tel" maxlength="30" autocomplete="tel" required></label>'
-    + '<label class="ok"><input name="ok" type="checkbox"><span>You may call or text me about Filmdesk. Optional.</span></label>'
+    + '<label class="ok"><input name="ok" type="checkbox" required><span>I agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy Policy</a>, and Filmdesk (PlugMySite) may contact me by email, phone call or text. Reply STOP to stop texts.</span></label>'
     + `<button class="btn ${g.state === 'signup' ? 'main' : 'plain'}" type="submit">${g.state === 'signup' ? 'Start my 7 free days' : 'Open my studio'}</button>`
-    + '<small>We keep these to run your access and reply to you. <a href="/privacy">Privacy</a></small>', (f, say) => {
+    + '<small>We keep these to run your access and contact you.</small>', (f, say) => {
     const b = f.querySelector('button')!; b.disabled = true;
     void signUp(value(f, 'email').value, value(f, 'phone').value, value(f, 'ok').checked).then((r) => {
       if (r.ok) return location.reload();
