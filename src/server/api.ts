@@ -1,3 +1,4 @@
+import type { Personal } from './personal.ts';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
@@ -54,7 +55,7 @@ export function customerSite(app: ReturnType<typeof api>) {
   site.use(async (c, next) => (/^\/(make|shop\/.+|assets\/.+|demo\/.+)$/.test(c.req.path) ? app.fetch(c.req.raw, c.env) : next())); site.notFound((c) => c.text('There is nothing here.', 404)); return site;
 }
 
-export function api(studio: Studio, webDir = resolve('web/dist')) {
+export function api(studio: Studio, webDir = resolve('web/dist'), personal?: Personal) {
   const app = new Hono<Env>(), { store } = studio, tries = new Tries(12, 10 * 60_000), secure = studio.publicUrl.startsWith('https:');
   const who = (c: Context<Env>) => (process.env.TRUST_PROXY === '1' && c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim()) || c.env?.incoming?.socket.remoteAddress || 'local';
   const signIn = (c: Context<Env>, key: string) => { if (tries.blocked(who(c))) throw new UserError('Too many tries. Wait ten minutes and try again.', 429); const ws = store.byKey(key.trim()); if (!ws) tries.miss(who(c)); return ws; };
@@ -155,7 +156,20 @@ export function api(studio: Studio, webDir = resolve('web/dist')) {
   a.use(bodyLimit({ maxSize: 2_000_000 }));
   const body = async (c: Context<Env>) => (await c.req.json()) as Record<string, unknown>;
   a.post('/logout', (c) => { const t = getCookie(c, 'studio'); if (t) store.endSession(t); deleteCookie(c, 'studio', { path: '/' }); return c.json({ ok: true }); });
-  a.get('/options', (c) => c.json({ steps: STEPS, structures: STRUCTURES, formats: FORMATS, visuals: VISUALS, industries: INDUSTRIES.map(({ id, name }) => ({ id, name })), areas: AREAS, sizes: SIZES, solutions: SOLUTIONS, questions: QUESTIONS, stages: STAGES, providers: PROVIDERS, mcp: `${base}/mcp` }));
+  // Personal automation runs commands on this computer, so only the first workspace, from this computer, can reach it.
+  const mine = (c: Context<Env>) => {
+    const host = (c.req.header('host') ?? new URL(c.req.url).host).replace(/:\d+$/, '');
+    const from = c.env?.incoming?.socket.remoteAddress ?? '127.0.0.1';
+    return !!personal && ['localhost', '127.0.0.1', '[::1]'].includes(host) && /^(::1|127\.|::ffff:127\.)/.test(from)
+      && !c.req.header('x-forwarded-for') && c.get('ws') === store.workspaces()[0]?.id;
+  };
+  const own = (c: Context<Env>) => { if (!mine(c)) throw new UserError('There is nothing here.', 404); return personal!; };
+  const attempt = <T>(f: () => T): T => { try { return f(); } catch (e) { if (e instanceof z.ZodError || e instanceof SyntaxError) throw e; throw new UserError((e as Error).message); } };
+  a.get('/personal', (c) => { const p = own(c); return c.json(attempt(() => p.view())); });
+  a.post('/personal/:id/run', (c) => { const p = own(c); return c.json(attempt(() => p.start(c.req.param('id')))); });
+  a.post('/personal/runs/:id/approve', async (c) => { const p = own(c), step = z.number().int().parse((await body(c)).step); return c.json(attempt(() => p.approve(c.req.param('id'), step))); });
+  a.post('/personal/runs/:id/stop', (c) => { const p = own(c); return c.json(attempt(() => p.stop(c.req.param('id')))); });
+  a.get('/options', (c) => c.json({ personal: mine(c), steps: STEPS, structures: STRUCTURES, formats: FORMATS, visuals: VISUALS, industries: INDUSTRIES.map(({ id, name }) => ({ id, name })), areas: AREAS, sizes: SIZES, solutions: SOLUTIONS, questions: QUESTIONS, stages: STAGES, providers: PROVIDERS, mcp: `${base}/mcp` }));
   a.get('/home', (c) => c.json(studio.home(c.get('ws'))));
   a.get('/brand', (c) => c.json(studio.brand(c.get('ws'))));
   a.put('/brand', async (c) => c.json(studio.saveBrand(c.get('ws'), await body(c))));

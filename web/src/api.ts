@@ -29,7 +29,7 @@ export type CalendarPost = Saved<Post> & { link: string; clicks: number };
 export type Site = Omit<SiteReport, 'text'>;
 export type Home = ReturnType<Studio['home']>;
 export type Analysis = ReturnType<typeof analyse> & { posts: { id: string; title: string; channel: Post['channel']; date: string; linkClicks: number; latest: Result | null }[] };
-export type Options = { structures: Structure[]; formats: Format[]; visuals: Record<string, string>; industries: { id: string; name: string }[]; areas: Record<Area, { name: string; about: string }>; sizes: Record<Size, { name: string; about: string }>; solutions: Solution[]; questions: typeof QUESTIONS; stages: Record<Stage, string>; providers: { id: string; name: string; keyHint: string; example: string }[]; mcp: string };
+export type Options = { personal: boolean; structures: Structure[]; formats: Format[]; visuals: Record<string, string>; industries: { id: string; name: string }[]; areas: Record<Area, { name: string; about: string }>; sizes: Record<Size, { name: string; about: string }>; solutions: Solution[]; questions: typeof QUESTIONS; stages: Record<Stage, string>; providers: { id: string; name: string; keyHint: string; example: string }[]; mcp: string };
 
 export class ApiError extends Error { constructor(message: string, readonly status: number) { super(message); } }
 export async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
