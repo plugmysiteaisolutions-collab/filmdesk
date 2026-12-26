@@ -5,7 +5,7 @@ import type { Brand } from './schema.ts';
  * the story that suits it and how to use it. 'studio' is the original look in the brand's own colors.
  * These are our own designs. No code or artwork comes from other people's videos or templates.
  */
-export const STYLE_IDS = ['studio', 'editorial', 'terminal', 'bigtype', 'grid', 'glow', 'collage', 'retro', 'captions', 'receipt', 'typed', 'assemble', 'loop'] as const;
+export const STYLE_IDS = ['studio', 'editorial', 'terminal', 'bigtype', 'grid', 'glow', 'collage', 'retro', 'captions', 'receipt', 'typed', 'assemble', 'loop', 'loop-steps', 'loop-chapters'] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 type Blueprint = { structure: string; length: string; hook: string; use: string };
 export type Style = { id: StyleId; name: string; about: string; font: Brand['font'] | null; colors: Brand['colors'] | null; anim: 'rise' | 'fade' | 'type' | 'punch' | 'slide' | 'blur' | 'pop' | 'build' | 'assemble'; blueprint: Blueprint };
@@ -27,6 +27,8 @@ export const STYLES: Style[] = [
   s('typed', 'Typed line', 'A sentence builds word by word, the key words get a red underline, then a bold title card.', 'space', c('#111111', '#faf7ee', '#111111', '#e8321f'), 'build', 'teaser', '8 to 12 s', 'One plain sentence, building from the first frame: "We made a *thing that does X.*"', 'Product and tool launches on X.'),
   s('assemble', 'Assemble', 'Scattered words fly together into one clean line on white.', 'outfit', c('#161616', '#ffffff', '#161616', '#e08300'), 'assemble', 'launch-story', '20 to 40 s', 'Say what is not the problem, then what is.', 'Model and app announcements.'),
   s('loop', 'Story loop', 'A lit track shows the four steps, and a marker moves along it as the story goes.', 'montserrat', c('#050506', '#f4f4f6', '#2a2f4a', '#ffd23f'), 'pop', 'problem-solution', '20 to 40 s', 'Stakes: one person, what they stand to lose, and a clock running.', 'Stakes, a big question, a head fake, then a re-hook that opens the next loop.'),
+  s('loop-steps', 'Loop: numbered stops', 'The same story loop with four numbered stops on a dashed road.', 'outfit', c('#04120f', '#f2fbf7', '#0d3b30', '#6ef2b4'), 'rise', 'problem-solution', '20 to 40 s', 'Stakes first: who, what is at risk, and by when.', 'How-it-works stories and services with steps.'),
+  s('loop-chapters', 'Loop: chapters', 'Chapter bars fill up, and the key words sit in a solid highlight.', 'bricolage', c('#170b12', '#fff6f8', '#4a1830', '#ff8a5c'), 'punch', 'problem-solution', '20 to 40 s', 'A moment with a deadline, in the first second.', 'Short, punchy posts watched with the sound off.'),
 ];
 export const style = (id: string | undefined) => STYLES.find((x) => x.id === id) ?? STYLES[0]!;
 /** The brand as this film wears it. Every drawing of a scene starts here. */

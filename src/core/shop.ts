@@ -1,3 +1,4 @@
+import { LOOP_STYLES, LOOPS } from './loop.ts';
 import { z } from 'zod';
 import { mark, tidyFilm } from './ad.ts';
 import { Costs } from './cost.ts';
@@ -177,7 +178,7 @@ export const THEMES: Array<{ id: string; name: string; colors: Colors }> = ([
 const line = (n: number) => z.string().trim().max(n);
 /** Everything a customer chooses. The film is always made from this, never sent in by the browser. */
 export const Make = z.object({
-  story: z.enum([...STORIES, ...EXTRA].map((s) => s.id) as [string, ...string[]]).default('local'), opening: z.number().int().min(0).max(2).default(0), length: z.enum(['full', 'short']).default('full'),
+  story: z.enum([...STORIES, ...EXTRA].map((s) => s.id) as [string, ...string[]]).default('local'), opening: z.number().int().min(0).max(2).default(0), length: z.enum(['full', 'short', 'loop']).default('full'),
   name: line(60).min(1, 'Add your business name'), what: line(300).default(''), website: z.union([z.literal(''), z.url({ protocol: /^https?$/, error: 'Write the website like https://example.com' })]).default(''),
   facts: z.array(line(120)).max(5).default([]), claim: line(80).default(''), action: line(60).default(''), closing: line(80).default(''),
   colors: Brand.shape.colors, font: Brand.shape.font, formats: z.array(z.enum(FORMATS.map((f) => f.id) as [string, ...string[]])).min(1, 'Pick at least one shape').max(6).default(['reel']),
@@ -206,6 +207,23 @@ export function makeFilm(m: Make, opening = m.opening): Film {
   // Orders saved before customers could upload have no list of clips.
   const clips = () => (m.clips ?? []).forEach((c, i) => { add(`clip${i}`, 'Your video', 'footage', '', Math.min(CLIP_SECONDS, Math.round(c.seconds * 10) / 10)); scenes.at(-1)!.assets = [c.id]; });
   const open = s.openings[opening] ?? s.openings[0], fact = m.facts.find(Boolean), short = m.length === 'short', demos = s.demos.filter((d) => d[0] !== open[0]);
+  const done = () => {
+    const film = Film.parse({ title: m.name, scenes, brief: Brief.parse({ structure: 'marketing-ad', goal: 'launch', seconds: Math.round(scenes.reduce((n, x) => n + x.seconds, 0)), formats: m.formats, topic: m.name, action, notes: s.what }), hooks: s.openings.map((o) => fill(o[1])), caption: '', ...(m.length === 'loop' ? { style: LOOP_STYLES[Math.max(0, STORIES.indexOf(s)) % LOOP_STYLES.length] } : {}) });
+    return tidyFilm(film, makeBrand(m)).film;
+  };
+  if (m.length === 'loop') {
+    // Stories without hand-written loop lines use their own opening, question, problem, claim and doubt in the same order.
+    const [stakes, question, fake, turn, rehook] = LOOPS[s.id] ?? [s.openings[0][1], s.openings[1][1], s.problem[0], s.claim, s.doubt[0]];
+    add('stakes', 'Stakes', open[0], fill(stakes), 4, 'A made-up story', items(open[2], open[0]));
+    clips();
+    add('question', 'Big question', 'words', fill(question), 3.5);
+    add('fake', 'Head fake', 'words', fill(fake), 2.5);
+    add('turn', 'Head fake', demos[0]![0], fill(turn), 4, '', items(demos[0]![2], demos[0]![0]));
+    add('rehook', 'Re-hook', 'words', fill(rehook), 3);
+    if (demos[1]) add('payoff', 'Re-hook', demos[1][0], demos[1][1], 4, demos[1][3] ?? '', items(demos[1][2], demos[1][0]));
+    add('end', 'Outro', 'logo', m.closing ? mark(m.closing) : mark(`${action}.`), 4, [m.name, host(m.website)].filter(Boolean).join(', ')); scenes.at(-1)!.tone = 'bold';
+    return done();
+  }
   add(`open${opening}`, 'Hype', open[0], fill(open[1]), 4, '', items(open[2], open[0]));
   clips();
   if (fact && !short) add('proof', 'Credibility', 'logo', mark(fact), 4.5);
@@ -214,8 +232,7 @@ export function makeFilm(m: Make, opening = m.opening): Film {
   for (const [k, d] of (short ? demos.slice(0, 2) : demos).entries()) add(`demo${k}${d[0]}`, 'Demo', d[0], d[1], d[0] === 'dashboard' ? 5 : 4, d[3] ?? '', items(d[2], d[0]));
   if (!short) add('doubt', 'Objections', 'cards', s.doubt[0], 4.5, '', s.doubt[1]);
   add('end', 'Outro', 'logo', m.closing ? mark(m.closing) : mark(`${action}.`), 4.5, m.closing ? [action, host(m.website)].filter(Boolean).join(' at ') : [m.name, host(m.website)].filter(Boolean).join(', ')); scenes.at(-1)!.tone = 'bold';
-  const film = Film.parse({ title: m.name, scenes, brief: Brief.parse({ structure: 'marketing-ad', goal: 'launch', seconds: Math.round(scenes.reduce((n, x) => n + x.seconds, 0)), formats: m.formats, topic: m.name, action, notes: s.what }), hooks: s.openings.map((o) => fill(o[1])), caption: '' });
-  return tidyFilm(film, makeBrand(m)).film;
+  return done();
 }
 /** What still needs a look before money is spent, in plain words. */
 export const makeChecks = (m: Make) => tidyFilm(makeFilm(m), makeBrand(m)).left;
@@ -272,7 +289,7 @@ export type Member = Join & { code: string; status: 'asked' | 'on' | 'off'; pric
 /** Why each part of the film is there, in plain words. */
 export const WHY: Record<string, string> = { Hype: 'A moment they know, so they stop scrolling.', Credibility: 'One fact you can prove.', 'Bold claim': 'Your promise, in one line.', Premise: 'How it works, in three steps.', Problem: 'What their day is like without you.', Demo: 'What you do, shown at work.', Objections: 'The doubt they would not say out loud.', Outro: 'Your name and one thing to do.' };
 /** The same scene-by-scene story, told about your own company. */
-export type Version = { opening?: number; length?: 'full' | 'short'; /** Each scene only as long as it takes to read. */ quick?: boolean };
+export type Version = { opening?: number; length?: 'full' | 'short' | 'loop'; /** Each scene only as long as it takes to read. */ quick?: boolean };
 export function storyFilm(storyId: string, b: Brand, v: Version = {}): Film {
   const cut = (x: string | undefined, n: number) => (x ?? '').slice(0, n);
   const film = makeFilm(Make.parse({ story: storyId, opening: v.opening ?? 0, length: v.length ?? 'full', name: cut(b.name, 60), what: cut(b.what, 300), website: /^https?:/.test(b.website) ? b.website : '', colors: b.colors, font: b.font, action: cut(b.action, 60), closing: cut(b.tagline, 80), facts: b.proof.slice(0, 5).map((x) => cut(x, 120)), logo: b.logo, picture: b.screens.site }));

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { tighten } from '../../../src/core/styles.ts';
+import { styled, tighten } from '../../../src/core/styles.ts';
 import { DEMOS, JOBS, Make, makeBrand, makeFilm, SECTORS, type Sector, services, story, THEMES } from '../../../src/core/shop.ts';
 import { call, type Film, go, type Options, type Saved, useAction, useData } from '../api.ts';
 import { Frame, Player } from '../Preview.tsx';
@@ -43,8 +43,8 @@ function Tile({ sector, format }: { sector: Sector; format: Options['formats'][n
 function Shown({ sector }: { sector: Sector }) {
   const make_ = useMemo(() => example(sector, SECTORS.indexOf(sector)), [sector]), brand = useMemo(() => makeBrand(make_), [make_]);
   // Three openings, two lengths and two paces make twelve cuts of the same story.
-  const build = (v: { opening: number; length: 'full' | 'short'; quick: boolean }) => { const f = makeFilm({ ...make_, opening: v.opening, length: v.length }); return v.quick ? { ...f, scenes: tighten(f.scenes) } : f; };
-  const [version, setVersion] = useState({ opening: 0, length: 'full' as 'full' | 'short', quick: true }), first = useMemo(() => build(version), [make_, version]);
+  const build = (v: { opening: number; length: 'full' | 'short' | 'loop'; quick: boolean }) => { const f = makeFilm({ ...make_, opening: v.opening, length: v.length }); return v.quick ? { ...f, scenes: tighten(f.scenes) } : f; };
+  const [version, setVersion] = useState({ opening: 0, length: 'full' as 'full' | 'short' | 'loop', quick: true }), first = useMemo(() => build(version), [make_, version]);
   const [film, setFilm] = useState(() => build(version)), [at, setAt] = useState(0), [ai, setAi] = useState<{ at: number; lines: string[] }>(), { data: options } = useData<Options>('/options'), { busy, error, run } = useAction();
   const reel = options?.formats.find((f) => f.id === 'reel'), now = film.scenes[at] ?? film.scenes[0]!, paid = access().paid, own = story(sector.id), plan = sector.plan;
   const set = (i: number, x: Partial<Film['scenes'][number]>) => setFilm((f) => ({ ...f, scenes: f.scenes.map((s, n) => (n === i ? { ...s, ...x } : s)) }));
@@ -67,7 +67,7 @@ function Shown({ sector }: { sector: Sector }) {
   const pick = (x: string) => <button key={x} type="button" className="btn plain" onClick={() => set(at, { headline: x })}>{x.replaceAll('*', '')}</button>;
   return <section className="shown"><div className="sechead"><div><h2>{title(sector)}</h2><p className="hint">Example: {brand.name}</p></div><Button kind="main" busy={busy === 'go'} onClick={() => void make()}>Make mine like this</Button></div>
     <div className="built">
-      <div>{reel && <Player film={film} brand={brand} format={reel} assets={[]} scene={at} onScene={setAt} auto />}</div>
+      <div>{reel && <Player film={film} brand={styled(brand, film)} format={reel} assets={[]} scene={at} onScene={setAt} auto />}</div>
       <div><p className="hint">The script. Tap a line to change it.</p>
         <ol className="script1">{film.scenes.map((s, i) => <li key={s.id} className={i === at ? 'on' : undefined} aria-current={i === at ? 'true' : undefined}>
           <button type="button" onClick={() => setAt(i)} aria-label={`Show scene ${i + 1}, ${s.role}`}><i>{i + 1}</i><span>{s.role}</span></button>
@@ -79,8 +79,8 @@ function Shown({ sector }: { sector: Sector }) {
         <Problem>{error}</Problem></div>
     </div>
     <div className="versions">
-      <div role="group" aria-label="Script">{[0, 1, 2].map((n) => <span key={n}>{choice(`Script ${n + 1}`, version.opening === n, { opening: n })}</span>)}</div>
-      <div role="group" aria-label="Length">{choice('Full', version.length === 'full', { length: 'full' })}{choice('Short', version.length === 'short', { length: 'short' })}</div>
+      {version.length !== 'loop' && <div role="group" aria-label="Script">{[0, 1, 2].map((n) => <span key={n}>{choice(`Script ${n + 1}`, version.opening === n, { opening: n })}</span>)}</div>}
+      <div role="group" aria-label="Length">{choice('Full', version.length === 'full', { length: 'full' })}{choice('Short', version.length === 'short', { length: 'short' })}{choice('Story loop', version.length === 'loop', { length: 'loop' })}</div>
       <div role="group" aria-label="Pace">{choice('Quick', version.quick, { quick: true })}{choice('Calm', !version.quick, { quick: false })}</div>
     </div>
     <details className="more"><summary>Marketing plan: {sector.job || JOBS[sector.id]}</summary>

@@ -19,7 +19,7 @@ export function palette(brand: Brand, tone: Scene['tone']) {
   if (tone === 'dark' && (brand.style === 'typed' || brand.style === 'assemble')) tone = 'light';
   // Terminal and glow stay dark, even on their color scenes.
   if (tone === 'bold' && (brand.style === 'terminal' || brand.style === 'glow')) tone = 'dark';
-  if (brand.style === 'loop') tone = 'dark';
+  if (brand.style?.startsWith('loop')) tone = 'dark';
   const c = brand.colors, bg = tone === 'light' ? c.paper : tone === 'bold' ? c.accent : lum(c.primary) < 0.18 ? blend(c.primary, '#000000', 0.35) : c.ink;
   const text = on(bg, c), mark = [c.accent, c.primary, blend(c.accent, '#ffffff', 0.45), blend(c.primary, '#000000', 0.5)].find((x) => contrast(x, bg) >= 3 && contrast(x, text) >= 1.25) ?? text;
   return { bg, text, mark, dark: contrast(bg, '#ffffff') > 4.5, soft: text === '#ffffff' ? 'rgba(255,255,255,.82)' : blend(text, bg, 0.22) };
@@ -49,7 +49,10 @@ const STYLE_CSS = `
 .s-typed .hl [data-hl]{position:relative;color:inherit!important}.s-typed .hl [data-hl]::after{content:'';position:absolute;left:0;bottom:-.1em;height:.18em;width:var(--u,100%);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 10' preserveAspectRatio='none'%3E%3Cpath d='M0 7Q5 0 10 5T20 5' fill='none' stroke='%23e8321f' stroke-width='2.6'/%3E%3C/svg%3E") repeat-x;background-size:.5em 100%}
 .s-typed.t-bold .hl [data-hl]::after{display:none}.s-typed.t-bold .fx-l{background:repeating-radial-gradient(circle at 30% -8%,rgba(17,17,17,.85) 0 7px,transparent 8px 24px) top/100% 24% no-repeat,repeating-radial-gradient(circle at 72% 108%,rgba(17,17,17,.85) 0 7px,transparent 8px 24px) bottom/100% 24% no-repeat}
 .s-loop .fx-l{background:radial-gradient(55% 34% at 50% 60%,rgba(255,255,255,.14),transparent 70%),${lines('rgba(255,255,255,.05)', 180)}}.s-loop .tx{align-items:center;text-align:center}.s-loop .sb{align-self:center}
-.st .rail{position:absolute;color:#fff;font:700 1em 'Inter',sans-serif}.st .rail .track{position:absolute;left:0;right:0;top:0;height:.22em;border-radius:1em;background:rgba(255,255,255,.28)}.st .rail .done{position:absolute;left:0;top:0;height:.22em;border-radius:1em;background:#fff;box-shadow:0 0 .7em #fff}.st .rail .dot{position:absolute;top:.11em;width:1.1em;height:1.1em;margin:-.55em;border-radius:1em;background:#ffd23f;box-shadow:0 0 1em .2em rgba(255,210,63,.8)}.st .rail span{position:absolute;top:1em;transform:translateX(-50%);white-space:nowrap;opacity:.5}.st .rail span.on{opacity:1}.st .rail span:first-of-type{transform:none}.st .rail span:last-of-type{transform:translateX(-100%)}
+.st .rail{position:absolute;color:#fff;font:700 1em 'Inter',sans-serif}.st .rail .track{position:absolute;left:0;right:0;top:0;height:.22em;border-radius:1em;background:rgba(255,255,255,.28)}.st .rail .done{position:absolute;left:0;top:0;height:.22em;border-radius:1em;background:#fff;box-shadow:0 0 .7em #fff}.st .rail .dot{position:absolute;top:.11em;width:1.1em;height:1.1em;margin:-.55em;border-radius:1em;background:var(--a);box-shadow:0 0 1em .2em var(--a)}.st .rail span{position:absolute;top:1em;transform:translateX(-50%);white-space:nowrap;opacity:.5}.st .rail span.on{opacity:1}.st .rail span:first-of-type{transform:none}.st .rail span:last-of-type{transform:translateX(-100%)}
+.st .rail.r-loop-steps .track{background:repeating-linear-gradient(90deg,rgba(255,255,255,.45) 0 .5em,transparent .5em .9em)}.st .rail .stop{position:absolute;top:.11em;width:1.3em;height:1.3em;margin:-.65em;border-radius:1em;background:#fff;color:#111;display:grid;place-items:center;font-style:normal;font-size:.8em;line-height:1}.st .rail.r-loop-steps span{top:1.3em}.st .rail.r-loop-steps .dot{width:1.7em;height:1.7em;margin:-.85em;background:transparent;border:.18em solid var(--a)}
+.st .rail .seg{position:absolute;top:0;width:24%;height:.4em;border-radius:1em;background:rgba(255,255,255,.25);overflow:hidden}.st .rail .seg i{display:block;height:100%;width:0;background:var(--a)}.st .rail.r-loop-chapters span{opacity:.5;transform:none}.st .rail.r-loop-chapters span.on{opacity:1;color:var(--a)}
+.s-loop-chapters .hl [data-hl]{color:#170b12!important;background:#ff8a5c;border-radius:.16em;padding:0 .1em}.s-loop-chapters .hl{line-height:1.2!important}
 .st .demo{position:absolute;border-radius:26px;overflow:hidden;background:#eef0f3;box-shadow:0 30px 80px rgba(0,0,0,.35);border:2px solid rgba(127,127,127,.35)}.st .demo .chrome{display:flex;gap:14px;align-items:center;padding:0 24px;background:#e2e5ea}.st .demo .chrome i{width:16px;height:16px;border-radius:99px;background:#b9bec7}
 .st .demo .view{position:relative;overflow:hidden}.st .demo .shot{position:absolute;left:0;top:0;width:100%;height:100%}.st .demo .shot>*{display:block;width:100%;height:100%;object-fit:contain}
 .st .demo .cursor{position:absolute;left:0;top:0;width:74px;height:74px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}.st .demo .ripple{position:absolute;left:0;top:0;width:120px;height:120px;margin:-60px;border-radius:99px;opacity:0}
@@ -161,9 +164,12 @@ const clean = (s: string) => s.replaceAll('*', '');
 const LOOP = ['Stakes', 'Question', 'Twist', 'Re-hook'];
 const LOOP_AT: Record<string, number> = { Stakes: 0, Hype: 0, 'Big question': 1, Credibility: 1, 'Bold claim': 1, Premise: 1, 'Head fake': 2, Problem: 2, Demo: 2, 'Re-hook': 3, Objections: 3, Outro: 3 };
 /** The story loop's track: where this scene sits among the four steps. */
-function rail(role: string, f: Pick<Format, 'w' | 'h' | 'safe'>) {
+function rail(role: string, f: Pick<Format, 'w' | 'h' | 'safe'>, id: string, accent: string) {
   const at = LOOP_AT[role]; if (at === undefined) return '';
-  return `<div class="rail" data-rail="${at}" style="left:${f.w * f.safe.left}px;width:${f.w * (1 - f.safe.left - f.safe.right)}px;top:${f.h * (1 - f.safe.bottom) + f.h * 0.012}px;font-size:${(30 * Math.min(f.w, f.h)) / 1080}px"><div class="track"></div><div class="done"></div><b class="dot"></b>${LOOP.map((n, i) => `<span${i === at ? ' class="on"' : ''} style="left:${(i / 3) * 100}%">${n}</span>`).join('')}</div>`;
+  const chapters = id === 'loop-chapters', left = (i: number) => (chapters ? i * 25.33 : (i / 3) * 100);
+  const marks = chapters ? LOOP.map((_, i) => `<div class="seg" style="left:${left(i)}%"><i style="width:${i < at ? 100 : 0}%"></i></div>`).join('')
+    : `<div class="track"></div><div class="done"></div>${id === 'loop-steps' ? LOOP.map((_, i) => `<em class="stop" style="left:${left(i)}%">${i + 1}</em>`).join('') : ''}<b class="dot"></b>`;
+  return `<div class="rail r-${id}" data-rail="${at}" style="--a:${accent};left:${f.w * f.safe.left}px;width:${f.w * (1 - f.safe.left - f.safe.right)}px;top:${f.h * (1 - f.safe.bottom) + f.h * 0.012}px;font-size:${(30 * Math.min(f.w, f.h)) / 1080}px">${marks}${LOOP.map((n, i) => `<span${i === at ? ' class="on"' : ''} style="left:${left(i)}%">${n}</span>`).join('')}</div>`;
 }
 /** Headline words, each wrapped so it can rise into place. */
 function headline(text: string, mark: string) {
@@ -191,8 +197,8 @@ export function sceneHtml(scene: Scene, brand: Brand, f: Pick<Format, 'w' | 'h' 
   const veil = film && !captions ? `<div style="background:${z.wide ? 'linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.5) 42%,transparent 66%)' : 'linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.5) 34%,transparent 52%)'}"></div>` : '';
   const tint = back?.tint && !demo ? `<div style="background:${z.wide ? `linear-gradient(90deg,${back.tint}f2 26%,${back.tint}99 42%,${back.tint}00 50%)` : `linear-gradient(${back.tint}f2 ${(z.text.y + z.text.h * 0.6) / f.h * 100}%,${back.tint}00 ${(z.text.y + z.text.h * 1.35) / f.h * 100}%)`}"></div>` : '';
   const base = Math.min(f.w, f.h) / 1080;
-  return `<div class="st s-${x.id} t-${scene.tone}" data-anim="${x.anim}" style="width:${f.w}px;height:${f.h}px;background:${pal.bg}"><div class="bg" data-push>${demo ? '' : back?.html ?? own}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${art}
-<div class="tx" data-fit style="left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;justify-content:${captions ? 'flex-end' : z.wide || only ? 'center' : 'flex-start'};color:${text}"><h2 class="hl" data-size="${(only ? 150 : z.wide ? 104 : 112) * base * (x.id === 'bigtype' ? 1.5 : x.id === 'editorial' ? 1.16 : x.id === 'typed' || x.id === 'assemble' ? 1.3 : 1)}" style="font:${FONT[brand.font]};font-size:${(only ? 150 : 104) * base}px;line-height:1.02">${headline(scene.headline, mark)}</h2>${scene.sub ? `<p class="sb" data-sub style="font-size:${44 * base}px;color:${film ? '#fff' : pal.soft}">${esc(clean(scene.sub))}</p>` : ''}</div>${x.id === 'loop' ? rail(scene.role, f) : ''}</div>`;
+  return `<div class="st s-${x.id}${x.id.startsWith('loop-') ? ' s-loop' : ''} t-${scene.tone}" data-anim="${x.anim}" style="width:${f.w}px;height:${f.h}px;background:${pal.bg}"><div class="bg" data-push>${demo ? '' : back?.html ?? own}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${art}
+<div class="tx" data-fit style="left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;justify-content:${captions ? 'flex-end' : z.wide || only ? 'center' : 'flex-start'};color:${text}"><h2 class="hl" data-size="${(only ? 150 : z.wide ? 104 : 112) * base * (x.id === 'bigtype' ? 1.5 : x.id === 'editorial' ? 1.16 : x.id === 'typed' || x.id === 'assemble' ? 1.3 : 1)}" style="font:${FONT[brand.font]};font-size:${(only ? 150 : 104) * base}px;line-height:1.02">${headline(scene.headline, mark)}</h2>${scene.sub ? `<p class="sb" data-sub style="font-size:${44 * base}px;color:${film ? '#fff' : pal.soft}">${esc(clean(scene.sub))}</p>` : ''}</div>${x.id.startsWith('loop') ? rail(scene.role, f, x.id, mark) : ''}</div>`;
 }
 
 /** Shrinks the words until they fit the safe area. Runs in the page after the fonts load. */
@@ -255,7 +261,8 @@ export function pose(root: ParentNode, t: number, total: number) {
   }
   root.querySelectorAll<HTMLElement>('[data-rail]').forEach((r) => {
     const to = Number(r.dataset.rail), from = Math.max(0, to - 1), pos = `${((from + (to - from) * out(t / 0.8)) / 3) * 100}%`;
-    r.querySelector<HTMLElement>('.dot')!.style.left = pos; r.querySelector<HTMLElement>('.done')!.style.width = pos;
+    const dot = r.querySelector<HTMLElement>('.dot'), fill = r.querySelector<HTMLElement>('.done'); if (dot) dot.style.left = pos; if (fill) fill.style.width = pos;
+    const seg = r.querySelectorAll<HTMLElement>('.seg i')[to]; if (seg) seg.style.width = `${cl(t / Math.max(0.5, total)) * 100}%`;
   });
   // Nothing sits still: the line keeps growing and the texture keeps drifting.
   const along = cl(t / total);
