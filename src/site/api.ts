@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { checkSite } from '../core/sitecheck.ts';
-import { codeEnds } from './access.ts';
+import { codeEnds, readPass } from './access.ts';
 
 /** The two things getfilmdesk.com does on a server: pass a request to the team, and read a website that a visitor names. */
 export const CRM = process.env.LEAD_URL || 'https://plugmysite.com/api/contact';
@@ -37,9 +37,13 @@ export async function site(url: string): Promise<Answer> {
 /** What it costs after the trial and where to pay, from the site's settings. Nothing is shown until they are set. */
 export function plan(env: Record<string, string | undefined> = process.env): Answer {
   const payUrl = env.STUDIO_PAY_URL ?? '';
-  return { status: 200, body: { price: (env.STUDIO_PRICE ?? '').slice(0, 80), payUrl: payUrl.startsWith('https://') ? payUrl : '' } };
+  // The studio asks people to sign in only once both the address and the secret that checks their passes are set.
+  const signin = env.STUDIO_SIGNIN_URL ?? '';
+  return { status: 200, body: { price: (env.STUDIO_PRICE ?? '').slice(0, 80), payUrl: payUrl.startsWith('https://') ? payUrl : '', signin: /^(https:\/\/|http:\/\/localhost[:/])/.test(signin) && (env.ACCESS_SECRET ?? '').length >= 24 ? signin : '' } };
 }
 export function unlock(data: unknown, secret = process.env.ACCESS_SECRET ?? ''): Answer {
+  const pass = z.object({ pass: z.string().max(700) }).safeParse(data);
+  if (pass.success) { const p = readPass(pass.data.pass, secret); return p ? { status: 200, body: p } : no(403, 'Your sign-in has run out. Sign in again.'); }
   const code = z.object({ code: z.string().max(60) }).safeParse(data), until = code.success ? codeEnds(code.data.code, secret) : 0;
   return until ? { status: 200, body: { until } } : no(403, 'That code did not work. Check it, or ask us for a new one.');
 }
