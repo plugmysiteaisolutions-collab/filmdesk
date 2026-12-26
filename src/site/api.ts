@@ -50,17 +50,24 @@ export function unlock(data: unknown, secret = process.env.ACCESS_SECRET ?? ''):
   return until ? { status: 200, body: { until } } : no(403, 'That code did not work. Check it, or ask us for a new one.');
 }
 
-/** Starts or reopens someone's trial. Their email and phone go to PlugMySite, which keeps the clock and signs the pass. */
-export async function start(data: unknown, env: Record<string, string | undefined> = process.env, send: typeof fetch = fetch): Promise<Answer> {
-  const ok = z.object({ email: z.email('Enter your email.').max(120), phone: text(30).min(7, 'Enter a phone number we can reach you on.'), contact_ok: z.literal(true, 'Tick the box to agree before you start.') }).safeParse(data);
+/**
+ * Sign-in without a password. First an email and phone, which sends a code to the email; then the email and that code,
+ * which returns the pass. PlugMySite keeps the clock, sends the code and signs the pass.
+ */
+export async function start(data: unknown, env: Record<string, string | undefined> = process.env, send: typeof fetch = fetch, ip = ''): Promise<Answer> {
+  const email = z.email('Enter your email.').max(120);
+  const typed = typeof (data as { code?: unknown } | null)?.code === 'string';
+  const ok = typed ? z.object({ email, code: z.string().trim().regex(/^\d{6}$/, 'Type the 6 numbers from the email.') }).safeParse(data)
+    : z.object({ email, phone: text(30).min(7, 'Enter a phone number we can reach you on.'), contact_ok: z.literal(true, 'Tick the box to agree before you start.') }).safeParse(data);
   if (!ok.success) return no(400, ok.error.issues[0]!.message);
   const failed = no(502, 'That did not go through. Please try again in a few minutes.');
   if (!(plan(env).body as { signin: string }).signin) return failed;
   try {
-    const r = await send(new URL('/api/filmdesk/start', env.STUDIO_SIGNIN_URL), { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12_000), headers: { 'content-type': 'application/json', 'x-filmdesk-secret': env.ACCESS_SECRET! }, body: JSON.stringify(ok.data) });
-    const d = (await r.json().catch(() => ({}))) as { pass?: unknown; error?: unknown };
-    if (r.ok && typeof d.pass === 'string') return { status: 200, body: { pass: d.pass } };
-    if ([400, 402, 403].includes(r.status) && typeof d.error === 'string') return no(r.status, d.error);
+    const r = await send(new URL(`/api/filmdesk/${typed ? 'verify' : 'start'}`, env.STUDIO_SIGNIN_URL), { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000), headers: { 'content-type': 'application/json', 'x-filmdesk-secret': env.ACCESS_SECRET! }, body: JSON.stringify({ ...ok.data, ip }) });
+    const d = (await r.json().catch(() => ({}))) as { pass?: unknown; sent?: unknown; error?: unknown };
+    if (r.ok && typed && typeof d.pass === 'string') return { status: 200, body: { pass: d.pass } };
+    if (r.ok && !typed && d.sent === true) return { status: 200, body: { sent: true } };
+    if ([400, 402, 403, 429, 502].includes(r.status) && typeof d.error === 'string') return no(r.status, d.error);
     console.error('Sign-up answered', r.status); return failed;
   } catch (e) { console.error('Sign-up could not be reached:', (e as Error).name); return failed; }
 }
@@ -78,7 +85,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
   if (at.pathname === '/api/start' && req.method === 'POST') {
     if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.start.over(who)) return say(no(429, 'Please wait a minute and try again.'));
-    let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); } return say(await start(data));
+    let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); } return say(await start(data, process.env, fetch, who));
   }
   if (at.pathname === '/api/unlock' && req.method === 'POST') {
     if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.unlock.over(who)) return say(no(429, 'Please wait a minute and try again.'));

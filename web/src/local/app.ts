@@ -1,3 +1,4 @@
+import { safeRecord } from '../../../src/core/restore.ts';
 import './node/globals.ts';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
@@ -67,7 +68,7 @@ export async function startStudio(take = false): Promise<boolean> {
     },
     async backup() { const kept: Record<string, string> = {}; for (const [k, b] of files.list()) if (!k.includes('/renders/')) kept[k] = await dataUrl(b); return new Blob([JSON.stringify({ kind: 'filmdesk-studio', version: 1, records: Object.fromEntries([...records.entries()].filter(([k]) => !k.includes('|render|'))), files: kept })], { type: 'application/json' }); },
     async restore(file) {
-      const Copy = z.object({ kind: z.literal('filmdesk-studio'), records: z.record(z.string().regex(/^mine\|[a-z-]+\|/), z.object({ data: z.record(z.string(), z.unknown()), version: z.number(), updated: z.string() })), files: z.record(z.string().startsWith(`studio/files/${HOME}/`), z.string().startsWith('data:')) }), got = Copy.safeParse(await file.text().then(JSON.parse).catch(() => null)); if (!got.success) throw new Error('That file is not a copy of a studio.');
+      const Copy = z.object({ kind: z.literal('filmdesk-studio'), records: z.record(z.string().regex(/^mine\|[a-z-]+\|/), z.object({ data: z.record(z.string(), z.unknown()), version: z.number(), updated: z.string() })), files: z.record(z.string().startsWith(`studio/files/${HOME}/`), z.string().startsWith('data:')) }), got = Copy.safeParse(await file.text().then(JSON.parse).catch(() => null)); if (!got.success || !Object.values(got.data.records).every((v) => safeRecord(v.data))) throw new Error('That file is not a copy of a studio.');
       for (const [k, v] of Object.entries(got.data.records)) records.put(k, v); for (const [k, v] of Object.entries(got.data.files)) { const [head = '', body = ''] = v.split(','); files.put(k, new Blob([Uint8Array.from(atob(body), (x) => x.charCodeAt(0))], { type: /^data:([\w/+.-]+)/.exec(head)?.[1] ?? '' })); }
       await settled();
     },
