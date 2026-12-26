@@ -26,7 +26,7 @@ const NOBODY = Shape.parse({ name: 'Your business' });
 /** The picture as a PNG file, drawn in this browser. */
 export async function cardPng(card: Card, brand: Brand, url: (id: string) => string): Promise<Blob> {
   if (import.meta.env.MODE === 'live') needAccess();
-  const { Painter, toBlob } = await import('../local/raster.ts'), { w, h } = SIZES[card.size], pictures = new Map(await Promise.all([card.asset, card.asset2].filter(Boolean).map(async (id) => [id, await prepared(url(id), card.photo, 2000)] as const))), p = new Painter(w, h), c = document.createElement('canvas'); c.width = w; c.height = h;
+  const { Painter, toBlob } = await import('../local/raster.ts'), { w, h } = SIZES[card.size], pictures = new Map(await Promise.all([card.asset, card.asset2].filter(Boolean).map(async (id) => [id, await prepared(url(id), card.photo, 2800)] as const))), p = new Painter(w, h), c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2;
   try { await p.show(cardHtml(card, brand, (id) => pictures.get(id) ?? ''), CARD_CSS, fitCard); await p.paint(c.getContext('2d')!); return await toBlob(c, 'image/png'); } finally { p.close(); }
 }
 export function saveAs(b: Blob, name: string) { const a = document.createElement('a'), url = URL.createObjectURL(b); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30_000); }

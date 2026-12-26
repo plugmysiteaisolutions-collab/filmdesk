@@ -14,11 +14,13 @@ async function ask<T>(body: object): Promise<T> {
   if (!r.ok) throw new Error(d.error ?? 'Something went wrong.');
   return d as T;
 }
-/** A photo made small enough to send. */
+/** A photo sharp enough for 4K and still small enough to send. */
 async function shrink(file: File) {
-  const picture = await createImageBitmap(file), k = Math.min(1, 1280 / Math.max(picture.width, picture.height)), c = document.createElement('canvas');
+  const picture = await createImageBitmap(file), k = Math.min(1, 2160 / Math.max(picture.width, picture.height)), c = document.createElement('canvas');
   c.width = Math.round(picture.width * k); c.height = Math.round(picture.height * k); c.getContext('2d')!.drawImage(picture, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.85);
+  let out = c.toDataURL('image/jpeg', 0.92);
+  for (const q of [0.82, 0.7, 0.55, 0.4]) if (out.length > 900_000) out = c.toDataURL('image/jpeg', q);
+  return out;
 }
 
 /** Real moving footage, bought by the second. Nothing is made without paid seconds. */
@@ -68,7 +70,7 @@ export function AiVideoPage({ bought }: { bought: boolean }) {
   });
   const left = wallet?.seconds ?? 0;
 
-  return <Page title="AI video" lead="Real moving footage for your films, from a photo or a description. Paid by the second; there is no free use.">
+  return <Page title="AI video" lead="Real moving footage in 4K for your films, from a photo or a description. Paid by the second; there is no free use.">
     {!proof().pass ? <p>Sign in with your email and phone to use AI video. <a href="#account">Your account</a></p> : !wallet ? <Problem>{error}</Problem> : <>
       {!wallet.ready ? <p>AI video is not on sale yet.</p> : <section>
         <h2>{left} seconds left</h2>
