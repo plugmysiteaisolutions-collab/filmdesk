@@ -21,15 +21,15 @@ export function StoriesPage() {
   const words = find.trim().toLowerCase(), reel = options?.formats.find((f) => f.id === 'reel');
   const list = useMemo(() => SECTORS.filter((s) => (words ? `${title(s)} ${story(s.id).for} ${s.job} ${s.group}`.toLowerCase().includes(words) : s.group === (group || groups[0]))).sort((a, b) => Number(!title(a).toLowerCase().includes(words)) - Number(!title(b).toLowerCase().includes(words))), [group, words]);
   const picked = list.find((s) => s.id === show) ?? list[0];
-  const pickSector = (id: string) => { setShow(id); scrollTo({ top: 0, behavior: 'smooth' }); };
-  return <Page title="Stories" lead="Watch one for your line of work, then make it yours.">
-    {picked && <Shown key={picked.id} sector={picked} />}
-    <div className="flow tight">
-      <h2>Other kinds of business</h2>
-      <input data-suggest="sector" type="search" className="find" aria-label={`Search ${SECTORS.length} sectors`} placeholder={`Search ${SECTORS.length} sectors: roofing, florist, law firm…`} value={find} onChange={(e) => setFind(e.target.value)} />
-      <div className="groups" role="group" aria-label="Groups">{groups.map((g) => <button key={g} type="button" className={`btn ${!words && g === (group || groups[0]) ? 'main' : 'plain'}`} onClick={() => { setGroup(g); setFind(''); setShow(''); }}>{g}</button>)}</div>
-      {!list.length ? <p>Nothing matches that. Try a shorter word.</p> : <ul className="stories storyrow">{list.map((s) => <li key={s.id}><button type="button" className="styletile" aria-pressed={s.id === picked?.id} onClick={() => pickSector(s.id)}>{reel && <Tile sector={s} format={reel} />}<b>{title(s)}</b></button></li>)}</ul>}
+  return <Page title="Stories" lead="Pick your line of work and watch its film.">
+    <div className="picker">
+      <div className="pickbar">
+        <input data-suggest="sector" type="search" className="find" aria-label={`Search ${SECTORS.length} sectors`} placeholder={`Search ${SECTORS.length} sectors: roofing, florist…`} value={find} onChange={(e) => setFind(e.target.value)} />
+        <div className="groups" role="group" aria-label="Groups">{groups.map((g) => <button key={g} type="button" className={`btn ${!words && g === (group || groups[0]) ? 'main' : 'plain'}`} onClick={() => { setGroup(g); setFind(''); setShow(''); }}>{g}</button>)}</div>
+      </div>
+      {!list.length ? <p>Nothing matches that. Try a shorter word.</p> : <ul className="picks">{list.map((s) => <li key={s.id}><button type="button" aria-pressed={s.id === picked?.id} onClick={() => setShow(s.id)}>{reel && <Tile sector={s} format={reel} />}<b>{title(s)}</b></button></li>)}</ul>}
     </div>
+    {picked && <Shown key={picked.id} sector={picked} />}
     <Evidence />
     <p className="hint">Example businesses are fictional. Marketing plans are our suggestions, not measured results.</p>
   </Page>;

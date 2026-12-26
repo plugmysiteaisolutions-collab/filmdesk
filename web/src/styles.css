@@ -83,3 +83,14 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:12px 10p
 
 .more>summary{cursor:pointer;font-weight:700;padding:14px 0}
 .more[open]>summary{margin-bottom:8px}
+/* Stories: the picker and the film it opens share one screen. */
+.page:has(.picker){gap:14px;padding-top:24px}.picker{display:grid;gap:8px;min-width:0}.picker>*{min-width:0}
+.pickbar{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:10px;align-items:center}
+.picks{list-style:none;margin:0;padding:4px;display:grid;grid-auto-flow:column;grid-auto-columns:max-content;gap:8px;overflow-x:auto}
+.picks button{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 14px 6px 6px;font:inherit;font-size:13px;color:inherit;cursor:pointer;text-align:left}
+.picks button[aria-pressed=true]{border-color:#ff6a45;box-shadow:0 0 0 2px #ff6a45}
+.picks .frame{width:34px;flex:none;border-radius:6px;outline:0;margin:0}.picks b{max-width:150px;line-height:1.25}
+.picker~.shown .sechead{margin-bottom:0}
+.picker~.shown .player .frame[style*="1080 / 1920"]{width:min(100%,calc(max(270px,100vh - 420px)*.5625))}
+.page:has(.picker) .head p{display:none}
+@media(max-width:700px){.pickbar{grid-template-columns:minmax(0,1fr)}.picker~.shown .player .frame[style*="1080 / 1920"]{width:min(100%,160px)}.page:has(.picker) .head{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.page:has(.picker){padding-top:26px}}
