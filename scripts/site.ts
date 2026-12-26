@@ -2,12 +2,16 @@ import { cpSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } fr
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { extraPages, head } from './pages.ts';
+import { frontPage } from './prerender.ts';
 
 /** Packs getfilmdesk.com for Vercel: the pages from `vite build --mode live`, and two small functions, for requests and for website checks. */
 const root = resolve(import.meta.dirname, '..'), out = join(root, '.vercel/output'), fns = ['lead', 'site', 'plan', 'unlock'].map((n) => join(out, `functions/api/${n}.func`));
 rmSync(out, { recursive: true, force: true }); for (const f of fns) mkdirSync(f, { recursive: true }); cpSync(join(root, 'web/live'), join(out, 'static'), { recursive: true }); renameSync(join(out, 'static/live.html'), join(out, 'static/index.html'));
 for (const [file, path, title] of [['index.html', '/', 'Filmdesk'], ['studio.html', '/studio', 'Filmdesk Studio']] as const) { const at = join(out, 'static', file); writeFileSync(at, readFileSync(at, 'utf8').replace('</head>', () => `${head(path, title)}</head>`)); }
 extraPages(join(out, 'static'));
+// Real words in the HTML for anything that does not run JavaScript. The app replaces them as soon as it starts.
+const words = { 'index.html': `${await frontPage()}<footer><span>Filmdesk</span><span>Made by <a href="https://plugmysite.com">PlugMySite</a></span><a href="/studio">Studio</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>`, 'studio.html': '<main><h1>Filmdesk Studio</h1><p>Make short business videos, memes and posts in your browser, scene by scene. Free for 14 days, no account.</p><p><a href="/">About Filmdesk</a></p></main>' };
+for (const [file, html] of Object.entries(words)) { const at = join(out, 'static', file), page = readFileSync(at, 'utf8'); if (!page.includes('<div id="root"></div>')) throw new Error(`${file} has no place for its words`); writeFileSync(at, page.replace('<div id="root"></div>', () => `<div id="root">${html}</div>`)); }
 for (const fn of fns) {
   await build({ entryPoints: [join(root, 'src/site/api.ts')], outfile: join(fn, 'index.mjs'), bundle: true, platform: 'node', target: 'node22', format: 'esm', minify: true, banner: { js: "import{createRequire}from'node:module';const require=createRequire(import.meta.url);" } });
   writeFileSync(join(fn, '.vc-config.json'), JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: false, maxDuration: 20 }));

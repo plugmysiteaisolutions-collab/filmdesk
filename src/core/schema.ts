@@ -20,7 +20,7 @@ export const Brand = z.object({
   proof: z.array(line(240)).max(20).default([]),
   avoid: line(300).default(''),
   colors: z.object({ ink: hex, paper: hex, primary: hex, accent: hex })
-    .default({ ink: '#0f172a', paper: '#f6f7f3', primary: '#0b543b', accent: '#a3e635' }),
+    .default({ ink: '#12131a', paper: '#f5f5f4', primary: '#15171a', accent: '#ff6a45' }),
   logo: z.string().default(''),
   /** Uploaded pictures of a website and of a product screen. Films show them in the laptop and on the monitor, with the note under the headline. */
   screens: z.object({ site: z.string().default(''), app: z.string().default(''), note: line(70).default('') }).default({ site: '', app: '', note: '' }),

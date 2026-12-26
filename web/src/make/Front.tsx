@@ -1,3 +1,4 @@
+import { FAQ } from '../../../src/core/faq.ts';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { Card, draftCard, TEMPLATES, template } from '../../../src/core/cards.ts';
 import { draftFilm } from '../../../src/core/draft.ts';
@@ -40,6 +41,7 @@ export function FrontPage() {
     <section id="examples" className="wall"><header><h2>Or have us finish it in 3D</h2><p>These businesses are made up. The scenes are real output from our 3D workshop.</p></header><ul>{DEMOS.map((d) => <li key={d.id}><a href={`#create-${d.id}`}><Clip id={d.id} label={`3D scene for ${d.make.name}`} /><b>{story(d.make.story).name}</b><small>{story(d.make.story).for}</small></a></li>)}</ul></section>
     <section id="prices" className="prices"><header><h2>Try the studio free for 14 days. 3D films have a price.</h2><p>Move the slider and we show the most complete film it covers.</p></header><BudgetSlider value={budget} onChange={setBudget} /><Packages best={forBudget(info, budget).pick.id} onPick={order} /></section>
     <Plans />
+    <section id="questions" className="questions"><header><h2>Questions people ask</h2></header>{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</section>
     <section className="how"><h2>What happens after you send a film</h2><ol><li><b>We draw your storyboard</b><p>One finished picture for each scene, sent by email. This part is free.</p></li><li><b>You say yes, or change it</b><p>Reply with what is off and we draw it again.</p></li><li><b>You pay, and we make it</b><p>A person checks the finished film before you get it.</p></li><li><b>You download it</b><p>In every shape you ordered, ready to post.</p></li></ol><button type="button" className="btn main" onClick={() => order()}>Send us a film</button></section>
     <Contact company={name} /></main>;
 }

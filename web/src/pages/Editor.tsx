@@ -3,6 +3,7 @@ import { STYLES, style as styleOf, styled, tighten } from '../../../src/core/sty
 import { type ApiError, backend, type Asset, type Brand, call, type Film, go, type Home, type Options, type RenderRow, type Reviewed, type Saved, secs, file, useAction, useData } from '../api.ts';
 import { Frame, Player } from '../Preview.tsx';
 import { ShareLink } from './Shared.tsx';
+import { SceneByScene } from './Scenes.tsx';
 import { Button, Field, Page, Pick, Problem, Waiting } from '../ui.tsx';
 
 type Scene = Film['scenes'][number];
@@ -12,7 +13,7 @@ const TAKES: Record<string, number> = { demo: 1, footage: 1, website: 1, dashboa
 
 export function EditorPage({ id, options }: { id: string; options: Options }) {
   const { data: brand } = useData<Brand>('/brand'), { data: home } = useData<Home>('/home'), assets = useData<Saved<Asset>[]>('/assets'), first = useData<Reviewed>(`/films/${id}`);
-  const [r, setR] = useState<Reviewed>(), [at, setAt] = useState(0), [fmt, setFmt] = useState(''), [saved, setSaved] = useState<'saved' | 'saving' | 'error'>('saved'), [ask, setAsk] = useState(''), { busy, error, run } = useAction(), [saveError, setSaveError] = useState('');
+  const [r, setR] = useState<Reviewed>(), [at, setAt] = useState(0), [fmt, setFmt] = useState(''), [saved, setSaved] = useState<'saved' | 'saving' | 'error'>('saved'), [ask, setAsk] = useState(''), { busy, error, run } = useAction(), [saveError, setSaveError] = useState(''), [view, setView] = useState<'all' | 'one'>('all');
   useEffect(() => { if (first.data) setR(first.data); }, [first.data]);
   // Saves half a second after the last change, one request at a time, always with the newest version number.
   const version = useRef(0), pending = useRef<Film | null>(null), timer = useRef(0), sending = useRef<Promise<void> | null>(null);
@@ -34,7 +35,9 @@ export function EditorPage({ id, options }: { id: string; options: Options }) {
   const notes = r.checks.filter((c) => !c.scene || film.scenes.some((x) => x.id === c.scene));
   return <Page title={film.title} lead={<span role="status">{saved === 'saving' ? 'Saving' : saved === 'saved' ? `Saved. ${film.scenes.length} scenes, ${secs(film)} seconds.` : ''}</span>} action={<><ShareLink id={id} before={flush} /><a className="btn plain" href={file(`/films/${id}/script.md`)} download="script.md">Script</a><a className="btn plain" href={file(`/films/${id}/subtitles.srt`)} download="subtitles.srt">Subtitles</a><Button kind="danger" onClick={() => { if (confirm(`Delete "${film.title}"? This cannot be undone.`)) void run('delete', async () => { clearTimeout(timer.current); pending.current = null; await call(`/films/${id}`, 'DELETE'); go('films'); }); }}>Delete</Button></>}>
     {saveError && <Problem>{saveError} <button type="button" className="link" onClick={() => location.reload()}>Reload the film</button></Problem>}
-    <div className="editor">
+    <div className="tabs" role="group" aria-label="How to edit"><button type="button" aria-pressed={view === 'all'} onClick={() => setView('all')}>Scene by scene</button><button type="button" aria-pressed={view === 'one'} onClick={() => setView('one')}>Preview and pictures</button></div>
+    {view === 'all' && <SceneByScene film={film} brand={brand} look={look} format={format} assets={assets.data} checks={r.checks} options={options} edit={edit} open={(n) => { setAt(n); setView('one'); scrollTo(0, 0); }} />}
+    {view === 'one' && <div className="editor">
       <section className="left"><Pick label="Shape" options={options.formats.filter((f) => film.brief.formats.includes(f.id))} value={format.id} onChange={setFmt} /><Player film={film} brand={look} format={format} assets={assets.data} scene={i} onScene={show} /></section>
       <section className="right"><ol className="strip" aria-label="Scenes">{film.scenes.map((x, n) => { const bad = r.checks.some((c) => c.scene === x.id && c.level === 'fix'); return <li key={x.id}><button type="button" aria-current={n === i || undefined} aria-label={`Scene ${n + 1}: ${x.role}${bad ? ', needs a fix' : ''}`} onClick={() => setAt(n)}><Frame scene={x} brand={look} format={format} /><span>{n + 1}. {x.role}{bad && <i className="dot" />}</span></button></li>; })}</ol>
         {r.checks.filter((c) => c.scene === s.id).map((c, n) => <p key={n} className={`note ${c.level}`}><b>{c.level === 'fix' ? 'Fix: ' : 'Better: '}</b>{c.text}</p>)}
@@ -48,7 +51,7 @@ export function EditorPage({ id, options }: { id: string; options: Options }) {
         {home?.ai.ready && <form className="inline" onSubmit={(e) => { e.preventDefault(); void run('ai', async () => { await flush(); const x = await call<Reviewed>(`/films/${id}/scenes/${s.id}`, 'POST', { request: ask }); version.current = x.film.version; setR(x); setAsk(''); }); }}><Field label="Ask AI to change this scene"><input value={ask} required maxLength={600} placeholder="Make it shorter and warmer" onChange={(e) => setAsk(e.target.value)} /></Field><Button type="submit" busy={busy === 'ai'}>Rewrite</Button></form>}
         <div className="acts"><Button disabled={i === 0} onClick={() => move(i - 1)}>Move earlier</Button><Button disabled={i === film.scenes.length - 1} onClick={() => move(i + 1)}>Move later</Button><Button disabled={film.scenes.length >= 24} onClick={() => { const list = [...film.scenes]; list.splice(i + 1, 0, { ...s, id: crypto.randomUUID?.() ?? `s${Date.now()}` }); edit({ scenes: list }); setAt(i + 1); }}>Copy scene</Button><Button kind="quiet" disabled={film.scenes.length === 1} onClick={() => { edit({ scenes: film.scenes.filter((_, n) => n !== i) }); setAt(Math.max(0, i - 1)); }}>Remove scene</Button></div><Problem>{error}</Problem>
       </section>
-    </div>
+    </div>}
     <section><h2>Style</h2>
       <ul className="films">{STYLES.map((x) => <li key={x.id}><button type="button" className="styletile" aria-pressed={film.style === x.id} onClick={() => edit({ style: x.id, ...(['bigtype', 'typed', 'assemble'].includes(x.id) ? { scenes: tighten(film.scenes) } : {}) })}><div className="thumb"><Frame scene={film.scenes[0]!} brand={styled(brand, { style: x.id, ownColors: film.ownColors })} format={format} assets={assets.data} label={`${x.name} style`} /></div><b>{x.name}</b><span className="dim">{x.about}</span></button></li>)}</ul>
       <div className="acts"><Button disabled={tighten(film.scenes).every((x, n) => x.seconds === film.scenes[n]!.seconds)} onClick={() => edit({ scenes: tighten(film.scenes) })}>Tighten timing</Button><span className="dim">Cuts each scene to the time it takes to read. Big type, Typed line and Assemble do this when you pick them.</span></div>
