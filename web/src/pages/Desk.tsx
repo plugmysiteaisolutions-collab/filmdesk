@@ -10,12 +10,13 @@ import { Frame } from '../Preview.tsx';
 import { Button, Field, Page, Problem, Waiting } from '../ui.tsx';
 import { CardStyles, CardView, saveAs } from './Cards.tsx';
 import { filmLink } from './Shared.tsx';
+import { PlanPanel } from './Plan.tsx';
 
 /** The first visit: four answers, and every page after this one is about their business. */
 function Welcome({ options, onDone }: { options: Options; onDone: () => void }) {
   const [b, set] = useState(() => { const d = readDraft().make; return Shape.parse({ name: d.name || 'x', what: d.what, website: /^https?:/.test(d.website) ? d.website : '', colors: d.colors, font: d.font }); }), [named, setNamed] = useState(!!readDraft().make.name), { busy, error, run } = useAction(), up = (x: Partial<Brand>) => set({ ...b, ...x });
   const seen = { ...b, name: named ? b.name || 'Your business' : 'Your business' }, card = useMemo(() => draftCard('take', seen), [b, named]), film = useMemo(() => draftFilm(seen, Brief.parse({ structure: 'local-intro', formats: ['reel'] })), [b, named]);
-  return <Page title="Make films, memes and posts for your business" lead="Tell the studio who you are. It is free, there is no account, and your work stays in this browser."><CardStyles /><div className="welcome">
+  return <Page title="Make films, memes and posts for your business" lead="Tell the studio who you are. It is free for 14 days, there is no account, and your work stays in this browser."><CardStyles /><div className="welcome">
     <form className="flow" onSubmit={(e) => { e.preventDefault(); void run('go', async () => { await call('/brand', 'PUT', b); onDone(); }); }}><Field label="Business name"><input required maxLength={80} autoComplete="organization" value={named ? b.name : ''} onChange={(e) => { setNamed(true); up({ name: e.target.value }); }} /></Field>
       <Field label="What do you sell?" hint="Separate with commas."><input required={b.industry === 'other'} maxLength={400} value={b.what} placeholder="Haircuts, Color, Bridal styling" onChange={(e) => up({ what: e.target.value })} /></Field><Field label="Trade"><select value={b.industry} onChange={(e) => up({ industry: e.target.value })}>{options.industries.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></Field>
       <fieldset className="swatches"><legend>Colors</legend>{THEMES.map((t) => <label key={t.id}><input type="radio" name="theme" checked={JSON.stringify(t.colors) === JSON.stringify(b.colors)} onChange={() => up({ colors: t.colors })} /><span><i style={{ background: `linear-gradient(120deg,${t.colors.primary} 0 58%,${t.colors.accent} 58% 82%,${t.colors.paper} 82%)` }} />{t.name}</span></label>)}</fieldset>
@@ -52,7 +53,7 @@ export function HelpPage({ about }: { about: string }) {
 
 export function SettingsPage() {
   const { busy, error, run } = useAction(), [note, setNote] = useState('');
-  return <Page title="Saving and help"><section><h2>Your work lives in this browser</h2><p>We cannot see it, and nothing is uploaded. If you clear this browser’s data, it is gone, so download a copy now and then. You can open the copy on another computer. Finished videos are not part of the copy, so download those on their own.</p><Problem>{error}</Problem>{note && <p className="note" role="status">{note}</p>}
+  return <Page title="Saving and help"><PlanPanel /><section><h2>Your work lives in this browser</h2><p>We cannot see it, and nothing is uploaded. If you clear this browser’s data, it is gone, so download a copy now and then. You can open the copy on another computer. Finished videos are not part of the copy, so download those on their own.</p><Problem>{error}</Problem>{note && <p className="note" role="status">{note}</p>}
     <div className="acts"><Button kind="main" busy={busy === 'out'} onClick={() => void run('out', async () => { saveAs(await backend.backup!(), `filmdesk-studio-${iso()}.json`); setNote('Your copy is in your downloads.'); })}>Download a copy</Button><label className="btn plain">{busy === 'in' ? 'Opening' : 'Open a copy'}<input type="file" className="hide" accept="application/json,.json" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && confirm('Open this copy? Items with the same name in this studio are replaced.')) void run('in', async () => { await backend.restore!(f); go('home'); location.reload(); }); }} /></label></div></section>
     <section><h2>What this studio does not do</h2><p>It does not post for you. It gives you the file, the words and a calendar, and you press post. Videos made here use the motion look. The 3D look is made by our team.</p><div><a className="btn plain" href="#help">Ask us something</a></div></section></Page>;
 }

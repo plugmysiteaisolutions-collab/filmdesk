@@ -1,4 +1,5 @@
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { needAccess } from '../trial.ts';
 import { Card, cardNotes, draftCard, SIZES, type Template, template, TONES } from '../../../src/core/cards.ts';
 import { Brand as Shape } from '../../../src/core/schema.ts';
 import { CARD_CSS, cardHtml, fitCard } from '../../../src/render/card.ts';
@@ -17,6 +18,7 @@ export const CardView = memo(function CardView({ card, brand, label }: { card: C
 const NOBODY = Shape.parse({ name: 'Your business' });
 /** The picture as a PNG file, drawn in this browser. */
 export async function cardPng(card: Card, brand: Brand, url: (id: string) => string): Promise<Blob> {
+  if (import.meta.env.MODE === 'live') needAccess();
   const { inline, Painter, toBlob } = await import('../local/raster.ts'), { w, h } = SIZES[card.size], picture = card.asset ? await fetch(url(card.asset)).then((r) => r.blob()).then((b) => inline(b, 1600)) : '', p = new Painter(w, h), c = document.createElement('canvas'); c.width = w; c.height = h;
   try { await p.show(cardHtml(card, brand, () => picture), CARD_CSS, fitCard); await p.paint(c.getContext('2d')!); return await toBlob(c, 'image/png'); } finally { p.close(); }
 }

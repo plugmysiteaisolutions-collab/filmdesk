@@ -1,0 +1,33 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+/** What search engines and shared links need, and the two pages a customer may want to read before writing to us. */
+export const SITE = 'https://getfilmdesk.com';
+const about = 'Make launch films, memes and posts for your business in your browser, free for 14 days. Or send us the draft and we finish it in 3D.';
+
+/** Tags for one page: its one true address, how it looks when shared, and what Google may show about it. */
+export function head(path: string, title: string, description = about) {
+  const url = `${SITE}${path}`, data = { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Filmdesk', url: SITE, description: about, applicationCategory: 'MultimediaApplication', operatingSystem: 'Web browser', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', description: '14-day free trial' }, publisher: { '@type': 'Organization', name: 'PlugMySite', url: 'https://plugmysite.com' } };
+  return [`<link rel="canonical" href="${url}">`, '<meta property="og:type" content="website">', '<meta property="og:site_name" content="Filmdesk">', `<meta property="og:url" content="${url}">`, `<meta property="og:image" content="${SITE}/og.jpg">`, '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">', '<meta name="twitter:card" content="summary_large_image">',
+    ...(path === '/' ? [`<script type="application/ld+json">${JSON.stringify(data)}</script>`] : [`<meta property="og:title" content="${title}">`, `<meta property="og:description" content="${description}">`])].join('');
+}
+
+const PAGES = {
+  privacy: { title: 'Privacy', body: `<p>Filmdesk is made by PlugMySite.</p>
+<h2>What stays on your computer</h2><p>Films, pictures, videos, clients and plans you make in the studio are kept in your own browser. They are not uploaded to us. Clearing your browser data removes them, so save a copy from Settings if you want to keep them.</p>
+<h2>What reaches us</h2><p>When you send a form, we receive what you typed: your name, email, phone and company if you add them, your message, and the words and colors of the film you ask about. We use it to reply and to make what you ordered. It goes to the same inbox as plugmysite.com.</p>
+<p>When you ask the studio to check a website, our server reads the public address you give.</p>
+<h2>Hosting</h2><p>The site is hosted by Vercel, which keeps ordinary server records such as your IP address. We do not use advertising or tracking cookies.</p>
+<h2>Your choices</h2><p>To see or delete what you sent us, write to us through the <a href="/#contact">contact form</a>. PlugMySite's full privacy policy is at <a href="https://plugmysite.com/privacy">plugmysite.com/privacy</a>.</p>` },
+  terms: { title: 'Terms', body: `<p>Filmdesk is made by PlugMySite.</p>
+<h2>The studio</h2><p>You can use it free for 14 days, without an account. After that, making videos and downloading pictures needs paid access. The price is shown before you pay. It is offered as it is, and it may change. Keep your own copies of anything you need.</p>
+<h2>Your content</h2><p>What you make is yours to use. You are responsible for having the right to every picture, video, name and logo you add, and for the truth of every claim in your films and posts.</p>
+<h2>Films we make for you</h2><p>Nothing is charged when you send a request. You see a storyboard first and pay only after you approve it. The price and payment terms are confirmed with you before you pay.</p>
+<h2>More</h2><p>PlugMySite's terms of service also apply to what you buy from us: <a href="https://plugmysite.com/terms">plugmysite.com/terms</a>. Questions: use the <a href="/#contact">contact form</a>.</p>` },
+};
+
+export function extraPages(dir: string) {
+  for (const [name, p] of Object.entries(PAGES)) writeFileSync(join(dir, `${name}.html`), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${p.title} | Filmdesk</title><meta name="description" content="${p.title} for Filmdesk, by PlugMySite.">${head(`/${name}`, `${p.title} | Filmdesk`, `${p.title} for Filmdesk, by PlugMySite.`)}<style>body{font:17px/1.6 system-ui,sans-serif;background:#eceef2;color:#12131a;max-width:680px;margin:0 auto;padding:48px 24px}h1{font-size:40px;margin:24px 0 8px}h2{font-size:21px;margin:32px 0 4px}a{color:#b02510}</style></head><body><a href="/">Filmdesk</a><main><h1>${p.title}</h1>${p.body}</main></body></html>`);
+  writeFileSync(join(dir, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE}/sitemap.xml\n`);
+  writeFileSync(join(dir, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/studio', '/privacy', '/terms'].map((p) => `<url><loc>${SITE}${p}</loc></url>`).join('')}</urlset>\n`);
+}
