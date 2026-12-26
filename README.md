@@ -1,4 +1,8 @@
-# Plug Studio
+# Filmdesk
+
+Marketing films for businesses. Customers build and order their own launch film at `/make`. **Plug Studio**, the private side in the same app, is where you write, check, render and sell.
+
+## Plug Studio
 
 A growth platform for a company that sells business solutions, from a first website to enterprise systems. It checks what a client needs, writes the growth plan, runs the campaign, and makes the films.
 
