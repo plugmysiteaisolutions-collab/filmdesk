@@ -20,7 +20,7 @@ export class Autopilot {
   constructor(private studio: Studio) {}
   private get store() { return this.studio.store; }
   /** Looks for work every two seconds. Rendering and AI writing do the slow part elsewhere. */
-  begin() { this.timer ??= setInterval(() => void this.beat(), 2000); this.timer.unref(); }
+  begin() { this.timer ??= setInterval(() => void this.beat(), 2000); (this.timer as { unref?(): void }).unref?.(); }
   end() { clearInterval(this.timer); this.timer = undefined; }
   async beat(now = new Date()) {
     await Promise.all(this.store.workspaces().flatMap(({ id: ws }) => {

@@ -1,0 +1,19 @@
+import { cpSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { build } from 'esbuild';
+
+/** Packs getfilmdesk.com for Vercel: the pages from `vite build --mode live`, and two small functions, for requests and for website checks. */
+const root = resolve(import.meta.dirname, '..'), out = join(root, '.vercel/output'), fns = ['lead', 'site'].map((n) => join(out, `functions/api/${n}.func`));
+rmSync(out, { recursive: true, force: true }); for (const f of fns) mkdirSync(f, { recursive: true }); cpSync(join(root, 'web/live'), join(out, 'static'), { recursive: true }); renameSync(join(out, 'static/live.html'), join(out, 'static/index.html'));
+for (const fn of fns) {
+  await build({ entryPoints: [join(root, 'src/site/api.ts')], outfile: join(fn, 'index.mjs'), bundle: true, platform: 'node', target: 'node22', format: 'esm', minify: true, banner: { js: "import{createRequire}from'node:module';const require=createRequire(import.meta.url);" } });
+  writeFileSync(join(fn, '.vc-config.json'), JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: false, maxDuration: 20 }));
+}
+const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+writeFileSync(join(out, 'config.json'), JSON.stringify({ version: 3, routes: [
+  { src: '/(.*)', headers: { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Content-Security-Policy': csp, 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' }, continue: true },
+  { src: '/assets/(.*)', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
+  { src: '/make/?', status: 308, headers: { Location: '/' } }, { handle: 'filesystem' }, { src: '/(.*)', status: 404, dest: '/404.html' }],
+  overrides: { 'studio.html': { path: 'studio', contentType: 'text/html; charset=utf-8' } } }, null, 1));
+writeFileSync(join(out, 'static/404.html'), '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Not found | Filmdesk</title><style>body{font:17px/1.5 system-ui;background:#eceef2;color:#12131a;margin:18vh auto;max-width:560px;padding:0 24px}a{color:#b02510}</style><h1>There is nothing here</h1><p><a href="/">Go to the Filmdesk front page</a></p></html>');
+console.log('Ready in .vercel/output');

@@ -52,7 +52,7 @@ export function draftFilm(brand: Brand, brief: Brief): Film {
 }
 
 const CHANNEL_FORMAT: Record<Post['channel'], string> = {
-  instagram: 'reel', tiktok: 'tiktok', youtube: 'short', facebook: 'feed', linkedin: 'linkedin', google: 'google', website: 'website', email: 'square', whatsapp: 'story', 'in-store': 'screen',
+  x: 'x', instagram: 'reel', tiktok: 'tiktok', youtube: 'short', facebook: 'feed', linkedin: 'linkedin', google: 'google', website: 'website', email: 'square', whatsapp: 'story', 'in-store': 'screen',
 };
 export const formatFor = (c: Post['channel']) => CHANNEL_FORMAT[c];
 
