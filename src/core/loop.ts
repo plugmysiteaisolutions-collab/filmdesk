@@ -22,6 +22,6 @@ export const LOOPS: Record<string, Lines> = {
   stay: ['Two days off. *Nowhere booked.*', 'Where still *has a room?*', 'Scroll all night? *No.*', 'Ask the *place itself.*', 'Room held. *What is nearby?*'],
   moving: ['Keys due Friday. *Boxes everywhere.*', 'Who can *move it in time?*', 'Three friends and a van? *No.*', 'A crew with *a set date.*', 'Booked. *Did anyone label the boxes?*'],
 };
-/** The track designs. A story keeps the same one unless someone picks another. */
+/** The looks for a story loop. A story keeps the same one unless someone picks another. */
 export const LOOP_STYLES = ['loop', 'loop-steps', 'loop-chapters'] as const;
 export const LOOP_WHY: Record<string, string> = { Stakes: 'Someone, something to lose, and a clock.', 'Big question': 'What the viewer now wants answered.', 'Head fake': 'The expected answer, then the real one.', 'Re-hook': 'Close one question and open the next.' };

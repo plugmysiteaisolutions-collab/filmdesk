@@ -1,7 +1,7 @@
 import { LOOP_STYLES } from '../src/core/loop.ts';
 import { Make, makeFilm, SECTORS, STORIES, THEMES } from '../src/core/shop.ts';
 import { styled } from '../src/core/styles.ts';
-import { PLUGMYSITE, PLUGMYSITE_LOOP } from '../src/core/plugmysite.ts';
+import { PLUGMYSITE, PLUGMYSITE_STORIES } from '../src/core/plugmysite.ts';
 import { format } from '../src/core/formats.ts';
 import { describe, expect, it } from 'vitest';
 import { analyse, parseResultsCsv, type Row } from '../src/core/analysis.ts';
@@ -52,21 +52,16 @@ describe('stage', () => {
 });
 
 describe('story loop', () => {
-  it('draws the track on every scene of the PlugMySite film, at the right step', () => {
-    const film = Film.parse(PLUGMYSITE_LOOP), look = styled(Brand.parse(PLUGMYSITE), film);
-    const at = film.scenes.map((s) => /data-rail="(\d)"/.exec(sceneHtml(s, look, format('reel'), () => ''))?.[1]);
-    expect(at).toEqual(['0', '1', '2', '2', '3', '3', '3']);
-  });
-  it('leaves other styles without it', () => { const film = Film.parse({ ...PLUGMYSITE_LOOP, style: 'glow' }); expect(sceneHtml(film.scenes[0]!, styled(Brand.parse(PLUGMYSITE), film), format('reel'), () => '')).not.toContain('data-rail'); });
+  it('shows only the film, with no step names or line on it', () => { for (const data of PLUGMYSITE_STORIES) for (const style of LOOP_STYLES) { const film = Film.parse({ ...data, style }), look = styled(Brand.parse(PLUGMYSITE), film); for (const s of film.scenes) { const html = sceneHtml(s, look, format('reel'), () => ''); expect(html, s.id).not.toMatch(/rail|Stakes|Re-hook|Twist|Head fake|Big question/); } } });
 });
 
 describe('story loop for every sector', () => {
-  it('gives each one a loop film with a track design and words that fit', () => {
+  it('gives each one a loop film with a look and words that fit', () => {
     for (const sector of SECTORS) {
       const film = makeFilm(Make.parse({ story: sector.id, name: 'Sample Co', colors: THEMES[0]!.colors, font: 'inter', length: 'loop' }));
       expect(film.style.startsWith('loop'), sector.id).toBe(true);
       expect(film.scenes.map((s) => s.role).slice(0, 5), sector.id).toEqual(['Stakes', 'Big question', 'Head fake', 'Head fake', 'Re-hook']);
     }
   });
-  it('uses every track design', () => { expect(new Set(STORIES.map((s) => makeFilm(Make.parse({ story: s.id, name: 'Sample Co', colors: THEMES[0]!.colors, font: 'inter', length: 'loop' })).style))).toEqual(new Set(LOOP_STYLES)); });
+  it('uses every look', () => { expect(new Set(STORIES.map((s) => makeFilm(Make.parse({ story: s.id, name: 'Sample Co', colors: THEMES[0]!.colors, font: 'inter', length: 'loop' })).style))).toEqual(new Set(LOOP_STYLES)); });
 });
