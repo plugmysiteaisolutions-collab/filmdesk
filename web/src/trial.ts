@@ -11,9 +11,10 @@ function read(): Kept { try { const k = JSON.parse(localStorage.getItem(KEY) ?? 
 function write(k: Kept) { held = k; try { localStorage.setItem(KEY, JSON.stringify(k)); } catch { /* Kept for this visit only. */ } return k; }
 export function access() {
   const k = read(), live = !!k.until && k.until > Date.now();
-  if (!k.signin) { const paid = live, left = daysLeft(k.started); return { paid, until: k.until ?? 0, left, open: paid || left > 0, email: '', phone: '' }; }
+  if (!k.signin) { const paid = live, left = daysLeft(k.started); return { paid, until: k.until ?? 0, left, open: paid || left > 0, email: '', phone: '', again: false }; }
   const paid = live && k.kind !== 'trial', left = live ? Math.ceil((k.until! - Date.now()) / 864e5) : 0;
-  return { paid, until: k.until ?? 0, left, open: live, email: k.email ?? '', phone: k.phone ?? '' };
+  // No pass at all says nothing about the trial: this browser has to sign in again.
+  return { paid, until: k.until ?? 0, left, open: live, email: k.email ?? '', phone: k.phone ?? '', again: !live && !k.pass };
 }
 /** What this browser can show the server to prove who it is. */
 export const proof = () => { const k = read(); return { pass: k.pass ?? '', code: k.code ?? '' }; };
@@ -51,6 +52,10 @@ export async function confirmCode(email: string, phone: string, code: string): P
 export function signOut() {
   const { started, signin } = read(); write({ started, signin }); location.reload();
 }
+/** When the pass itself says it runs out. 0 if it cannot be read. */
+export function passEnds(pass: string) {
+  try { const exp = (JSON.parse(atob(pass.split('.')[1]!.replaceAll('-', '+').replaceAll('_', '/'))) as { exp?: number }).exp; return typeof exp === 'number' ? exp : 0; } catch { return 0; }
+}
 /** Runs before the studio starts. Checks what is kept with the server, and says whether to open the studio. */
 export async function arrive(): Promise<{ state: 'open' } | { state: 'signup' | 'over' | 'offline'; payUrl: string }> {
   // A sign-up finished on PlugMySite's page arrives after the #. It never replaces an open studio's own pass.
@@ -64,8 +69,11 @@ export async function arrive(): Promise<{ state: 'open' } | { state: 'signup' | 
   if (kept.pass) {
     const d = await check({ pass: kept.pass }).catch(() => null);
     if (d?.until) write({ ...read(), until: d.until, email: d.email, kind: d.kind });
-    else if (d?.status === 403 && (kept.kind !== 'paid' || !kept.code)) write({ ...read(), until: 0 });
+    // Refused but not run out: an older kind of pass. Forget it, so it is not mistaken for an ended trial.
+    else if (d?.status === 403 && (kept.kind !== 'paid' || !kept.code)) write({ ...read(), until: 0, kind: undefined, pass: passEnds(kept.pass) > Date.now() ? undefined : kept.pass });
   }
   if (access().open) return { state: 'open' };
-  return { state: o.signin === undefined ? 'offline' : read().pass ? 'over' : 'signup', payUrl: o.payUrl };
+  // Only a pass whose own time has passed means the trial is over. One that could not be checked means try again.
+  const { pass } = read();
+  return { state: o.signin === undefined || (pass && passEnds(pass) > Date.now()) ? 'offline' : pass ? 'over' : 'signup', payUrl: o.payUrl };
 }
