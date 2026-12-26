@@ -5,6 +5,8 @@ import { checkSite } from '../core/sitecheck.ts';
 import { codeEnds, readPass } from './access.ts';
 import { suggest } from './suggest.ts';
 import { sendFile, video } from './video.ts';
+import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
+import { publish, ready, who as whoIs } from './publish.ts';
 
 /** What getfilmdesk.com does on a server: pass requests and trial sign-ups to the team, check access, and read a website a visitor names. */
 export const CRM = process.env.LEAD_URL || 'https://plugmysite.com/api/contact';
@@ -16,7 +18,7 @@ const KIND = { order: 'Film order', plan: 'Monthly plan', film: 'Make this film'
 export class Pace { private seen = new Map<string, number[]>(); constructor(private max: number, private ms: number) {}
   over(who: string, now = Date.now()) { if (this.seen.size > 2000) for (const [k, v] of this.seen) if (now - v.at(-1)! > this.ms) this.seen.delete(k); const list = (this.seen.get(who) ?? []).filter((t) => now - t < this.ms); if (list.length >= this.max) return true; this.seen.set(who, [...list, now]); return false; } }
 
-type Answer = { status: number; body: object };
+export type Answer = { status: number; body: object };
 const no = (status: number, error: string): Answer => ({ status, body: { error } });
 export async function lead(data: unknown, send: typeof fetch = fetch): Promise<Answer> {
   const ok = LeadAsk.safeParse(data); if (!ok.success) return no(400, [...new Set(ok.error.issues.map((i) => i.message))].join('. ')); const l = ok.data, code = `FD-${randomBytes(4).toString('hex').slice(0, 6).toUpperCase()}`;
@@ -72,7 +74,21 @@ export async function start(data: unknown, env: Record<string, string | undefine
   } catch (e) { console.error('Sign-up could not be reached:', (e as Error).name); return failed; }
 }
 
-const slow = { start: new Pace(5, 60_000), lead: new Pace(4, 60_000), site: new Pace(10, 60_000), suggest: new Pace(12, 60_000), video: new Pace(40, 60_000), unlock: new Pace(8, 60_000) };
+/** Lets a paid customer's browser put one video straight into our storage, under their own folder. */
+export async function upload(data: unknown, env: Record<string, string | undefined> = process.env): Promise<Answer> {
+  if (!ready(env)) return no(503, 'Automatic posting is not set up yet.');
+  try {
+    const body = await handleUpload({ body: data as HandleUploadBody, request: new Request('http://localhost/api/upload'), token: env.BLOB_READ_WRITE_TOKEN,
+      onBeforeGenerateToken: async (pathname, payload) => {
+        const me = whoIs(JSON.parse(payload ?? '{}'), env);
+        if (!('profile' in me) || !pathname.startsWith(`post/${me.profile}/`)) throw new Error('not allowed');
+        return { allowedContentTypes: ['video/mp4'], maximumSizeInBytes: 250 * 1024 * 1024, addRandomSuffix: true };
+      } });
+    return { status: 200, body };
+  } catch { return no(400, 'That file could not be uploaded.'); }
+}
+
+const slow = { publish: new Pace(40, 60_000), start: new Pace(5, 60_000), lead: new Pace(4, 60_000), site: new Pace(10, 60_000), suggest: new Pace(12, 60_000), video: new Pace(40, 60_000), unlock: new Pace(8, 60_000) };
 const read = (req: IncomingMessage, most = 20_000) => new Promise<string>((ok, fail) => { let s = ''; req.setEncoding('utf8'); req.on('data', (d: string) => { s += d; if (s.length > most) { fail(new Error('large')); req.destroy(); } }); req.on('end', () => ok(s)); req.on('error', fail); });
 /** Answers /api/start, /api/lead, /api/site, /api/plan and /api/unlock. */
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
@@ -99,6 +115,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.video.over(who)) return say(no(429, 'Please wait a minute and try again.'));
     let data: unknown; try { data = JSON.parse(await read(req, 950_000)); } catch { return say(no(400, 'That request could not be read.')); }
     const answer = await video(data); return 'file' in answer ? sendFile(res, answer.file) : say(answer);
+  }
+  if ((at.pathname === '/api/publish' || at.pathname === '/api/upload') && req.method === 'POST') {
+    if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.publish.over(who)) return say(no(429, 'Please wait a minute and try again.'));
+    let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); }
+    return say(at.pathname === '/api/upload' ? await upload(data) : await publish(data));
   }
   if (at.pathname === '/api/plan' && req.method === 'GET') return say(plan());
   if (at.pathname === '/api/site' && req.method === 'GET') { if (slow.site.over(who)) return say(no(429, 'Please wait a minute and try again.')); return say(await site(at.searchParams.get('url') ?? '')); }
