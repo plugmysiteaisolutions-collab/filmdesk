@@ -5,15 +5,15 @@ import { daysLeft, TRIAL_OVER } from '../../src/core/trial.ts';
  * The studio runs in the browser, so this stops ordinary use after the trial, not someone rewriting the program.
  */
 const KEY = 'filmdesk.access';
-type Kept = { started: number; code?: string; until?: number; pass?: string; email?: string; kind?: 'trial' | 'paid'; signin?: string };
+type Kept = { started: number; code?: string; until?: number; pass?: string; email?: string; phone?: string; kind?: 'trial' | 'paid'; signin?: string };
 let held: Kept | null = null;
 function read(): Kept { try { const k = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Kept | null; if (k?.started) return (held = k); } catch { /* Storage is off. */ } return held ?? write({ started: Date.now() }); }
 function write(k: Kept) { held = k; try { localStorage.setItem(KEY, JSON.stringify(k)); } catch { /* Kept for this visit only. */ } return k; }
 export function access() {
   const k = read(), live = !!k.until && k.until > Date.now();
-  if (!k.signin) { const paid = live, left = daysLeft(k.started); return { paid, until: k.until ?? 0, left, open: paid || left > 0, email: '' }; }
+  if (!k.signin) { const paid = live, left = daysLeft(k.started); return { paid, until: k.until ?? 0, left, open: paid || left > 0, email: '', phone: '' }; }
   const paid = live && k.kind !== 'trial', left = live ? Math.ceil((k.until! - Date.now()) / 864e5) : 0;
-  return { paid, until: k.until ?? 0, left, open: live, email: k.email ?? '' };
+  return { paid, until: k.until ?? 0, left, open: live, email: k.email ?? '', phone: k.phone ?? '' };
 }
 /** Stops anything that needs a plan. */
 export function needAccess() { if (!access().open) throw new Error(TRIAL_OVER); }
@@ -34,8 +34,12 @@ export async function signUp(email: string, phone: string, contact_ok: boolean):
   const r = await fetch('/api/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, phone, contact_ok }) }).catch(() => null);
   const d = (await r?.json().catch(() => null)) as { pass?: string; error?: string } | null;
   if (!d?.pass) return { ok: false, over: r?.status === 402, error: d?.error ?? 'We could not reach the site. Check your connection and try again.' };
-  write({ ...read(), pass: d.pass, until: 0, kind: undefined });
+  write({ ...read(), pass: d.pass, phone, until: 0, kind: undefined });
   return { ok: true };
+}
+/** Forgets who is here. Films stay in the browser. */
+export function signOut() {
+  const { started, signin } = read(); write({ started, signin }); location.reload();
 }
 /** Runs before the studio starts. Checks what is kept with the server, and says whether to open the studio. */
 export async function arrive(): Promise<{ state: 'open' } | { state: 'signup' | 'over' | 'offline'; payUrl: string }> {

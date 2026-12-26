@@ -4,7 +4,7 @@ import { call, go, type Saved, type Film, useAction } from '../api.ts';
 import { Button, Page, Problem } from '../ui.tsx';
 import { Workflows } from './Workflows.tsx';
 
-/** The six stories from the customer site, shown scene by scene, ready to make with your own company. */
+/** The stories from the customer site, shown scene by scene, ready to make with your own company. */
 export function StoriesPage() {
   const [show, setShow] = useState('marrowlane'), { busy, error, run } = useAction();
   const picked = DEMOS.find((d) => d.id === show) ?? DEMOS[0]!, scenes = makeFilm(picked.make).scenes, picture = (id: string, n: number) => `${import.meta.env.BASE_URL}demo/${id}/${n}.jpg`;
