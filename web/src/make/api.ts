@@ -33,7 +33,9 @@ const live = {
 export const site: typeof live = SHOWING ? local : live;
 export const InfoContext = createContext<Info>(null!);
 export const useInfo = () => useContext(InfoContext);
-export const demo = (id: string, file: string) => `${import.meta.env.BASE_URL}demo/${id}/${file}`;
+/** The one-page copy from `npm run show` carries its pictures inside the page. */
+const packed = (globalThis as { DEMO?: Record<string, string> }).DEMO;
+export const demo = (id: string, file: string) => packed?.[`${id}/${file}`] ?? `${import.meta.env.BASE_URL}demo/${id}/${file}`;
 export const money = (n: number) => `$${n.toLocaleString('en-US')}`;
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
