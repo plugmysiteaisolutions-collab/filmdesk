@@ -1,3 +1,4 @@
+import { VOICE_IDS } from '../core/voice.ts';
 import { randomUUID } from 'node:crypto';
 import { STORIES, storyFilm } from '../core/shop.ts';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -30,7 +31,7 @@ export type Keep = Omit<Store, 'db'>;
 export class UserError extends Error { constructor(message: string, readonly status: 400 | 402 | 404 | 409 | 429 = 400) { super(message); } }
 
 export type Asset = { name: string; type: string; ext: string; size: number };
-export const RenderAsk = z.object({ filmId: z.string(), format: z.string(), look: z.enum(LOOKS).default('3d'), quality: z.enum(['storyboard', 'draft', 'final', '4k']).default('draft'), music: z.boolean().default(true), sound: z.boolean().default(false) });
+export const RenderAsk = z.object({ filmId: z.string(), format: z.string(), look: z.enum(LOOKS).default('3d'), quality: z.enum(['storyboard', 'draft', 'final', '4k']).default('draft'), music: z.boolean().default(true), sound: z.boolean().default(false), voice: z.enum(['', ...VOICE_IDS]).default('') });
 export type RenderAsk = z.infer<typeof RenderAsk>;
 export type Render = RenderAsk & { title: string; status: 'waiting' | 'running' | 'done' | 'failed' | 'stopped'; done: number; total: number; note: string; left?: number; tries?: number; files: string[]; created: string; film: Film; brand: Brand };
 export type Renderer = { start(ws: string, id: string): void; stop(ws: string, id: string): void; close(): Promise<void>; has3d: boolean };

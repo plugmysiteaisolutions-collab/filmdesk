@@ -17,6 +17,7 @@ const PAGES = {
   privacy: { title: 'Privacy', body: `<p>Filmdesk is made by PlugMySite.</p>
 <h2>What stays on your computer</h2><p>Films, pictures, videos, clients and plans you make in the studio are kept in your own browser. They are not uploaded to us. Clearing your browser data removes them, so save a copy from Settings if you want to keep them.</p>
 <h2>What reaches us</h2><p>When you send a form, we receive what you typed: your name, email, phone and company if you add them, your message, and the words and colors of the film you ask about. We use it to reply and to make what you ordered. It goes to the same inbox as plugmysite.com.</p>
+<p>If you add a voiceover, your browser downloads the voice from Hugging Face the first time. Your words are not sent there.</p>
 <p>When you ask the studio to check a website, our server reads the public address you give.</p>
 <h2>Hosting</h2><p>The site is hosted by Vercel, which keeps ordinary server records such as your IP address. We do not use advertising or tracking cookies.</p>
 <h2>Your choices</h2><p>To see or delete what you sent us, write to us through the <a href="/#contact">contact form</a>. PlugMySite's full privacy policy is at <a href="https://plugmysite.com/privacy">plugmysite.com/privacy</a>.</p>` },

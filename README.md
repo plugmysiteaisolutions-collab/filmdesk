@@ -179,3 +179,7 @@ On your own computer you can run your own video scripts as steps, with a stop fo
 ```
 
 It answers only on `localhost`, only to the first workspace, and the web can start, approve and stop a run but never write a command. It is not offered to assistants over MCP. `data/` is not committed.
+
+## Voiceover
+
+The voice is [Kokoro](https://github.com/hexgrad/kokoro) (model and voices, Apache 2.0), run with Transformers.js (Apache 2.0). Pronunciation comes from the CMU Pronouncing Dictionary (BSD). eSpeak (GPL) is deliberately not used. The model, about 90 MB, is downloaded from Hugging Face the first time.
