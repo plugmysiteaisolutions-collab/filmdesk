@@ -53,6 +53,9 @@ export function signOut() {
 }
 /** Runs before the studio starts. Checks what is kept with the server, and says whether to open the studio. */
 export async function arrive(): Promise<{ state: 'open' } | { state: 'signup' | 'over' | 'offline'; payUrl: string }> {
+  // A sign-up finished on PlugMySite's page arrives after the #. It never replaces an open studio's own pass.
+  const handed = /^#pass=(FDP\.[\w-]+\.[\w-]+)$/.exec(location.hash)?.[1];
+  if (handed) { history.replaceState(null, '', location.pathname + location.search); if (!read().pass || !access().open) write({ ...read(), pass: handed, until: 0, kind: undefined }); }
   const o = await offer(), kept = read();
   // No answer from the site: trust a pass that has not run out, and otherwise wait.
   const signin = o.signin ?? kept.signin ?? '';
