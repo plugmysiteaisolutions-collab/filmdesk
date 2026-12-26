@@ -28,7 +28,7 @@ export function AutopilotPage({ options }: { options: Options }) {
   if (!data) return <Page title="Autopilot"><Waiting error={error} /></Page>;
   const { runs, weekly: w } = data, now = runs.filter((r) => r.status !== 'done' && r.status !== 'stopped'), old = runs.filter((r) => r.status === 'done' || r.status === 'stopped'), next = w && w.topics[w.next % w.topics.length];
   return <Page title="Autopilot" lead="One idea in. Script, storyboard, video, captions and calendar out. You approve the storyboard." action={<><a className="btn plain" href="#films/stories">Stories, scene by scene</a><a className="btn main" href="#autopilot/new">New run</a></>}>
-    {!runs.length && <div className="empty"><h2>Make your first film</h2><p>Choose who it is for and what you offer them. The studio writes it, checks it, draws a storyboard and stops for your OK before it makes the video.</p><a className="btn main" href="#autopilot/new">Start a run</a></div>}
+    {!runs.length && <Example />}
     {now.length > 0 && <section className="runs" aria-label="In progress">{now.map((r) => <article key={r.id} className={`run ${r.status}`}><header><div><h2><a href={`#autopilot/${r.id}`}>{r.name}</a></h2><p>{options.sizes[r.ask.size].name}. {names(options, r.ask.solutions)}</p></div>{r.status === 'review' ? <a className="btn main" href={`#autopilot/${r.id}`}>{r.step === 'check' ? 'Fix the script' : 'Review the storyboard'}</a> : r.status === 'failed' ? <Button onClick={() => void act.run(r.id, async () => { await call(`/runs/${r.id}/retry`, 'POST', {}); await load(); })}>Try again</Button> : null}</header><Track run={r} />{live(r) ? <Progress run={r} /> : r.status === 'failed' && <Problem>{r.note}</Problem>}</article>)}<Problem>{act.error}</Problem></section>}
     <section className="invite"><div><h2>{w?.on ? `Every ${DAYS[w.weekday]} at ${hour(w.hour)}` : 'Run it every week'}</h2><p>{w?.on && next ? <>A new film starts by itself. Next: {names(options, next.solutions)} for {options.sizes[next.size].name.toLowerCase()} on {new Date(w.upcoming).toLocaleDateString([], { month: 'short', day: 'numeric' })}.</> : 'Give it a list of topics. It starts one a week and waits for your OK each time.'}</p>{w?.note && <p className="late">{w.note}</p>}</div><Button onClick={() => setEdit(true)}>{w?.on ? 'Change' : 'Set it up'}</Button></section>
     <Blueprints options={options} list={data.blueprints} reload={load} />
@@ -36,6 +36,19 @@ export function AutopilotPage({ options }: { options: Options }) {
     {!backend.live && <Tools hook={data.hook} reload={load} />}
     {edit && <Dialog title="Weekly film" onClose={() => setEdit(false)}><WeeklyForm options={options} value={w ?? data.starter} onSaved={async () => { await load(); setEdit(false); }} /></Dialog>}
   </Page>;
+}
+
+/** What one run gives you, shown with a finished example. */
+function Example() {
+  const at = (f: string) => `${import.meta.env.BASE_URL}demo/northgate/${f}`, step = (n: number, title: string) => <h3><i aria-hidden="true">{n}</i>{title}</h3>;
+  return <section className="example" aria-label="What a run makes"><header><div><h2>One run, start to finish</h2><p className="dim">Example: Northgate Supply, a made-up company.</p></div><a className="btn main" href="#autopilot/new">Make yours</a></header>
+    <ol>
+      <li>{step(1, 'You pick')}<p className="chosen"><span>Small business</span><span>Business website</span></p></li>
+      <li className="wide">{step(2, 'It draws every scene')}<div className="strip" tabIndex={0} aria-label="Example storyboard">{[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <img key={n} src={at(`${n}.jpg`)} alt={`Scene ${n}`} width={540} height={960} loading="lazy" />)}</div></li>
+      <li>{step(3, 'You OK it')}<p>Change any words first.</p></li>
+      <li>{step(4, 'You get the video')}<video src={at('clip.mp4')} poster={at('1.jpg')} muted loop playsInline autoPlay controls /></li>
+      <li>{step(5, 'And the plan')}<p>Captions, posts on your calendar, a page, emails and ads.</p></li>
+    </ol></section>;
 }
 
 function Blueprints({ options, list, reload }: { options: Options; list: Saved<Blueprint>[]; reload: () => Promise<void> }) {

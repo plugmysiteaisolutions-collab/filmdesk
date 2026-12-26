@@ -5,12 +5,19 @@ import { Brand as Shape } from '../../../src/core/schema.ts';
 import { CARD_CSS, cardHtml, fitCard } from '../../../src/render/card.ts';
 import { type Asset, type Brand, call, CHANNELS, file, go, iso, type Options, type Post, type Saved, useAction, useData } from '../api.ts';
 import { Pictures } from '../Preview.tsx';
+import { Photo } from '../../../src/core/picture.ts';
+import { prepared } from '../picture.ts';
+import { PhotoPanel, TextPanel, DragWords } from './CardTools.tsx';
 import { Button, copy, Field, Page, Pick, Problem, Waiting } from '../ui.tsx';
 
 export const CardStyles = () => <style>{CARD_CSS}</style>;
 /** A card drawn at its real size and scaled down to the space it has. */
 export const CardView = memo(function CardView({ card, brand, label }: { card: Card; brand: Brand; label?: string }) {
-  const box = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), [w, setW] = useState(0), src = useContext(Pictures), size = SIZES[card.size], html = useMemo(() => cardHtml(card, brand, src), [card, brand, src]);
+  const box = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), [w, setW] = useState(0), src = useContext(Pictures), size = SIZES[card.size];
+  // Turned, flipped and colored copies are made once and reused while other things change.
+  const p = card.photo, ids = [card.asset, card.asset2].filter(Boolean), edited = p.turn || p.flip || p.bright || p.contrast || p.color || p.warmth || p.shadows || p.vignette, key = edited ? JSON.stringify([ids, p]) : '', [ready, setReady] = useState<{ key: string; urls: Record<string, string> }>({ key: '', urls: {} });
+  useEffect(() => { if (!key) return; let live = true; const wait = setTimeout(() => void Promise.all(ids.map(async (id) => [id, await prepared(src(id), p, 1200)] as const)).then((all) => { if (live) setReady({ key, urls: Object.fromEntries(all) }); }, () => {}), 90); return () => { live = false; clearTimeout(wait); }; }, [key, src]);
+  const html = useMemo(() => cardHtml(card, brand, (id) => (edited && ready.urls[id]) || src(id)), [card, brand, src, ready]);
   useLayoutEffect(() => { const el = box.current!, o = new ResizeObserver(() => setW(el.clientWidth)); o.observe(el); setW(el.clientWidth); return () => o.disconnect(); }, []);
   useLayoutEffect(() => { const el = inner.current!; el.innerHTML = html; fitCard(el); let live = true; void document.fonts.ready.then(() => { if (live) fitCard(el); }); return () => { live = false; }; }, [html]);
   return <div ref={box} className="frame cardview" role="img" aria-label={label ?? `Preview: ${card.lines.filter(Boolean).join('. ').replaceAll('*', '')}`} style={{ aspectRatio: `${size.w} / ${size.h}` }}><div ref={inner} aria-hidden="true" style={{ width: size.w, height: size.h, transform: `scale(${w / size.w})`, transformOrigin: '0 0' }} /></div>;
@@ -19,8 +26,8 @@ const NOBODY = Shape.parse({ name: 'Your business' });
 /** The picture as a PNG file, drawn in this browser. */
 export async function cardPng(card: Card, brand: Brand, url: (id: string) => string): Promise<Blob> {
   if (import.meta.env.MODE === 'live') needAccess();
-  const { inline, Painter, toBlob } = await import('../local/raster.ts'), { w, h } = SIZES[card.size], picture = card.asset ? await fetch(url(card.asset)).then((r) => r.blob()).then((b) => inline(b, 1600)) : '', p = new Painter(w, h), c = document.createElement('canvas'); c.width = w; c.height = h;
-  try { await p.show(cardHtml(card, brand, () => picture), CARD_CSS, fitCard); await p.paint(c.getContext('2d')!); return await toBlob(c, 'image/png'); } finally { p.close(); }
+  const { Painter, toBlob } = await import('../local/raster.ts'), { w, h } = SIZES[card.size], pictures = new Map(await Promise.all([card.asset, card.asset2].filter(Boolean).map(async (id) => [id, await prepared(url(id), card.photo, 2000)] as const))), p = new Painter(w, h), c = document.createElement('canvas'); c.width = w; c.height = h;
+  try { await p.show(cardHtml(card, brand, (id) => pictures.get(id) ?? ''), CARD_CSS, fitCard); await p.paint(c.getContext('2d')!); return await toBlob(c, 'image/png'); } finally { p.close(); }
 }
 export function saveAs(b: Blob, name: string) { const a = document.createElement('a'), url = URL.createObjectURL(b); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30_000); }
 
@@ -38,14 +45,14 @@ export function CardPage({ id }: { id: string }) {
   const [c, set] = useState<Card>(), [saved, setSaved] = useState(''), [plan, setPlan] = useState<{ channel: Post['channel']; date: string }>({ channel: 'x', date: iso() }), { busy, error, run } = useAction();
   useEffect(() => { if (c || own === undefined || !list.data) return; if (fresh) set(draftCard(template(fresh).id, brand)); else { const x = list.data.find((y) => y.id === id); if (x) set(Card.parse(x)); } }, [own, list.data]);
   if (!c) return <Page title="Post"><Waiting error={bad || list.error || (list.data && own !== undefined && !fresh && !list.data.some((x) => x.id === id) ? 'We could not find that post.' : '')} /></Page>;
-  const t = template(c.template), up = (x: Partial<Card>) => { set({ ...c, ...x }); setSaved(''); }, notes = cardNotes(c), name = `${(c.lines[0] || t.name).replace(/[^\w]+/g, '-').toLowerCase().replace(/^-|-$/g, '').slice(0, 40) || 'post'}.png`;
+  const t = template(c.template), up = (x: Partial<Card>) => { set((now) => ({ ...(now ?? c), ...x })); setSaved(''); }, notes = cardNotes(c), name = `${(c.lines[0] || t.name).replace(/[^\w]+/g, '-').toLowerCase().replace(/^-|-$/g, '').slice(0, 40) || 'post'}.png`;
   const keep = async () => { const x = await call<Saved<Card>>(kept ? `/cards/${kept}` : '/cards', kept ? 'PUT' : 'POST', c); setSaved('Saved.'); if (!kept) { setKept(x.id); history.replaceState(null, '', `#cards/${x.id}`); } };
-  const upload = (f: File) => run('upload', async () => { const a = await call<Saved<Asset>>(`/assets?name=${encodeURIComponent(f.name)}`, 'POST', f as Blob); assets.set([a, ...(assets.data ?? [])]); up({ asset: a.id }); });
   const pictures = assets.data?.filter((a) => a.type.startsWith('image/')) ?? [];
   return <Page title={t.name} lead={t.use} action={<><Button busy={busy === 'save'} onClick={() => void run('save', keep)}>Save</Button><Button kind="main" busy={busy === 'png'} onClick={() => void run('png', async () => { saveAs(await cardPng(c, brand, (a) => file(`/assets/${a}`)), name); })}>Download picture</Button>{kept && <Button kind="danger" onClick={() => { if (confirm('Delete this post? This cannot be undone.')) void run('del', async () => { await call(`/cards/${kept}`, 'DELETE'); go('cards'); }); }}>Delete</Button>}</>}><CardStyles />
-    <Problem>{error}</Problem><div className="cardedit"><div className="left"><CardView card={c} brand={brand} />{saved && <p className="note" role="status">{saved}</p>}{t.evidence && <p className="note">{t.evidence}</p>}{notes.map((n) => <p key={n} className="note improve">{n}</p>)}</div>
+    <Problem>{error}</Problem><div className="cardedit"><div className="left"><DragWords card={c} up={up}><CardView card={c} brand={brand} /></DragWords>{saved && <p className="note" role="status">{saved}</p>}{t.evidence && <p className="note">{t.evidence}</p>}{notes.map((n) => <p key={n} className="note improve">{n}</p>)}</div>
       <div className="flow"><div className="flow tight">{t.slots.map((s, i) => <Field key={i} label={s.label}><textarea rows={s.max > 44 ? 2 : 1} maxLength={s.max} value={c.lines[i] ?? ''} onChange={(e) => up({ lines: t.slots.map((_, n) => (n === i ? e.target.value.replace(/\n/g, ' ') : c.lines[n] ?? '')) })} /></Field>)}<small>Put *stars* around words to highlight them.</small></div>
-        {t.picture && <div className="field"><span className="lab">Your photo</span><div className="media">{c.asset && <figure><img src={file(`/assets/${c.asset}`)} alt="" /><button type="button" className="link" onClick={() => up({ asset: '' })}>Remove</button></figure>}<label className="btn plain">{busy === 'upload' ? 'Adding' : c.asset ? 'Replace' : 'Add a photo'}<input type="file" className="hide" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} /></label>{pictures.length > 0 && <select aria-label="Use an earlier photo" value="" onChange={(e) => up({ asset: e.target.value })}><option value="" disabled>Use an earlier photo</option>{pictures.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>}</div></div>}
+        <PhotoPanel card={c} template={t} pictures={pictures} busy={busy === 'upload'} up={up} upload={(f, slot) => void run('upload', async () => { const a = await call<Saved<Asset>>(`/assets?name=${encodeURIComponent(f.name)}`, 'POST', f as Blob); assets.set([a, ...(assets.data ?? [])]); up({ [slot]: a.id }); })} />
+        <TextPanel card={c} brand={brand} up={up} />
         <div className="opts"><Pick label="Shape" options={(Object.keys(SIZES) as Card['size'][]).map((k) => ({ id: k, name: SIZES[k].name }))} value={c.size} onChange={(size) => up({ size })} /><Pick label="Background" options={(Object.keys(TONES) as Card['tone'][]).map((k) => ({ id: k, name: TONES[k] }))} value={c.tone} onChange={(tone) => up({ tone })} /><label className="check"><input type="checkbox" checked={c.signed} onChange={(e) => up({ signed: e.target.checked })} />Add your name</label></div>
         <Field label="Text above the picture" hint={`${c.caption.length} characters. A free X account stops at 280.`}><textarea rows={4} maxLength={2200} value={c.caption} onChange={(e) => up({ caption: e.target.value })} /></Field>
         <div className="acts"><Button onClick={(e) => void copy(c.caption, e.currentTarget)}>Copy text</Button><a className="btn plain" href={`https://x.com/intent/post?text=${encodeURIComponent(c.caption)}`} target="_blank" rel="noreferrer">Open X with this text</a></div>
