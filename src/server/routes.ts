@@ -64,7 +64,7 @@ export function studioRoutes(a: Hono<Env>, studio: Studio, sendFile: SendFile, b
   a.post('/shop/:code/:do', (c) => { const run = { board: d.board, paid: d.paid, again: d.again, deliver: d.deliver, close: d.close }[c.req.param('do')]; if (!run) throw new UserError('There is nothing here.', 404); return c.json(run.call(d, c.get('ws'), c.req.param('code'))); });
   a.get('/films', (c) => c.json(studio.films(c.get('ws')).map((f) => ({ ...f, score: studio.review(c.get('ws'), f).score }))));
   a.post('/films', async (c) => { const { ai, ...brief } = await body(c); return c.json(await studio.createFilm(c.get('ws'), brief, ai !== false)); });
-  a.post('/films/from-story', async (c) => { const b = await body(c); return c.json(studio.createFromStory(c.get('ws'), String(b.story ?? ''), { opening: b.opening === 1 || b.opening === 2 ? b.opening : 0, length: b.length === 'short' ? 'short' : 'full', quick: b.quick === true })); });
+  a.post('/films/from-story', async (c) => { const b = await body(c); return c.json(studio.createFromStory(c.get('ws'), String(b.story ?? ''), { opening: b.opening === 1 || b.opening === 2 ? b.opening : 0, length: b.length === 'short' || b.length === 'loop' ? b.length : 'full', quick: b.quick === true })); });
   a.get('/films/:id', (c) => { const film = studio.film(c.get('ws'), c.req.param('id')); return c.json({ film, ...studio.review(c.get('ws'), film) }); });
   a.put('/films/:id', async (c) => { const { version, ...d } = await body(c), film = studio.saveFilm(c.get('ws'), c.req.param('id'), d, z.number().optional().parse(version)); return c.json({ film, ...studio.review(c.get('ws'), film) }); });
   a.delete('/films/:id', (c) => { studio.removeFilm(c.get('ws'), c.req.param('id')); return c.json({ ok: true }); });

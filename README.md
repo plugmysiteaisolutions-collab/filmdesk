@@ -183,3 +183,13 @@ It answers only on `localhost`, only to the first workspace, and the web can sta
 ## Voiceover
 
 The voice is [Kokoro](https://github.com/hexgrad/kokoro) (model and voices, Apache 2.0), run with Transformers.js (Apache 2.0). Pronunciation comes from the CMU Pronouncing Dictionary (BSD). eSpeak (GPL) is deliberately not used. The model, about 90 MB, is downloaded from Hugging Face the first time.
+
+## Research desk (`/desk`)
+
+Paid plans and the team research TikTok, YouTube and Reddit on demand and get a week of videos: hooks, shot lists, captions, a calendar file and a link into the film maker. Set on the site's server:
+
+- `MONID_API_KEY`: from app.monid.ai. Only the `/free/` endpoints are called (50 an hour, 200 a day for the account).
+- `FILMDESK_ADMINS`: emails, comma separated, that see the team lab after signing in.
+- An AI key (`ANTHROPIC_API_KEY`, or another from above) writes the ideas.
+
+Monid does not document what these endpoints return, so check the first live search by hand.

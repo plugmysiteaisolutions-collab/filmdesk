@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { aiPrompt, applyReply, insertPart, missingParts, otherLines, sceneFor } from '../../../src/core/scenes.ts';
+import { LOOP_WHY } from '../../../src/core/loop.ts';
 import { WHY } from '../../../src/core/shop.ts';
 import { whyIn } from '../../../src/core/workflows.ts';
 import { type Brand, type Film, type Options, type Reviewed } from '../api.ts';
@@ -27,7 +28,7 @@ export function SceneByScene({ film, brand, look, format, assets, checks, option
     <ol>{film.scenes.map((s, i) => { const lines = otherLines(s.role, brand).filter((x) => x !== s.headline); return <li key={s.id}>
       <button type="button" className="shot" aria-label={`Edit pictures for scene ${i + 1}`} onClick={() => open(i)}><Frame scene={s} brand={look} format={format} assets={assets} /></button>
       <div className="flow tight">
-        <header><h3>{i + 1}. {s.role}</h3><p className="dim">{whyIn(film.workflow, s.role) ?? WHY[s.role] ?? options.visuals[s.visual]}</p></header>
+        <header><h3>{i + 1}. {s.role}</h3><p className="dim">{whyIn(film.workflow, s.role) ?? WHY[s.role] ?? LOOP_WHY[s.role] ?? options.visuals[s.visual]}</p></header>
         {checks.filter((c) => c.scene === s.id).map((c, n) => <p key={n} className={`note ${c.level}`}><b>{c.level === 'fix' ? 'Fix: ' : 'Better: '}</b>{c.text}</p>)}
         <Field label="Words on screen"><textarea data-suggest="line" rows={2} maxLength={140} value={s.headline} onChange={(e) => set(i, { headline: e.target.value })} /></Field>
         {lines.length > 0 && <details><summary>Other lines that work here</summary><div className="lines-pick">{lines.map((x) => <button key={x} type="button" className="btn plain" onClick={() => set(i, { headline: x })}>{x.replaceAll('*', '')}</button>)}</div></details>}

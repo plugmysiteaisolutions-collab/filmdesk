@@ -1,3 +1,4 @@
+import { LOOP_STYLES, LOOPS } from './loop.ts';
 import { z } from 'zod';
 import { mark, tidyFilm } from './ad.ts';
 import { Costs } from './cost.ts';
@@ -18,67 +19,67 @@ const LIST = '{list}';
 export const CLIP_SECONDS = 12;
 export const STORIES: Story[] = [
   { id: 'local', name: 'Local service', for: 'Repairs, cleaning, landscaping, trades', what: 'Repairs, Installation, Maintenance, Emergency visits', action: 'Book a visit',
-    openings: [['search', 'Something broke. *Now what?*', ['{first} near me']], ['booking', 'They said Tuesday. *Nobody came.*', ['Tuesday 10:00']], ['search', 'You looked it up. *Now get it fixed.*', ['how to fix it myself']]],
+    openings: [['search', 'It broke at five. *Guests at seven.*', ['{first} near me']], ['booking', 'They said Tuesday. *Nobody came.*', ['Tuesday 10:00']], ['search', 'You looked it up. *Now get it fixed.*', ['how to fix it myself']]],
     problem: ['You should not have to *chase anyone.*', ['Call them again', 'Still no quote', 'Wait at home', 'Find another one']], claim: 'The whole job, *handled.*',
     premise: ['Ask, approve, *done.*', ['Ask | Tell us what is wrong', 'Approve | Agree the price first', 'Done | We tidy up before we go']],
     demos: [['chat', 'Get a *real answer.*', ['Can you come this week?', 'Yes. Pick a time that suits you.']], ['tiles', 'All of it, *one team.*', [LIST]], ['payment', 'Pay the *easy way.*', ['$120.00']]],
     doubt: ['Not sure what it needs? *Ask us first.*', ['Send a photo | We tell you what we see', 'Get a price | Decide in your own time']] },
   { id: 'food', name: 'Food and drink', for: 'Restaurants, cafés, bars, catering', what: 'Dinner, Weekend brunch, Takeout, Private events', action: 'Save a table',
-    openings: [['booking', 'Friday night. *No plans yet?*', ['Friday 7:30']], ['search', 'Hungry, and *nobody is cooking.*', ['dinner near me']], ['phones', 'Dinner should look *this good.*']],
+    openings: [['booking', 'Six friends. *Nowhere booked.*', ['Friday 7:30']], ['search', 'Hungry, and *nobody is cooking.*', ['dinner near me']], ['phones', 'Dinner should look *this good.*']],
     problem: ['Same food. *Same few places.*', ['Leftovers again', 'Too far away', 'Closed Mondays', 'What do you want?']], claim: 'Dinner, *sorted.*',
     premise: ['Come in, sit down, *stay a while.*', ['Book | Or just come by', 'Order | Ask what is good today', 'Enjoy | We look after the rest']],
     demos: [['website', 'See *the menu.*'], ['chat', 'Save *your table.*', ['Table for four on Friday?', 'You are all set. See you then.']], ['payment', 'Order *and go.*', ['$24.00']]],
     doubt: ['Coming with a group? *Tell us.*', ['Events | Ask about the room', 'Diets | Tell us and we will help']] },
   { id: 'shop', name: 'Online shop', for: 'Products, makers, fashion, gifts', what: 'Bags, Wallets, Belts, Gift sets', action: 'Shop the range',
-    openings: [['phones', 'You saved it. *Now get it.*'], ['chat', 'Where did you *get that?*', ['Love it. Where is it from?', 'I will send you the link']], ['search', 'You keep *searching for it.*', ['{first} that last']]],
+    openings: [['phones', 'The gift is due Friday. *Still no gift.*'], ['chat', 'Where did you *get that?*', ['Love it. Where is it from?', 'I will send you the link']], ['search', 'You keep *searching for it.*', ['{first} that last']]],
     problem: ['Endless tabs. *Nothing right.*', ['Wrong size', 'Sold out', 'Compare again', 'Ask a friend']], claim: 'Made to be *used every day.*',
     premise: ['Pick it. Pay. *Look out for it.*', ['Pick | See the full range', 'Pay | By card or phone', 'Relax | We keep you posted']],
     demos: [['website', 'Find *the one.*'], ['tiles', 'The whole range, *one shop.*', [LIST]], ['payment', 'Check out *in a tap.*', ['$48.00']]],
     doubt: ['Not sure yet? *Talk to us.*', ['Questions | Ask before you buy', 'Returns | See how they work']] },
   { id: 'app', name: 'App or software', for: 'Startups, tools, platforms', what: 'Shift planning, Time off, Team chat, Payroll export', action: 'Start a trial',
-    openings: [['growth', 'More people. *Same old spreadsheet.*', ['Just you', 'A team', 'Two teams', 'A company']], ['chat', 'Which one is *the latest version?*', ['Is this the right file?', 'No, use the other one']], ['search', 'There has to be *a better way.*', ['{first} app']]],
+    openings: [['growth', 'Payroll is tonight. *Which sheet is right?*', ['Just you', 'A team', 'Two teams', 'A company']], ['chat', 'Which one is *the latest version?*', ['Is this the right file?', 'No, use the other one']], ['search', 'There has to be *a better way.*', ['{first} app']]],
     problem: ['Too many tools. *No clear answer.*', ['Reset password', 'Export again', 'Ask in the chat', 'Which list is right?']], claim: '{first}, *in one place.*',
     premise: ['Connect, set up, *get going.*', ['Connect | Bring in what you have', 'Set up | Choose how you work', 'Go | Invite your team']],
     demos: [['dashboard', 'See it *all at once.*', [LIST]], ['hub', 'Works with *what you use.*', ['Calendar', 'Email', 'Payments', 'Chat', 'Files', 'Reports']], ['phones', 'Take it *with you.*']],
     doubt: ['Worried about switching? *Start small.*', ['One team first | Add the rest when ready', 'Ask for help | We set it up with you']] },
   { id: 'care', name: 'Clinic, salon or studio', for: 'Dental, health, beauty, fitness', what: 'Checkups, Cleaning, Whitening, Urgent visits', action: 'Book online',
-    openings: [['search', 'You have been *putting it off.*', ['{first} near me']], ['chat', 'Should I *get this checked?*', ['Is this something to worry about?', 'Come in and we will look']], ['phones', 'Make time *for you.*']],
+    openings: [['search', 'It started hurting. *The trip is Monday.*', ['{first} near me']], ['chat', 'Should I *get this checked?*', ['Is this something to worry about?', 'Come in and we will look']], ['phones', 'Make time *for you.*']],
     problem: ['Long waits. *Short answers.*', ['Call at nine', 'On hold again', 'Next month?', 'Find the form']], claim: 'Care that *takes its time.*',
     premise: ['Book, meet, *make a plan.*', ['Book | Pick a time online', 'Meet | Tell us what you need', 'Plan | Agree what happens next']],
     demos: [['booking', 'Pick a time *that works.*', ['Tuesday 10:00']], ['tiles', 'All under *one roof.*', [LIST]], ['website', 'Know *before you go.*']],
     doubt: ['Feeling nervous? *Tell us.*', ['Your pace | Stop any time', 'Your choice | Ask about every option']] },
   { id: 'company', name: 'Whole company', for: 'Agencies, suppliers, groups, enterprise', what: 'Planning, Supply, Installation, Maintenance, Reporting', action: 'Book a call',
-    openings: [['growth', 'You outgrew *the old way.*', ['Start', 'Team', 'Locations', 'Group']], ['network', 'Every site does it *its own way.*', ['North', 'South', 'East', 'West']], ['chat', 'So who is *handling this?*', ['Was that not your team?', 'I thought it was yours']]],
+    openings: [['growth', 'Four sites. One deadline. *Who has it?*', ['Start', 'Team', 'Locations', 'Group']], ['network', 'Every site does it *its own way.*', ['North', 'South', 'East', 'West']], ['chat', 'So who is *handling this?*', ['Was that not your team?', 'I thought it was yours']]],
     problem: ['Many suppliers. *Nobody in charge.*', ['Chase supplier', 'Three quotes', 'Who signed this?', 'Old contract']], claim: 'One partner for *the whole job.*',
     premise: ['We plan it, build it *and stay.*', ['Plan | Agree what good looks like', 'Build | One team, start to finish', 'Stay | We keep it running']],
     demos: [['tiles', 'Everything *in one place.*', [LIST]], ['dashboard', 'See *where it stands.*', ['On site | Today', 'On order | This week', 'Done | This month']], ['hub', 'Connect *what you have.*', ['Orders', 'Email', 'Payments', 'Stock', 'Teams', 'Reports']]],
     doubt: ['Too big to switch? *Go step by step.*', ['One site first | See how it works', 'Then the next | At your pace']] },
   { id: 'property', name: 'Real estate', for: 'Agents, brokers, lettings, property managers', what: 'Selling, Buying, Lettings, Management', action: 'Book a viewing',
-    openings: [['search', 'Still scrolling *listings at night?*', ['homes near me']], ['chat', 'Is it *still available?*', ['Is the two bed still there?', 'Yes. Want to see it this week?']], ['booking', 'Saturday viewing. *Are you in?*', ['Saturday 11:00']]],
+    openings: [['search', 'Lease ends in a month. *Still no place.*', ['homes near me']], ['chat', 'Is it *still available?*', ['Is the two bed still there?', 'Yes. Want to see it this week?']], ['booking', 'Saturday viewing. *Are you in?*', ['Saturday 11:00']]],
     problem: ['Old listings. *No reply.*', ['Already taken', 'Call back later', 'Which street?', 'No photos']], claim: 'Your move, *looked after.*',
     premise: ['Talk, view, *move.*', ['Talk | Tell us what you need', 'View | See the right places', 'Move | We handle the steps']],
     demos: [['website', 'See *what is on.*'], ['booking', 'Pick a *viewing time.*', ['Saturday 11:00']], ['tiles', 'All of it, *one office.*', [LIST]]],
     doubt: ['Not ready to sell? *Ask anyway.*', ['A visit | See what it could fetch', 'No rush | Decide when you like']] },
   { id: 'auto', name: 'Auto shop', for: 'Repair, tires, detailing, body work', what: 'Oil service, Brakes, Tires, Diagnostics, Detailing', action: 'Book your car in',
-    openings: [['search', 'That light is *on again.*', ['check engine light']], ['chat', 'What is *that noise?*', ['It squeals when I brake', 'Bring it in and we will look']], ['booking', 'Drop it off. *Get on with your day.*', ['Monday 8:00']]],
+    openings: [['search', 'Warning light on. *Long drive tomorrow.*', ['check engine light']], ['chat', 'What is *that noise?*', ['It squeals when I brake', 'Bring it in and we will look']], ['booking', 'Drop it off. *Get on with your day.*', ['Monday 8:00']]],
     problem: ['No price. *No update.*', ['Still waiting', 'Call again', 'What was done?', 'Extra charges']], claim: 'Your car, *explained.*',
     premise: ['Look, agree, *fix.*', ['Look | We find the cause', 'Agree | You see the price first', 'Fix | We say what we did']],
     demos: [['chat', 'Hear from us *first.*', ['Is it ready?', 'Ready at four. Here is what we did.']], ['tiles', 'One shop for *all of it.*', [LIST]], ['payment', 'Pay and *drive.*', ['$89.00']]],
     doubt: ['Not sure it is urgent? *Ask us.*', ['Describe it | Tell us what you hear', 'Check it | We say if it can wait']] },
   { id: 'event', name: 'Events and classes', for: 'Workshops, venues, planners, tutors', what: 'Workshops, Private bookings, Weekly classes, Gift passes', action: 'Save your place',
-    openings: [['booking', 'This weekend. *Still free?*', ['Saturday 2:00']], ['chat', 'Are you *going?*', ['Are you going Saturday?', 'I just booked. Come with me.']], ['search', 'Looking for *something to do?*', ['things to do this weekend']]],
+    openings: [['booking', 'Saturday is coming. *Nothing planned.*', ['Saturday 2:00']], ['chat', 'Are you *going?*', ['Are you going Saturday?', 'I just booked. Come with me.']], ['search', 'Looking for *something to do?*', ['things to do this weekend']]],
     problem: ['Good plans *fill up.*', ['Sold out', 'Missed the post', 'Which date?', 'No link']], claim: 'A date worth *keeping.*',
     premise: ['Pick, book, *turn up.*', ['Pick | Choose a date', 'Book | Save your place', 'Turn up | We have the rest']],
     demos: [['booking', 'Choose *your date.*', ['Saturday 2:00']], ['tiles', 'Something for *every week.*', [LIST]], ['payment', 'Book *in a tap.*', ['$35.00']]],
     doubt: ['Never done it before? *Good.*', ['Beginners | Start from zero', 'Questions | Ask before you book']] },
   { id: 'advice', name: 'Professional services', for: 'Accounting, law, insurance, consulting', what: 'Bookkeeping, Tax returns, Payroll, Advice', action: 'Book a consultation',
-    openings: [['desk', 'The letter arrived. *Now what?*'], ['chat', 'Did anyone *file that?*', ['Did we send the return?', 'I thought you did']], ['search', 'A deadline is *coming.*', ['when is my return due']]],
+    openings: [['desk', 'A tax letter. *Reply date circled.*'], ['chat', 'Did anyone *file that?*', ['Did we send the return?', 'I thought you did']], ['search', 'A deadline is *coming.*', ['when is my return due']]],
     problem: ['Forms, dates, *guesswork.*', ['Which form?', 'Lost receipt', 'Due Friday', 'Ask a friend']], claim: 'One person who *knows your file.*',
     premise: ['Meet, sort, *stay ahead.*', ['Meet | Tell us where you are', 'Sort | We list what is needed', 'Stay ahead | We remind you in time']],
     demos: [['dashboard', 'See *what is due.*', [LIST]], ['chat', 'Ask a *plain question.*', ['Can I claim this?', 'Send it over and we will check.']], ['booking', 'Pick a time *to talk.*', ['Wednesday 3:00']]],
     doubt: ['Books in a mess? *Bring them.*', ['As they are | We start where you are', 'One list | You see what is missing']] },
   { id: 'build', name: 'Construction', for: 'Builders, remodelers, roofing, concrete', what: 'Kitchens, Bathrooms, Roofing, Additions', action: 'Request a quote',
-    openings: [['search', 'That project keeps *getting pushed back.*', ['remodel near me']], ['chat', 'When can you *start?*', ['Can you start this month?', 'Let us look first. Pick a day.']], ['desk', 'Three quotes. *None of them clear.*']],
+    openings: [['search', 'Family arrives in June. *The kitchen is half done.*', ['remodel near me']], ['chat', 'When can you *start?*', ['Can you start this month?', 'Let us look first. Pick a day.']], ['desk', 'Three quotes. *None of them clear.*']],
     problem: ['Vague price. *Moving dates.*', ['No call back', 'What is included?', 'New date again', 'Extra costs']], claim: 'Built to the plan, *priced up front.*',
     premise: ['Visit, price, *build.*', ['Visit | We measure and listen', 'Price | You see every line', 'Build | Updates as we go']],
     demos: [['booking', 'Book a *site visit.*', ['Thursday 9:00']], ['dashboard', 'See the job *as it moves.*', ['Framing | This week', 'Wiring | Next', 'Finish | Booked']], ['tiles', 'One crew for *all of it.*', [LIST]]],
@@ -90,49 +91,49 @@ export const STORIES: Story[] = [
     demos: [['booking', 'Pick a *regular day.*', ['Friday 10:00']], ['chat', 'Change it *by message.*', ['Can we move to Monday?', 'Done. See you Monday.']], ['tiles', 'Home, office *and in between.*', [LIST]]],
     doubt: ['Particular about things? *Good.*', ['Your list | We work from it', 'Your products | Tell us what to use']] },
   { id: 'garden', name: 'Landscaping', for: 'Lawn care, gardens, trees, snow', what: 'Lawn care, Planting, Tree work, Cleanups', action: 'Get a yard quote',
-    openings: [['search', 'The yard *got away from you.*', ['lawn care near me']], ['chat', 'Are you coming *this week?*', ['Is it Tuesday or Wednesday?', 'Tuesday. We will text on the way.']], ['booking', 'Weekends are *not for mowing.*', ['Tuesday 8:00']]],
+    openings: [['search', 'Party on Sunday. *Grass up to the knee.*', ['lawn care near me']], ['chat', 'Are you coming *this week?*', ['Is it Tuesday or Wednesday?', 'Tuesday. We will text on the way.']], ['booking', 'Weekends are *not for mowing.*', ['Tuesday 8:00']]],
     problem: ['Skipped visits. *No word.*', ['Still overgrown', 'Which week?', 'Never replied', 'Surprise bill']], claim: 'A yard that *stays handled.*',
     premise: ['Walk it, plan it, *keep it.*', ['Walk | We see the yard', 'Plan | Agree what and how often', 'Keep | We show up and tell you']],
     demos: [['booking', 'Set a *visit day.*', ['Tuesday 8:00']], ['tiles', 'Every season, *one team.*', [LIST]], ['payment', 'Pay *from your phone.*', ['$60.00']]],
     doubt: ['Just a one-off? *Ask.*', ['Cleanup | A single visit is fine', 'Seasonal | Decide later']] },
   { id: 'fitness', name: 'Gyms and trainers', for: 'Gyms, coaches, yoga, pilates', what: 'Classes, Personal training, Small groups, Intro session', action: 'Book an intro',
-    openings: [['booking', 'Monday. *Again.*', ['Monday 6:30']], ['chat', 'Are you still *going to the gym?*', ['Still going?', 'I need a class with a time on it']], ['search', 'You want to start. *Where?*', ['beginner classes near me']]],
+    openings: [['booking', 'Third Monday *you said you would start.*', ['Monday 6:30']], ['chat', 'Are you still *going to the gym?*', ['Still going?', 'I need a class with a time on it']], ['search', 'You want to start. *Where?*', ['beginner classes near me']]],
     problem: ['Big plans. *No routine.*', ['Skip today', 'Too crowded', 'What do I do?', 'Cancel fee']], claim: 'A time, a coach, *a place to start.*',
     premise: ['Try, plan, *keep going.*', ['Try | Come to one session', 'Plan | Pick your days', 'Keep going | We notice when you miss']],
     demos: [['booking', 'Save your *class spot.*', ['Monday 6:30']], ['tiles', 'Find what *suits you.*', [LIST]], ['chat', 'Ask your *coach.*', ['My knee is sore. Still come?', 'Yes. We will change the moves.']]],
     doubt: ['Out of shape? *Start here.*', ['Your level | Every move has an easier one', 'No rush | Watch a class first']] },
   { id: 'salon', name: 'Salon and barber', for: 'Hair, nails, brows, barbers', what: 'Cuts, Color, Nails, Brows', action: 'Book a chair',
-    openings: [['booking', 'Big day *coming up?*', ['Saturday 9:30']], ['chat', 'Who does *your hair?*', ['Love the cut. Who did it?', 'I will send you the link']], ['search', 'Your usual place *is full.*', ['haircut today']]],
+    openings: [['booking', 'Wedding Saturday. *Hair not booked.*', ['Saturday 9:30']], ['chat', 'Who does *your hair?*', ['Love the cut. Who did it?', 'I will send you the link']], ['search', 'Your usual place *is full.*', ['haircut today']]],
     problem: ['Call, wait, *try again.*', ['No answer', 'Booked out', 'Wrong color', 'Cash only']], claim: 'Your chair, *your time.*',
     premise: ['Pick, sit, *leave happy.*', ['Pick | Choose a person and time', 'Sit | Tell us what you want', 'Leave | Book the next one']],
     demos: [['booking', 'See *open times.*', ['Saturday 9:30']], ['website', 'Look at *our work.*'], ['payment', 'Tap *and go.*', ['$45.00']]],
     doubt: ['Not sure of the style? *Bring a photo.*', ['Show us | We say what will work', 'Ask | No charge to talk it over']] },
   { id: 'tutor', name: 'Tutoring and training', for: 'Tutors, music, language, driving', what: 'Math, Reading, Test prep, Languages', action: 'Book a trial lesson',
-    openings: [['desk', 'Homework night. *Nobody is winning.*'], ['chat', 'Do you *get it yet?*', ['I still do not get fractions', 'Let us find someone who can show you']], ['search', 'The test is *getting close.*', ['tutor near me']]],
+    openings: [['desk', 'Test on Friday. *Nobody is winning.*'], ['chat', 'Do you *get it yet?*', ['I still do not get fractions', 'Let us find someone who can show you']], ['search', 'The test is *getting close.*', ['tutor near me']]],
     problem: ['Stuck, and *getting quieter.*', ['Skip homework', 'Too embarrassed', 'Which tutor?', 'No progress note']], claim: 'One tutor who *learns how they learn.*',
     premise: ['Meet, practice, *report.*', ['Meet | Find the gap', 'Practice | A little each week', 'Report | You hear how it went']],
     demos: [['booking', 'Choose a *lesson time.*', ['Wednesday 4:00']], ['dashboard', 'Follow *the progress.*', ['Fractions | This week', 'Reading | Next', 'Practice | Sent']], ['tiles', 'Subjects we *teach.*', [LIST]]],
     doubt: ['Shy learner? *That is normal.*', ['First lesson | Getting to know them', 'Your choice | Sit in if you like']] },
   { id: 'hiring', name: 'Hiring', for: 'Any business that needs people', what: 'Full time, Part time, Weekends, Training given', action: 'Apply now',
-    openings: [['search', 'Looking for work *that fits?*', ['jobs near me']], ['chat', 'Are you *still hiring?*', ['Saw your sign. Still hiring?', 'Yes. Apply from your phone.']], ['growth', 'We are busy. *Join us.*', ['Now', 'Next month', 'This year', 'You']]],
+    openings: [['search', 'Rent is due. *Still no reply.*', ['jobs near me']], ['chat', 'Are you *still hiring?*', ['Saw your sign. Still hiring?', 'Yes. Apply from your phone.']], ['growth', 'We are busy. *Join us.*', ['Now', 'Next month', 'This year', 'You']]],
     problem: ['Apply. Wait. *Hear nothing.*', ['Long form', 'No reply', 'Hours unclear', 'Pay not listed']], claim: 'Clear hours, *a real reply.*',
     premise: ['Apply, talk, *start.*', ['Apply | A few short questions', 'Talk | Meet the team', 'Start | We show you the work']],
     demos: [['phones', 'Apply *on your phone.*'], ['booking', 'Pick an *interview time.*', ['Friday 2:00']], ['tiles', 'Ways to *work with us.*', [LIST]]],
     doubt: ['No experience? *Ask anyway.*', ['Training | We teach the job', 'Questions | Ask before you apply']] },
   { id: 'cause', name: 'Nonprofit and community', for: 'Charities, clubs, churches, schools', what: 'Volunteering, Donations, Events, Programs', action: 'Join us',
-    openings: [['chat', 'Want to *help Saturday?*', ['We are short two people Saturday', 'Count me in']], ['search', 'You want to help. *Where?*', ['volunteer near me']], ['booking', 'One morning. *Real help.*', ['Saturday 9:00']]],
+    openings: [['chat', 'Saturday\'s food run. *Two people short.*', ['We are short two people Saturday', 'Count me in']], ['search', 'You want to help. *Where?*', ['volunteer near me']], ['booking', 'One morning. *Real help.*', ['Saturday 9:00']]],
     problem: ['Good intentions. *No next step.*', ['Who do I ask?', 'What time?', 'Is it still on?', 'Where does it go?']], claim: 'A simple way to *show up.*',
     premise: ['Choose, sign up, *turn up.*', ['Choose | Pick how to help', 'Sign up | A name and a time', 'Turn up | We show you the rest']],
     demos: [['booking', 'Pick a *shift.*', ['Saturday 9:00']], ['tiles', 'Many ways to *take part.*', [LIST]], ['payment', 'Give *in a tap.*', ['$25.00']]],
     doubt: ['Only an hour? *It counts.*', ['Any time | Tell us what you have', 'No money? | Time helps too']] },
   { id: 'stay', name: 'Hotels and rentals', for: 'Inns, guesthouses, holiday lets', what: 'Rooms, Weekend stays, Long stays, Group bookings', action: 'Check dates',
-    openings: [['booking', 'Two days off. *Go where?*', ['Friday 3:00']], ['chat', 'Is it *as nice as the photos?*', ['Is parking included?', 'Yes. Here is how to find it.']], ['search', 'You need *a few days away.*', ['weekend stay near me']]],
+    openings: [['booking', 'Two days off. *Nowhere booked.*', ['Friday 3:00']], ['chat', 'Is it *as nice as the photos?*', ['Is parking included?', 'Yes. Here is how to find it.']], ['search', 'You need *a few days away.*', ['weekend stay near me']]],
     problem: ['Hidden fees. *Slow answers.*', ['Sold out', 'Extra charges', 'Late check-in?', 'No reply']], claim: 'Ask first, *arrive easy.*',
     premise: ['Choose, book, *arrive.*', ['Choose | See the rooms', 'Book | Direct with us', 'Arrive | We send the details']],
     demos: [['website', 'Look *around.*'], ['chat', 'Ask us *anything.*', ['Can we check in late?', 'Yes. We will send a door code.']], ['tiles', 'Stay *your way.*', [LIST]]],
     doubt: ['Traveling with a dog? *Ask.*', ['Pets | Tell us who is coming', 'Access | Ask about stairs and parking']] },
   { id: 'moving', name: 'Moving and hauling', for: 'Movers, delivery, junk removal', what: 'Local moves, Packing, Haul away, Deliveries', action: 'Get a moving price',
-    openings: [['booking', 'Keys on Friday. *Boxes everywhere.*', ['Friday 8:00']], ['chat', 'Who has *a truck?*', ['Can you help me move?', 'My back says no. Try these people.']], ['search', 'Moving day is *close.*', ['movers near me']]],
+    openings: [['booking', 'Keys due Friday. *Boxes everywhere.*', ['Friday 8:00']], ['chat', 'Who has *a truck?*', ['Can you help me move?', 'My back says no. Try these people.']], ['search', 'Moving day is *close.*', ['movers near me']]],
     problem: ['No show. *New price.*', ['Running late', 'Extra fee', 'Broken lamp', 'No answer']], claim: 'A time and a price *before we lift.*',
     premise: ['List, price, *move.*', ['List | Tell us what goes', 'Price | Agree it first', 'Move | We check it off']],
     demos: [['booking', 'Pick your *moving day.*', ['Friday 8:00']], ['dashboard', 'Know *where things are.*', ['Loaded | 9:10', 'On the way | Now', 'Delivered | By noon']], ['tiles', 'We can also *take the rest.*', [LIST]]],
@@ -177,7 +178,7 @@ export const THEMES: Array<{ id: string; name: string; colors: Colors }> = ([
 const line = (n: number) => z.string().trim().max(n);
 /** Everything a customer chooses. The film is always made from this, never sent in by the browser. */
 export const Make = z.object({
-  story: z.enum([...STORIES, ...EXTRA].map((s) => s.id) as [string, ...string[]]).default('local'), opening: z.number().int().min(0).max(2).default(0), length: z.enum(['full', 'short']).default('full'),
+  story: z.enum([...STORIES, ...EXTRA].map((s) => s.id) as [string, ...string[]]).default('local'), opening: z.number().int().min(0).max(2).default(0), length: z.enum(['full', 'short', 'loop']).default('full'),
   name: line(60).min(1, 'Add your business name'), what: line(300).default(''), website: z.union([z.literal(''), z.url({ protocol: /^https?$/, error: 'Write the website like https://example.com' })]).default(''),
   facts: z.array(line(120)).max(5).default([]), claim: line(80).default(''), action: line(60).default(''), closing: line(80).default(''),
   colors: Brand.shape.colors, font: Brand.shape.font, formats: z.array(z.enum(FORMATS.map((f) => f.id) as [string, ...string[]])).min(1, 'Pick at least one shape').max(6).default(['reel']),
@@ -206,6 +207,23 @@ export function makeFilm(m: Make, opening = m.opening): Film {
   // Orders saved before customers could upload have no list of clips.
   const clips = () => (m.clips ?? []).forEach((c, i) => { add(`clip${i}`, 'Your video', 'footage', '', Math.min(CLIP_SECONDS, Math.round(c.seconds * 10) / 10)); scenes.at(-1)!.assets = [c.id]; });
   const open = s.openings[opening] ?? s.openings[0], fact = m.facts.find(Boolean), short = m.length === 'short', demos = s.demos.filter((d) => d[0] !== open[0]);
+  const done = () => {
+    const film = Film.parse({ title: m.name, scenes, brief: Brief.parse({ structure: 'marketing-ad', goal: 'launch', seconds: Math.round(scenes.reduce((n, x) => n + x.seconds, 0)), formats: m.formats, topic: m.name, action, notes: s.what }), hooks: s.openings.map((o) => fill(o[1])), caption: '', ...(m.length === 'loop' ? { style: LOOP_STYLES[Math.max(0, STORIES.indexOf(s)) % LOOP_STYLES.length] } : {}) });
+    return tidyFilm(film, makeBrand(m)).film;
+  };
+  if (m.length === 'loop') {
+    // Stories without hand-written loop lines use their own opening, question, problem, claim and doubt in the same order.
+    const [stakes, question, fake, turn, rehook] = LOOPS[s.id] ?? [s.openings[0][1], s.openings[1][1], s.problem[0], s.claim, s.doubt[0]];
+    add('stakes', 'Stakes', open[0], fill(stakes), 4, 'A made-up story', items(open[2], open[0]));
+    clips();
+    add('question', 'Big question', 'words', fill(question), 3.5);
+    add('fake', 'Head fake', 'words', fill(fake), 2.5);
+    add('turn', 'Head fake', demos[0]![0], fill(turn), 4, '', items(demos[0]![2], demos[0]![0]));
+    add('rehook', 'Re-hook', 'words', fill(rehook), 3);
+    if (demos[1]) add('payoff', 'Re-hook', demos[1][0], demos[1][1], 4, demos[1][3] ?? '', items(demos[1][2], demos[1][0]));
+    add('end', 'Outro', 'logo', m.closing ? mark(m.closing) : mark(`${action}.`), 4, [m.name, host(m.website)].filter(Boolean).join(', ')); scenes.at(-1)!.tone = 'bold';
+    return done();
+  }
   add(`open${opening}`, 'Hype', open[0], fill(open[1]), 4, '', items(open[2], open[0]));
   clips();
   if (fact && !short) add('proof', 'Credibility', 'logo', mark(fact), 4.5);
@@ -214,8 +232,7 @@ export function makeFilm(m: Make, opening = m.opening): Film {
   for (const [k, d] of (short ? demos.slice(0, 2) : demos).entries()) add(`demo${k}${d[0]}`, 'Demo', d[0], d[1], d[0] === 'dashboard' ? 5 : 4, d[3] ?? '', items(d[2], d[0]));
   if (!short) add('doubt', 'Objections', 'cards', s.doubt[0], 4.5, '', s.doubt[1]);
   add('end', 'Outro', 'logo', m.closing ? mark(m.closing) : mark(`${action}.`), 4.5, m.closing ? [action, host(m.website)].filter(Boolean).join(' at ') : [m.name, host(m.website)].filter(Boolean).join(', ')); scenes.at(-1)!.tone = 'bold';
-  const film = Film.parse({ title: m.name, scenes, brief: Brief.parse({ structure: 'marketing-ad', goal: 'launch', seconds: Math.round(scenes.reduce((n, x) => n + x.seconds, 0)), formats: m.formats, topic: m.name, action, notes: s.what }), hooks: s.openings.map((o) => fill(o[1])), caption: '' });
-  return tidyFilm(film, makeBrand(m)).film;
+  return done();
 }
 /** What still needs a look before money is spent, in plain words. */
 export const makeChecks = (m: Make) => tidyFilm(makeFilm(m), makeBrand(m)).left;
@@ -272,7 +289,7 @@ export type Member = Join & { code: string; status: 'asked' | 'on' | 'off'; pric
 /** Why each part of the film is there, in plain words. */
 export const WHY: Record<string, string> = { Hype: 'A moment they know, so they stop scrolling.', Credibility: 'One fact you can prove.', 'Bold claim': 'Your promise, in one line.', Premise: 'How it works, in three steps.', Problem: 'What their day is like without you.', Demo: 'What you do, shown at work.', Objections: 'The doubt they would not say out loud.', Outro: 'Your name and one thing to do.' };
 /** The same scene-by-scene story, told about your own company. */
-export type Version = { opening?: number; length?: 'full' | 'short'; /** Each scene only as long as it takes to read. */ quick?: boolean };
+export type Version = { opening?: number; length?: 'full' | 'short' | 'loop'; /** Each scene only as long as it takes to read. */ quick?: boolean };
 export function storyFilm(storyId: string, b: Brand, v: Version = {}): Film {
   const cut = (x: string | undefined, n: number) => (x ?? '').slice(0, n);
   const film = makeFilm(Make.parse({ story: storyId, opening: v.opening ?? 0, length: v.length ?? 'full', name: cut(b.name, 60), what: cut(b.what, 300), website: /^https?:/.test(b.website) ? b.website : '', colors: b.colors, font: b.font, action: cut(b.action, 60), closing: cut(b.tagline, 80), facts: b.proof.slice(0, 5).map((x) => cut(x, 120)), logo: b.logo, picture: b.screens.site }));

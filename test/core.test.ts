@@ -1,3 +1,8 @@
+import { LOOP_STYLES } from '../src/core/loop.ts';
+import { Make, makeFilm, SECTORS, STORIES, THEMES } from '../src/core/shop.ts';
+import { styled } from '../src/core/styles.ts';
+import { PLUGMYSITE, PLUGMYSITE_STORIES } from '../src/core/plugmysite.ts';
+import { format } from '../src/core/formats.ts';
 import { describe, expect, it } from 'vitest';
 import { analyse, parseResultsCsv, type Row } from '../src/core/analysis.ts';
 import { checkFilm } from '../src/core/checks.ts';
@@ -44,4 +49,19 @@ describe('website check', () => {
 describe('stage', () => {
   it('keeps headlines readable on any brand color', () => { for (const primary of ['#0b543b', '#ffe600', '#ff0055', '#101010', '#ffffff']) for (const accent of ['#a3e635', '#222222', '#ff7700']) for (const tone of ['dark', 'light', 'bold'] as const) { const p = palette({ ...brand, colors: { ...brand.colors, primary, accent } }, tone); expect(contrast(p.bg, p.text), `${primary} ${accent} ${tone}`).toBeGreaterThanOrEqual(4.5); expect(contrast(p.bg, p.mark)).toBeGreaterThanOrEqual(3); } });
   it('escapes everything the owner types', () => { const s = Film.parse({ title: 't', brief: {}, scenes: [{ id: 'a', role: 'r', headline: '<img src=x onerror=alert(1)>', sub: '"><script>', seconds: 3, visual: 'tiles', items: Array(4).fill('<svg onload=x>') }] }).scenes[0]!; for (const f of FORMATS) expect(sceneHtml(s, brand, f, String)).not.toMatch(/<img src=x|<script|<svg onload/); });
+});
+
+describe('story loop', () => {
+  it('shows only the film, with no step names or line on it', () => { for (const data of PLUGMYSITE_STORIES) for (const style of LOOP_STYLES) { const film = Film.parse({ ...data, style }), look = styled(Brand.parse(PLUGMYSITE), film); for (const s of film.scenes) { const html = sceneHtml(s, look, format('reel'), () => ''); expect(html, s.id).not.toMatch(/rail|Stakes|Re-hook|Twist|Head fake|Big question/); } } });
+});
+
+describe('story loop for every sector', () => {
+  it('gives each one a loop film with a look and words that fit', () => {
+    for (const sector of SECTORS) {
+      const film = makeFilm(Make.parse({ story: sector.id, name: 'Sample Co', colors: THEMES[0]!.colors, font: 'inter', length: 'loop' }));
+      expect(film.style.startsWith('loop'), sector.id).toBe(true);
+      expect(film.scenes.map((s) => s.role).slice(0, 5), sector.id).toEqual(['Stakes', 'Big question', 'Head fake', 'Head fake', 'Re-hook']);
+    }
+  });
+  it('uses every look', () => { expect(new Set(STORIES.map((s) => makeFilm(Make.parse({ story: s.id, name: 'Sample Co', colors: THEMES[0]!.colors, font: 'inter', length: 'loop' })).style))).toEqual(new Set(LOOP_STYLES)); });
 });
