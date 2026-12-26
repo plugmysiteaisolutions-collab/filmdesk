@@ -1,3 +1,6 @@
+import { styled } from '../src/core/styles.ts';
+import { PLUGMYSITE, PLUGMYSITE_LOOP } from '../src/core/plugmysite.ts';
+import { format } from '../src/core/formats.ts';
 import { describe, expect, it } from 'vitest';
 import { analyse, parseResultsCsv, type Row } from '../src/core/analysis.ts';
 import { checkFilm } from '../src/core/checks.ts';
@@ -44,4 +47,13 @@ describe('website check', () => {
 describe('stage', () => {
   it('keeps headlines readable on any brand color', () => { for (const primary of ['#0b543b', '#ffe600', '#ff0055', '#101010', '#ffffff']) for (const accent of ['#a3e635', '#222222', '#ff7700']) for (const tone of ['dark', 'light', 'bold'] as const) { const p = palette({ ...brand, colors: { ...brand.colors, primary, accent } }, tone); expect(contrast(p.bg, p.text), `${primary} ${accent} ${tone}`).toBeGreaterThanOrEqual(4.5); expect(contrast(p.bg, p.mark)).toBeGreaterThanOrEqual(3); } });
   it('escapes everything the owner types', () => { const s = Film.parse({ title: 't', brief: {}, scenes: [{ id: 'a', role: 'r', headline: '<img src=x onerror=alert(1)>', sub: '"><script>', seconds: 3, visual: 'tiles', items: Array(4).fill('<svg onload=x>') }] }).scenes[0]!; for (const f of FORMATS) expect(sceneHtml(s, brand, f, String)).not.toMatch(/<img src=x|<script|<svg onload/); });
+});
+
+describe('story loop', () => {
+  it('draws the track on every scene of the PlugMySite film, at the right step', () => {
+    const film = Film.parse(PLUGMYSITE_LOOP), look = styled(Brand.parse(PLUGMYSITE), film);
+    const at = film.scenes.map((s) => /data-rail="(\d)"/.exec(sceneHtml(s, look, format('reel'), () => ''))?.[1]);
+    expect(at).toEqual(['0', '1', '2', '2', '3', '3', '3']);
+  });
+  it('leaves other styles without it', () => { const film = Film.parse({ ...PLUGMYSITE_LOOP, style: 'glow' }); expect(sceneHtml(film.scenes[0]!, styled(Brand.parse(PLUGMYSITE), film), format('reel'), () => '')).not.toContain('data-rail'); });
 });
