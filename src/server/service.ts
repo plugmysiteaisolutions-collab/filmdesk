@@ -197,7 +197,7 @@ export class Studio {
     if (!this.renderer) throw new UserError('Video rendering is not running on this server.');
     if (!FORMATS.some((f) => f.id === ask.format)) throw new UserError(`There is no format called "${ask.format}".`);
     if (ask.look !== 'motion' && !this.renderer.has3d) throw new UserError('3D needs Blender on this server. Use the motion look, or see the setup guide.');
-    const stop = film.scenes.findIndex((s) => s.visual === 'footage' && !s.assets.length);
+    const stop = film.scenes.findIndex((s) => (s.visual === 'footage' || s.visual === 'demo') && !s.assets.length);
     if (stop >= 0) throw new UserError(`Scene ${stop + 1} needs your photo or video first.`);
     this.limit(ws, 'render', Number(process.env.RENDER_DAILY_LIMIT || 40), 'You reached the daily limit for renders.');
     const id = randomUUID();

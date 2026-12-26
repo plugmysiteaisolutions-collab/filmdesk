@@ -10,6 +10,10 @@ const b = (role: string, weight: number, purpose: string, visual: VisualType, to
   ({ role, weight, purpose, visual, tone, headline, sub, items });
 
 export const STRUCTURES: Structure[] = [
+  { id: 'product-demo', name: 'Product demo', use: 'Your real screen with a cursor showing how it works.', goals: ['launch', 'leads', 'sales'], seconds: 16, needs: 'A screen recording or screenshot', beats: [
+    b('Hook', 0.7, 'What they can now do.', 'words', 'bold', 'Watch *this*'),
+    b('Demo', 2.6, 'Upload your screen and mark where to click.', 'demo', 'dark', 'See it *work*'),
+    b('Action', 0.7, 'One next step.', 'logo', 'light', '{action}', '{name}')] },
   { id: 'founder-launch', name: 'Founder launch', use: 'You on camera, then the product. For a startup announcing itself.', goals: ['launch', 'leads', 'awareness'], seconds: 40, needs: 'Two short clips of you talking', beats: [
     b('Hook', 1, 'Say who it is for, to camera.', 'footage', 'dark', 'If you *{pain}*'),
     b('Problem', 0.8, 'The annoyance, in their words.', 'clutter', 'dark', 'The old way is *slow.*'),

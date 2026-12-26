@@ -10,11 +10,16 @@ export const Pictures = createContext((id: string) => `/api/assets/${encodeURICo
 /** One scene, drawn by the same code that renders the video. `at` is the time shown, in seconds. */
 export const Frame = memo(function Frame({ scene, brand, format, at, assets, label }: { scene: Film['scenes'][number]; brand: Brand; format: Format; at?: number; assets?: Asset[] | (Asset & { id: string })[]; label?: string }) {
   const box = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), [w, setW] = useState(0), src = useContext(Pictures);
-  const clip = scene.visual === 'footage' && (assets as (Asset & { id: string })[] | undefined)?.find((a) => a.id === scene.assets[0] && a.type.startsWith('video/'));
-  const html = useMemo(() => sceneHtml(scene, brand, format, src, clip ? { html: `<video src="${src(clip.id)}#t=${scene.from}" muted playsinline autoplay loop></video>`, shade: true } : undefined), [scene, brand, format, clip, src]);
+  const clip = (scene.visual === 'footage' || scene.visual === 'demo') && (assets as (Asset & { id: string })[] | undefined)?.find((a) => a.id === scene.assets[0] && a.type.startsWith('video/'));
+  const html = useMemo(() => sceneHtml(scene, brand, format, src, clip ? { html: `<video src="${src(clip.id)}#t=${scene.from ?? 0}" muted playsinline autoplay loop></video>`, shade: true } : undefined), [scene, brand, format, clip, src]);
   useLayoutEffect(() => { const el = box.current!; const o = new ResizeObserver(() => setW(el.clientWidth)); o.observe(el); setW(el.clientWidth); return () => o.disconnect(); }, []);
   useLayoutEffect(() => { const el = inner.current!; el.innerHTML = html; fitText(el); let live = true; void document.fonts.ready.then(() => { if (live) fitText(el); }); return () => { live = false; }; }, [html]);
-  useLayoutEffect(() => { pose(inner.current!, at ?? scene.seconds, scene.seconds); }, [html, at, scene.seconds]);
+  useLayoutEffect(() => {
+    const el = inner.current!, draw = () => pose(el, at ?? scene.seconds, scene.seconds); draw();
+    // A demo is measured from its picture, so draw again once that has arrived.
+    const media = [...el.querySelectorAll('.shot img, .shot video')]; media.forEach((m) => { m.addEventListener('load', draw); m.addEventListener('loadedmetadata', draw); });
+    return () => media.forEach((m) => { m.removeEventListener('load', draw); m.removeEventListener('loadedmetadata', draw); });
+  }, [html, at, scene.seconds]);
   return <div ref={box} className="frame" role="img" aria-label={label ?? `Preview: ${scene.headline.replaceAll('*', '')}`} style={{ aspectRatio: `${format.w} / ${format.h}` }}><div ref={inner} aria-hidden="true" style={{ width: format.w, height: format.h, transform: `scale(${w / format.w})`, transformOrigin: '0 0' }} /></div>;
 });
 

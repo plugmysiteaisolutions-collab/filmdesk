@@ -37,7 +37,7 @@ export function styled(brand: Brand, film: { style?: string; ownColors?: boolean
 /** Cuts each scene to the time it takes to read, so words never sit still. It only ever shortens. Footage keeps its length. */
 export function tighten<S extends { visual: string; headline: string; sub: string; items: string[]; seconds: number }>(scenes: S[]): S[] {
   return scenes.map((x, i) => {
-    if (x.visual === 'footage') return x;
+    if (x.visual === 'footage' || x.visual === 'demo') return x;
     const textOnly = x.visual === 'words' || x.visual === 'logo', count = `${x.headline} ${x.sub}`.trim().split(/\s+/).length;
     const need = textOnly ? 0.8 + count / 3.2 : 2 + Math.min(4, x.items.length) * 0.35, most = i === scenes.length - 1 ? Math.max(2.5, need) : need;
     return { ...x, seconds: Math.max(1.5, Math.min(x.seconds, Math.ceil(most * 2) / 2)) };

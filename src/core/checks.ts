@@ -21,7 +21,7 @@ export function checkFilm(film: Film, brand: Brand): Check[] {
     if (read && need > s.seconds) out.push({ level: 'fix', scene: s.id, text: `${read} words need about ${need.toFixed(1)} seconds to read. This scene has ${s.seconds}.` });
     if (words(s.voice) / 2.6 > s.seconds + 0.3) out.push({ level: 'fix', scene: s.id, text: `The voice line needs about ${(words(s.voice) / 2.6).toFixed(1)} seconds. Shorten it or give the scene more time.` });
     if ((s.headline.match(/\*/g)?.length ?? 0) % 2) out.push({ level: 'fix', scene: s.id, text: 'A star is missing around the highlighted words.' });
-    if (s.visual === 'footage' && !s.assets.length) out.push({ level: 'fix', scene: s.id, text: 'Add your photo or video to this scene.' });
+    if ((s.visual === 'footage' || s.visual === 'demo') && !s.assets.length) out.push({ level: 'fix', scene: s.id, text: 'Add your photo or video to this scene.' });
     if (s.visual === 'tiles' && s.items.length < 4) out.push({ level: 'fix', scene: s.id, text: 'A tile wall needs at least four items.' });
     if (s.visual === 'cards' && (s.items.length < 2 || s.items.length > 4)) out.push({ level: 'fix', scene: s.id, text: 'Cards need two to four items.' });
     if (s.visual === 'review' && (!s.items[0] || /paste the exact/i.test(s.items[0]))) out.push({ level: 'fix', scene: s.id, text: 'Paste a real customer review. Never write one yourself.' });

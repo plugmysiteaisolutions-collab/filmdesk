@@ -68,7 +68,7 @@ export function tidyFilm(film: Film, brand: Brand): { film: Film; changed: strin
     const n = { ...s }; if ((n.headline.split('*').length - 1) % 2) n.headline = plain(n.headline);
     if (n.visual === 'review' && (!n.items[0] || /paste the exact/i.test(n.items[0]))) { dropped++; return []; }
     if (n.visual === 'cards' && n.items.length > 4) n.items = n.items.slice(0, 4);
-    if ((n.visual === 'footage' && !n.assets.length) || (n.visual === 'cards' && n.items.length < 2) || (['payment', 'offer', 'stat', 'booking'].includes(n.visual) && !n.items[0])) { n.visual = 'words'; swapped++; }
+    if (((n.visual === 'footage' || n.visual === 'demo') && !n.assets.length) || (n.visual === 'cards' && n.items.length < 2) || (['payment', 'offer', 'stat', 'booking'].includes(n.visual) && !n.items[0])) { n.visual = 'words'; swapped++; }
     if (n.visual === 'tiles' && n.items.length < 4) { n.visual = n.items.length >= 2 ? 'cards' : 'words'; swapped++; }
     if (need(n) > n.seconds) { n.seconds = Math.min(20, need(n)); longer++; } return [n];
   });

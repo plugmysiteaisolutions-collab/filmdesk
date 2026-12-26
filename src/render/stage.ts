@@ -47,6 +47,10 @@ const STYLE_CSS = `
 .s-typed .tx,.s-assemble .tx{justify-content:center!important;align-items:center;text-align:center}.s-typed .sb,.s-assemble .sb{align-self:center}
 .s-typed .hl [data-hl]{position:relative;color:inherit!important}.s-typed .hl [data-hl]::after{content:'';position:absolute;left:0;bottom:-.1em;height:.18em;width:var(--u,100%);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 10' preserveAspectRatio='none'%3E%3Cpath d='M0 7Q5 0 10 5T20 5' fill='none' stroke='%23e8321f' stroke-width='2.6'/%3E%3C/svg%3E") repeat-x;background-size:.5em 100%}
 .s-typed.t-bold .hl [data-hl]::after{display:none}.s-typed.t-bold .fx-l{background:repeating-radial-gradient(circle at 30% -8%,rgba(17,17,17,.85) 0 7px,transparent 8px 24px) top/100% 24% no-repeat,repeating-radial-gradient(circle at 72% 108%,rgba(17,17,17,.85) 0 7px,transparent 8px 24px) bottom/100% 24% no-repeat}
+.st .demo{position:absolute;border-radius:26px;overflow:hidden;background:#eef0f3;box-shadow:0 30px 80px rgba(0,0,0,.35);border:2px solid rgba(127,127,127,.35)}.st .demo .chrome{display:flex;gap:14px;align-items:center;padding:0 24px;background:#e2e5ea}.st .demo .chrome i{width:16px;height:16px;border-radius:99px;background:#b9bec7}
+.st .demo .view{position:relative;overflow:hidden}.st .demo .shot{position:absolute;left:0;top:0;width:100%;height:100%}.st .demo .shot>*{display:block;width:100%;height:100%;object-fit:contain}
+.st .demo .cursor{position:absolute;left:0;top:0;width:74px;height:74px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}.st .demo .ripple{position:absolute;left:0;top:0;width:120px;height:120px;margin:-60px;border-radius:99px;opacity:0}
+.st .demo .chip{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:#101216;color:#fff;font-size:38px;font-weight:700;padding:14px 30px;border-radius:99px;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;opacity:0}
 .st[data-anim=build] .hl .w,.st[data-anim=assemble] .hl .w,.st[data-anim=punch] .hl .w,.st[data-anim=pop] .hl .w,.st[data-anim=blur] .hl .w{overflow:visible}
 `;
 export const STAGE_CSS = `.st{position:relative;overflow:hidden;font-family:'Inter',sans-serif;font-weight:500;line-height:1.35}.st *{box-sizing:border-box}.st .bg,.st .bg>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -162,15 +166,22 @@ export function sceneHtml(scene: Scene, brand: Brand, f: Pick<Format, 'w' | 'h' 
   const text = film ? '#ffffff' : pal.text, mark = film ? ([brand.colors.accent, blend(brand.colors.accent, '#ffffff', 0.5)].find((x) => contrast(x, '#1a1a1a') >= 6) ?? '#ffffff') : pal.mark;
   const box = captions ? { x: f.w * f.safe.left, y: f.h * 0.56, w: f.w * (1 - f.safe.left - f.safe.right), h: f.h * (1 - f.safe.bottom - 0.56) } : only ? { x: z.text.x, y: f.h * f.safe.top, w: f.w * (1 - f.safe.left - f.safe.right), h: f.h * (1 - f.safe.top - f.safe.bottom) } : z.text;
   let art = '';
-  if (!back && !only && scene.visual !== 'footage') {
+  const demo = scene.visual === 'demo';
+  if (demo) {
+    const steps = scene.items.flatMap((i) => { const m = /^\s*([\d.]+)\s+([\d.]+)\s*(?:\|(.*))?$/.exec(i); return m ? [[Math.min(100, Number(m[1])) / 100, Math.min(100, Number(m[2])) / 100, (m[3] ?? '').trim()]] : []; });
+    const w = z.wide ? z.art.w : f.w * 0.92, x0 = z.wide ? z.art.x : f.w * 0.04, bar = Math.round(Math.min(f.w, f.h) * 0.05), id = scene.assets[0];
+    const shot = back?.html ?? (id ? `<img src="${esc(src(id))}" alt="">` : `<div style="display:grid;place-items:center;font-size:40px;color:#59606b">Add your screen recording</div>`);
+    art = `<div class="demo" data-demo data-steps="${esc(JSON.stringify(steps))}" data-max="${z.art.h - bar}" style="left:${x0}px;top:${z.art.y}px;width:${w}px"><div class="chrome" style="height:${bar}px"><i></i><i></i><i></i></div><div class="view" style="width:${w}px;height:${Math.min(z.art.h - bar, w * 1.1)}px"><div class="shot">${shot}</div><b class="ripple" style="background:${brand.colors.accent}"></b><svg class="cursor" viewBox="0 0 24 24"><path d="M5 2l14 11h-7l-3.5 8z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="chip"></span></div></div>`;
+  }
+  if (!back && !only && !demo && scene.visual !== 'footage') {
     const ps = pieces(scene, brand, src), k = Math.min(z.art.w / 960, z.art.h / 1000);
     art = `<div class="art" style="left:${z.art.x + z.art.w / 2 - 480 * k}px;top:${z.art.y + z.art.h / 2 - 500 * k}px;width:960px;height:1000px;transform:scale(${k});transform-origin:0 0">${places(scene, ps, z.wide).filter((pl) => ps[pl.n]).map((pl) => `<div class="pc" data-from="${pl.from}" data-at="${pl.at}" data-x="${pl.x}" data-y="${pl.y}" data-s="${pl.s}" data-r="${pl.r ?? 0}" data-rx="${pl.rx ?? 0}" data-ry="${pl.ry ?? 0}">${prop(ps[pl.n]!, pl)}</div>`).join('')}</div>`;
   }
   const own = !back && scene.visual === 'footage' ? (scene.assets[0] ? `<img src="${esc(src(scene.assets[0]))}" alt="">` : `<div style="background:#33383c;color:#fff;display:grid;place-items:center;font-size:40px">Add your photo or video</div>`) : '';
   const veil = film && !captions ? `<div style="background:${z.wide ? 'linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.5) 42%,transparent 66%)' : 'linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.5) 34%,transparent 52%)'}"></div>` : '';
-  const tint = back?.tint ? `<div style="background:${z.wide ? `linear-gradient(90deg,${back.tint}f2 26%,${back.tint}99 42%,${back.tint}00 50%)` : `linear-gradient(${back.tint}f2 ${(z.text.y + z.text.h * 0.6) / f.h * 100}%,${back.tint}00 ${(z.text.y + z.text.h * 1.35) / f.h * 100}%)`}"></div>` : '';
+  const tint = back?.tint && !demo ? `<div style="background:${z.wide ? `linear-gradient(90deg,${back.tint}f2 26%,${back.tint}99 42%,${back.tint}00 50%)` : `linear-gradient(${back.tint}f2 ${(z.text.y + z.text.h * 0.6) / f.h * 100}%,${back.tint}00 ${(z.text.y + z.text.h * 1.35) / f.h * 100}%)`}"></div>` : '';
   const base = Math.min(f.w, f.h) / 1080;
-  return `<div class="st s-${x.id} t-${scene.tone}" data-anim="${x.anim}" style="width:${f.w}px;height:${f.h}px;background:${pal.bg}"><div class="bg" data-push>${back?.html ?? own}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${art}
+  return `<div class="st s-${x.id} t-${scene.tone}" data-anim="${x.anim}" style="width:${f.w}px;height:${f.h}px;background:${pal.bg}"><div class="bg" data-push>${demo ? '' : back?.html ?? own}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${art}
 <div class="tx" data-fit style="left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;justify-content:${captions ? 'flex-end' : z.wide || only ? 'center' : 'flex-start'};color:${text}"><h2 class="hl" data-size="${(only ? 150 : z.wide ? 104 : 112) * base * (x.id === 'bigtype' ? 1.5 : x.id === 'editorial' ? 1.16 : x.id === 'typed' || x.id === 'assemble' ? 1.3 : 1)}" style="font:${FONT[brand.font]};font-size:${(only ? 150 : 104) * base}px;line-height:1.02">${headline(scene.headline, mark)}</h2>${scene.sub ? `<p class="sb" data-sub style="font-size:${44 * base}px;color:${film ? '#fff' : pal.soft}">${esc(clean(scene.sub))}</p>` : ''}</div></div>`;
 }
 
@@ -200,6 +211,23 @@ export function pose(root: ParentNode, t: number, total: number) {
     else st.transform = `translateY(${(1 - k) * 118}%)`;
   });
   root.querySelectorAll<HTMLElement>('[data-sub]').forEach((s) => { s.style.opacity = String(out((t - 0.55) / 0.5)); });
+  // Product demo: the camera moves to each marked spot, the cursor follows and clicks.
+  root.querySelectorAll<HTMLElement>('[data-demo]').forEach((d) => {
+    const view = d.querySelector<HTMLElement>('.view')!, shot = d.querySelector<HTMLElement>('.shot')!, m = shot.firstElementChild as HTMLImageElement & HTMLVideoElement;
+    const iw = m?.naturalWidth || m?.videoWidth || 1600, ih = m?.naturalHeight || m?.videoHeight || 1000, W = view.clientWidth || 1000, max = Number(d.dataset.max);
+    const H = Math.min(max, Math.max((W * ih) / iw, W * 0.95)); view.style.height = `${H}px`;
+    const fit = Math.min(W / iw, H / ih), close = fit * Math.min(2.6, Math.max(1.7, Math.max(W / iw, H / ih) / fit)), steps = JSON.parse(d.dataset.steps ?? '[]') as Array<[number, number, string]>;
+    const ease = (x: number) => { const y = cl(x); return y < 0.5 ? 4 * y ** 3 : 1 - (-2 * y + 2) ** 3 / 2; };
+    const at = (k: number) => { const step = steps[k]; const z = step ? close : fit, px = step ? step[0] : 0.5, py = step ? step[1] : 0.5; const place = (size: number, room: number, p: number) => (size <= room ? (room - size) / 2 : Math.min(0, Math.max(room - size, room / 2 - p * size))); const x = place(iw * z, W, px), y = place(ih * z, H, py); return { z, x, y, cx: step ? x + px * iw * z : W * 0.82, cy: step ? y + py * ih * z : H * 0.9 }; };
+    const lead = 0.35, slot = steps.length ? Math.max(0.6, (total - lead) / steps.length) : total, k = steps.length && t >= lead ? Math.min(steps.length - 1, Math.floor((t - lead) / slot)) : -1, since = t - lead - k * slot;
+    const a = at(k - 1), b = at(k), e = k < 0 ? 0 : ease(since / Math.min(0.55, slot * 0.6)), mix = (p: number, q: number) => p + (q - p) * e;
+    const drift = steps.length ? 1 : 1 + 0.12 * cl(t / total), z = mix(a.z, b.z) * drift, x = mix(a.x, b.x) - (iw * mix(a.z, b.z) * (drift - 1)) / 2, y = mix(a.y, b.y) - (ih * mix(a.z, b.z) * (drift - 1)) / 2;
+    shot.style.width = `${iw * z}px`; shot.style.height = `${ih * z}px`; shot.style.transform = `translate(${x}px,${y}px)`;
+    const cursor = d.querySelector<SVGElement>('.cursor')!, ripple = d.querySelector<HTMLElement>('.ripple')!, chip = d.querySelector<HTMLElement>('.chip')!, click = k < 0 ? 0 : (since - Math.min(0.6, slot * 0.65)) / 0.4, cx = mix(a.cx, b.cx), cy = mix(a.cy, b.cy);
+    cursor.style.display = steps.length ? '' : 'none'; cursor.style.transform = `translate(${cx - 14}px,${cy - 6}px) scale(${click > 0 && click < 0.5 ? 0.85 : 1})`;
+    ripple.style.opacity = click > 0 && click < 1 ? String(0.55 * (1 - click)) : '0'; ripple.style.transform = `translate(${cx}px,${cy}px) scale(${0.3 + cl(click) * 1.2})`;
+    const label = steps[k]?.[2] ?? ''; chip.textContent = label; chip.style.opacity = label ? String(cl(since / 0.3)) : '0';
+  });
   // The underline draws once the whole sentence is in.
   if (anim === 'build') { const marks = root.querySelectorAll<HTMLElement>('[data-hl]'), start = root.querySelectorAll('[data-word]').length * 0.2; marks.forEach((m, i) => m.style.setProperty('--u', `${out((t - start - i * 0.22) / 0.25) * 100}%`)); }
   // Big type: one giant word at a time, then the whole line.

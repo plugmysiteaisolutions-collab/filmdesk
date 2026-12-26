@@ -50,7 +50,7 @@ async function clipSound(job: RenderJob, tmp: string, out: string, signal: Abort
   for (const [i, s] of job.film.scenes.entries()) {
     const part = join(tmp, `a${i}.wav`), a = s.visual === 'footage' && s.assets[0] ? job.asset(s.assets[0]) : null;
     const silent = () => run('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', String(s.seconds), ...same, part], signal);
-    if (a?.type.startsWith('video/')) await run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-i', a.path, '-ss', String(s.from), '-t', String(s.seconds), '-vn', '-af', 'apad', ...same, part], signal).catch(silent);
+    if (a?.type.startsWith('video/')) await run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-i', a.path, '-ss', String(s.from ?? 0), '-t', String(s.seconds), '-vn', '-af', 'apad', ...same, part], signal).catch(silent);
     else await silent();
     parts.push(`file 'a${i}.wav'`);
   }
@@ -63,7 +63,7 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
   const { film, dir } = job, brand = styled(job.brand, film), f = format(job.format), still = job.quality === 'storyboard', tmp = join(dir, 'work'), scenes = film.scenes;
   const out = job.quality === '4k' ? 2 : job.quality === 'draft' ? 2 / 3 : job.quality === 'storyboard' ? 0.5 : 1, animated = job.quality === 'final' || job.quality === '4k';
   mkdirSync(tmp, { recursive: true }); const exe = chromePath(); if (!exe) throw new Error('Chrome or Chromium was not found.');
-  const tool = job.look !== 'motion' ? blender() : null, solid = (s: Scene) => !!tool && !['footage', 'words'].includes(s.visual);
+  const tool = job.look !== 'motion' ? blender() : null, solid = (s: Scene) => !!tool && !['footage', 'words', 'demo'].includes(s.visual);
   const count = scenes.reduce((n, s) => n + (still ? 1 : Math.round(s.seconds * FPS)), 0), deep = job.look === 'immersive', moving = (s: Scene) => Math.round((deep ? s.seconds : Math.min(s.seconds, 2.4)) * FPS);
   const heavy = scenes.filter(solid).reduce((n, s) => n + (animated ? moving(s) : 1), 0), total = heavy * SOLID + count; let done = 0;
   const browser = await chromium.launch({ executablePath: exe, args: ['--allow-file-access-from-files', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])] }); const quit = () => void browser.close().catch(() => {}); signal.addEventListener('abort', quit); let ff: ChildProcess | undefined;
@@ -84,10 +84,10 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
 
     const frames: string[][] = [];
     for (const [i, s] of scenes.entries()) {
-      const at = join(tmp, `s${i}`); mkdirSync(at, { recursive: true }); const a = s.visual === 'footage' && s.assets[0] ? job.asset(s.assets[0]) : null;
+      const at = join(tmp, `s${i}`); mkdirSync(at, { recursive: true }); const a = (s.visual === 'footage' || s.visual === 'demo') && s.assets[0] ? job.asset(s.assets[0]) : null;
       if (a?.type.startsWith('video/') && !still) {
         report(done, total, `Preparing footage for scene ${i + 1}`); const w = Math.round((f.w * out) / 2) * 2, h = Math.round((f.h * out) / 2) * 2;
-        await run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-stream_loop', '-1', '-i', a.path, '-ss', String(s.from), '-t', String(s.seconds), '-vf', `fps=${FPS},scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}`, '-q:v', '2', join(at, '%04d.jpg')], signal);
+        await run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-stream_loop', '-1', '-i', a.path, '-ss', String(s.from ?? 0), '-t', String(s.seconds), '-vf', s.visual === 'demo' ? `fps=${FPS},scale='min(1920,iw)':-2` : `fps=${FPS},scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}`, '-q:v', '2', join(at, '%04d.jpg')], signal);
       } else if (solid(s)) {
         const ps = pieces(s, brand, src), textures: Record<string, { file: string; w: number; h: number; bg: string }> = {}, tex = await browser.newPage({ viewport: { width: 1300, height: 900 }, deviceScaleFactor: 2 });
         await tex.route(/^https?:/, (r) => r.abort()); await tex.goto(pathToFileURL(html).href);

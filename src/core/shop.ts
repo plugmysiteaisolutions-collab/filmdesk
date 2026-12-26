@@ -89,7 +89,8 @@ export function makeFilm(m: Make, opening = m.opening): Film {
     const mine = m.edits[id], h = mine?.headline || headline, small = mine ? mine.sub : sub, before = scenes.at(-1)?.tone;
     scenes.push(Scene.parse({ id, role, visual, headline: h, sub: small, items: its, seconds, tone: before === 'dark' ? 'light' : 'dark', assets: m.picture && (visual === 'website' || visual === 'dashboard') ? [m.picture] : [], voice: '' }));
   };
-  const clips = () => m.clips.forEach((c, i) => { add(`clip${i}`, 'Your video', 'footage', '', Math.min(CLIP_SECONDS, Math.round(c.seconds * 10) / 10)); scenes.at(-1)!.assets = [c.id]; });
+  // Orders saved before customers could upload have no list of clips.
+  const clips = () => (m.clips ?? []).forEach((c, i) => { add(`clip${i}`, 'Your video', 'footage', '', Math.min(CLIP_SECONDS, Math.round(c.seconds * 10) / 10)); scenes.at(-1)!.assets = [c.id]; });
   const open = s.openings[opening] ?? s.openings[0], fact = m.facts.find(Boolean), short = m.length === 'short', demos = s.demos.filter((d) => d[0] !== open[0]);
   add(`open${opening}`, 'Hype', open[0], fill(open[1]), 4, '', items(open[2], open[0]));
   clips();

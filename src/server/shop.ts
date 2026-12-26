@@ -14,6 +14,9 @@ type Uploads = z.infer<typeof Uploads>;
 export const PriceAsk = z.object({ price: z.number().min(0).max(1e6), payUrl: Shop.shape.payUrl, note: z.string().trim().max(600).default('') });
 type Stored = Order & { payUrl: string };
 
+/** Orders saved by an earlier version lack newer fields. */
+const whole = <T extends Stored>(o: T): T => ({ ...o, make: { ...o.make, clips: o.make.clips ?? [] } });
+
 /** The customer site: anyone can order a film, and the owner decides the price, starts the work and hands it over. */
 export class ShopDesk {
   constructor(private studio: Studio) {}
@@ -29,7 +32,7 @@ export class ShopDesk {
   }
   private open() { const w = this.store.workspaces().find((x) => this.shop(x.id).on); if (!w) throw new UserError('This site is closed right now.', 404); return w.id; }
   info() { const { name, email, extraShape, extraOpening, packages, plans } = this.shop(this.open()); return { name, email, extraShape, extraOpening, packages, plans }; }
-  desk(ws: string) { const s = this.shop(ws); return { shop: s, costs: s.packages.map((p) => { const n = p.shapes * p.openings; return { id: p.id, ...filmCost(s.costs, p.price, renderHours(p, n)) }; }), spent: { ai: this.store.costThisMonth(ws, 'ai'), hours: this.store.costThisMonth(ws, 'render') / 3600 }, members: this.members(ws), link: `${this.studio.shopUrl}/make`, orders: this.store.list<Stored>(ws, 'order').sort((a, b) => b.created.localeCompare(a.created)).map((o) => this.owner(ws, o)) }; }
+  desk(ws: string) { const s = this.shop(ws); return { shop: s, costs: s.packages.map((p) => { const n = p.shapes * p.openings; return { id: p.id, ...filmCost(s.costs, p.price, renderHours(p, n)) }; }), spent: { ai: this.store.costThisMonth(ws, 'ai'), hours: this.store.costThisMonth(ws, 'render') / 3600 }, members: this.members(ws), link: `${this.studio.shopUrl}/make`, orders: this.store.list<Stored>(ws, 'order').map(whole).sort((a, b) => b.created.localeCompare(a.created)).map((o) => this.owner(ws, o)) }; }
 
   // Monthly members: a private link with a set number of credits, counted by calendar month
   private used(ws: string, code: string) { const month = new Date().toISOString().slice(0, 7); return this.store.list<Stored>(ws, 'order').filter((o) => o.member === code && o.credits && o.created.startsWith(month) && (o.status !== 'closed' || o.paidAt)).reduce((n, o) => n + o.credits, 0); }
@@ -48,7 +51,7 @@ export class ShopDesk {
   membership(code: string) { const s = this.store.share(code, 'member'); if (!s) throw new UserError('This member link is not active. Write to us and we will help.', 404); const m = this.member(s.workspace, s.target), plan = this.shop(s.workspace).plans.find((p) => p.id === m.plan), d = new Date(); return { code, name: m.name, business: m.business, email: m.email, plan: plan?.name ?? 'Monthly', credits: m.credits, left: Math.max(0, m.credits - this.used(s.workspace, code)), resets: new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString().slice(0, 10) }; }
 
   // Reading an order
-  private must(ws: string, code: string) { const o = this.store.get<Stored>(ws, 'order', code); if (!o) throw new UserError('We could not find that order.', 404); return o; }
+  private must(ws: string, code: string) { const o = this.store.get<Stored>(ws, 'order', code); if (!o) throw new UserError('We could not find that order.', 404); return whole(o); }
   private find(code: string) { const s = this.store.share(code, 'order'); if (!s) throw new UserError('We could not find that order. Check the link.', 404); return { ws: s.workspace, o: this.must(s.workspace, s.target) }; }
   private keep(ws: string, code: string, change: Partial<Stored>) { const { id: _i, version: _v, updatedAt: _u, ...o } = this.must(ws, code); return this.store.put<Stored>(ws, 'order', code, { ...o, ...change }); }
   private render(ws: string, id: string) { return id ? this.store.get<Render>(ws, 'render', id) : null; }

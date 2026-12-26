@@ -49,6 +49,7 @@ export const VISUALS = {
   booking: 'A 3D calendar with a day picked out. Item 1 is the time slot.',
   logo: 'Your name or logo as a 3D badge. For the ending.',
   footage: 'Your own photo or video, full screen. Needs an upload.',
+  demo: 'Your screen recording or screenshot in a window, with a cursor that clicks and a camera that zooms. Needs an upload.',
   words: 'Only the words, large, on your brand color.',
   stat: 'One big number. Item 1 is the number. Only use a number listed in your facts.',
 } as const;
