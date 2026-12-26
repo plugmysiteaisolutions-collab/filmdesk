@@ -18,13 +18,19 @@ function gate(g: { state: 'signup' | 'over' | 'offline'; payUrl: string }) {
   if (g.state === 'offline') return show('We could not check your access', 'Check your connection and reload this page.');
   if (g.state === 'signup') show('Start your 7 free days', 'Leave your email and phone number, and the studio opens straight away. No password.');
   else show('Your free trial has ended', 'Your work is still saved in this browser. Once you have paid, enter your email and phone below to get back in.');
-  const box = document.querySelector('.only')!, add = (html: string, onsubmit: (f: HTMLFormElement, say: (m: string) => void) => void) => {
+  // Both sides of the house on one screen: what makes the films, and what runs the business behind them.
+  const box = document.querySelector('.only')!, both = document.createElement('aside'), side = document.createElement('div');
+  side.className = 'join-form'; side.append(...box.childNodes); box.classList.add('join'); box.append(both, side);
+  both.innerHTML = '<p class="join-title">Make it with Filmdesk.<br>Run it with PlugMySite.</p>'
+    + '<section><h2>Filmdesk</h2><p>Your videos and posts</p><ul><li>Launch films, memes and posts</li><li>Built scene by scene, with voiceover</li><li>Made in your browser</li></ul></section>'
+    + '<section><h2>PlugMySite</h2><p>Your business online</p><ul><li>Websites</li><li>Payments and online booking</li><li>Business software and AI assistants</li></ul><a href="https://plugmysite.com" target="_blank" rel="noopener">See PlugMySite</a></section>';
+  const add = (html: string, onsubmit: (f: HTMLFormElement, say: (m: string) => void) => void) => {
     const f = document.createElement('form'); f.innerHTML = html + '<p role="alert"></p>';
     f.onsubmit = (e) => { e.preventDefault(); const say = (m: string) => { f.querySelector('[role=alert]')!.textContent = m; }; say(''); onsubmit(f, say); };
-    box.append(f);
+    side.append(f);
   };
   const value = (f: HTMLFormElement, n: string) => f.elements.namedItem(n) as HTMLInputElement;
-  if (g.state === 'over') { const pay = document.createElement('a'); pay.className = 'btn main'; pay.href = g.payUrl || '/#contact'; pay.textContent = g.payUrl ? 'Pay for access' : 'Ask us for access'; box.append(pay); }
+  if (g.state === 'over') { const pay = document.createElement('a'); pay.className = 'btn main'; pay.href = g.payUrl || '/#contact'; pay.textContent = g.payUrl ? 'Pay for access' : 'Ask us for access'; side.append(pay); }
   add('<label class="field"><span class="lab">Email</span><input name="email" type="email" maxlength="120" autocomplete="email" required></label><label class="field"><span class="lab">Phone number</span><input name="phone" type="tel" maxlength="30" autocomplete="tel" required></label>'
     + '<label class="ok"><input name="ok" type="checkbox" required><span>I agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy Policy</a>, and Filmdesk (PlugMySite) may contact me by email, phone call or text. Reply STOP to stop texts.</span></label>'
     + `<button class="btn ${g.state === 'signup' ? 'main' : 'plain'}" type="submit">${g.state === 'signup' ? 'Start my 7 free days' : 'Open my studio'}</button>`
