@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { checkFilm } from '../src/core/checks.ts';
-import { insertPart } from '../src/core/scenes.ts';
+import { insertPart, reword } from '../src/core/scenes.ts';
 import { Brand, Film } from '../src/core/schema.ts';
+import { shotFor } from '../src/core/filming.ts';
 import { WORKFLOWS, workflowFilm } from '../src/core/workflows.ts';
 
 const brand = Brand.parse({ name: 'Test Co', action: 'Book a visit' });
@@ -25,4 +26,18 @@ test('nothing is made up: unanswered parts are left out and required answers are
 test('a part outside the story order is added at the end', () => {
   const scenes = workflowFilm('openings', brand, full('openings')).scenes;
   expect(insertPart(scenes, { ...scenes[0]!, id: 'x', role: 'Something else' }).at(-1)!.id).toBe('x');
+});
+test('each scene gets time to be read, a line to say, a filming tip and a caption to post', () => {
+  for (const w of WORKFLOWS) {
+    const film = workflowFilm(w.id, brand, full(w.id));
+    expect(checkFilm(film, brand).filter((c) => c.level === 'fix' && /seconds/.test(c.text))).toEqual([]);
+    expect(film.scenes.every((s) => s.voice && shotFor(w.id, s.role))).toBe(true);
+    expect(film.caption).toContain('Book a visit');
+    expect(film.hooks.length).toBeGreaterThan(0);
+  }
+});
+test('new words on screen are read out too, unless the voice line is their own', () => {
+  const scene = workflowFilm('dish', brand, full('dish')).scenes[0]!;
+  expect(reword(scene, 'Say *hello*').voice).toBe('Say hello.');
+  expect(reword({ ...scene, voice: 'My own words' }, 'Say hello').voice).toBeUndefined();
 });

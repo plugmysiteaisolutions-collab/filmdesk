@@ -15,6 +15,8 @@ import { FORMATS } from '../core/formats.ts';
 import { Brand, Brief, Film, Post, Result, type Saved } from '../core/schema.ts';
 import { checkSite, readSite, type SiteReport } from '../core/sitecheck.ts';
 import { STRUCTURES, structure } from '../core/structures.ts';
+import { shotFor } from '../core/filming.ts';
+import { workflow } from '../core/workflows.ts';
 import { Growth } from './growth.ts';
 import { LOOKS } from '../core/looks.ts';
 import { Autopilot } from './autopilot.ts';
@@ -140,7 +142,7 @@ export class Studio {
   script(ws: string, id: string) {
     const f = this.film(ws, id), clean = (s: string) => s.replaceAll('*', ''); let at = 0;
     const stamp = (t: number) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-    return [`# ${f.title}`, `${structure(f.brief.structure).name}, ${f.scenes.reduce((n, s) => n + s.seconds, 0)} seconds`, ...f.scenes.map((s, i) => { const from = at; at += s.seconds; return `## ${i + 1}. ${s.role} (${stamp(from)} to ${stamp(at)})\n\n**On screen:** ${clean(s.headline)}${s.sub ? `\n\n**Small text:** ${s.sub}` : ''}\n\n**Voice:** ${s.voice || 'None'}\n\n**Picture:** ${s.visual}${s.items.length ? `: ${s.items.join('; ')}` : ''}`; }), '## Other openings to test', ...f.hooks.map((h) => `- ${clean(h)}`), '## Caption', f.caption, f.hashtags.map((h) => `#${h}`).join(' ')].join('\n\n');
+    return [`# ${f.title}`, `${workflow(f.workflow)?.name ?? structure(f.brief.structure).name}, ${f.scenes.reduce((n, s) => n + s.seconds, 0)} seconds`, ...f.scenes.map((s, i) => { const from = at; at += s.seconds; return `## ${i + 1}. ${s.role} (${stamp(from)} to ${stamp(at)})\n\n**On screen:** ${clean(s.headline)}${s.sub ? `\n\n**Small text:** ${s.sub}` : ''}\n\n**Voice:** ${s.voice || 'None'}\n\n**Picture:** ${s.visual}${s.items.length ? `: ${s.items.join('; ')}` : ''}${shotFor(f.workflow, s.role) ? `\n\n**Film this:** ${shotFor(f.workflow, s.role)}${s.photo || s.assets.length ? ' (added)' : ''}` : ''}`; }), '## Other openings to test', ...f.hooks.map((h) => `- ${clean(h)}`), '## Caption', f.caption, f.hashtags.map((h) => `#${h}`).join(' ')].join('\n\n');
   }
   subtitles(ws: string, id: string) {
     const t = (s: number) => new Date(s * 1000).toISOString().slice(11, 23).replace('.', ','); let at = 0;

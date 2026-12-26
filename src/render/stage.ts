@@ -164,7 +164,7 @@ function headline(text: string, mark: string) {
 }
 /** `back` is a rendered 3D frame or footage. Without it, the props are drawn flat. */
 export function sceneHtml(scene: Scene, brand: Brand, f: Pick<Format, 'w' | 'h' | 'safe'>, src: Src, back?: { html: string; shade: boolean; tint?: string }) {
-  const pal = palette(brand, scene.tone), z = zones(f), only = scene.visual === 'words', film = back?.shade ?? scene.visual === 'footage';
+  const pal = palette(brand, scene.tone), z = zones(f), only = scene.visual === 'words', media = scene.visual === 'footage' || scene.visual === 'demo', photo = !back && !media ? scene.photo : '', film = !!photo || (back?.shade ?? scene.visual === 'footage');
   const x = styleOf(brand.style), captions = x.id === 'captions' && film;
   const text = film ? '#ffffff' : pal.text, mark = film ? ([brand.colors.accent, blend(brand.colors.accent, '#ffffff', 0.5)].find((x) => contrast(x, '#1a1a1a') >= 6) ?? '#ffffff') : pal.mark;
   const box = captions ? { x: f.w * f.safe.left, y: f.h * 0.56, w: f.w * (1 - f.safe.left - f.safe.right), h: f.h * (1 - f.safe.bottom - 0.56) } : only ? { x: z.text.x, y: f.h * f.safe.top, w: f.w * (1 - f.safe.left - f.safe.right), h: f.h * (1 - f.safe.top - f.safe.bottom) } : z.text;
@@ -181,10 +181,12 @@ export function sceneHtml(scene: Scene, brand: Brand, f: Pick<Format, 'w' | 'h' 
     art = `<div class="art" style="left:${z.art.x + z.art.w / 2 - 480 * k}px;top:${z.art.y + z.art.h / 2 - 500 * k}px;width:960px;height:1000px;transform:scale(${k});transform-origin:0 0">${places(scene, ps, z.wide).filter((pl) => ps[pl.n]).map((pl) => `<div class="pc" data-from="${pl.from}" data-at="${pl.at}" data-x="${pl.x}" data-y="${pl.y}" data-s="${pl.s}" data-r="${pl.r ?? 0}" data-rx="${pl.rx ?? 0}" data-ry="${pl.ry ?? 0}">${prop(ps[pl.n]!, pl)}</div>`).join('')}</div>`;
   }
   const own = !back && scene.visual === 'footage' ? (scene.assets[0] ? `<img src="${esc(src(scene.assets[0]))}" alt="">` : `<div style="background:#33383c;color:#fff;display:grid;place-items:center;font-size:40px">Add your photo or video</div>`) : '';
-  const veil = film && !captions ? `<div style="background:${z.wide ? 'linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.5) 42%,transparent 66%)' : 'linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.5) 34%,transparent 52%)'}"></div>` : '';
+  const behind = photo ? `<img src="${esc(src(photo))}" alt="" style="object-position:${scene.focus ?? 'center'}">` : '';
+  // Props sit on top of a photo, so it is dimmed all over. Words alone only need the top kept dark.
+  const veil = photo && !only ? '<div style="background:rgba(0,0,0,.55)"></div>' : photo && only ? '<div style="background:rgba(0,0,0,.5)"></div>' : film && !captions ? `<div style="background:${z.wide ? 'linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.5) 42%,transparent 66%)' : 'linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.5) 34%,transparent 52%)'}"></div>` : '';
   const tint = back?.tint && !demo ? `<div style="background:${z.wide ? `linear-gradient(90deg,${back.tint}f2 26%,${back.tint}99 42%,${back.tint}00 50%)` : `linear-gradient(${back.tint}f2 ${(z.text.y + z.text.h * 0.6) / f.h * 100}%,${back.tint}00 ${(z.text.y + z.text.h * 1.35) / f.h * 100}%)`}"></div>` : '';
   const base = Math.min(f.w, f.h) / 1080;
-  return `<div class="st s-${x.id}${x.id.startsWith('loop-') ? ' s-loop' : ''} t-${scene.tone}" data-anim="${x.anim}" style="width:${f.w}px;height:${f.h}px;background:${pal.bg}"><div class="bg" data-push>${demo ? '' : back?.html ?? own}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${art}
+  return `<div class="st s-${x.id}${x.id.startsWith('loop-') ? ' s-loop' : ''} t-${scene.tone}" data-anim="${x.anim}" style="width:${f.w}px;height:${f.h}px;background:${pal.bg}"><div class="bg" data-push>${demo ? '' : back?.html ?? (behind || own)}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${art}
 <div class="tx" data-fit style="left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;justify-content:${captions ? 'flex-end' : z.wide || only ? 'center' : 'flex-start'};color:${text}"><h2 class="hl" data-size="${(only ? 150 : z.wide ? 104 : 112) * base * (x.id === 'bigtype' ? 1.5 : x.id === 'editorial' ? 1.16 : x.id === 'typed' || x.id === 'assemble' ? 1.3 : 1)}" style="font:${FONT[brand.font]};font-size:${(only ? 150 : 104) * base}px;line-height:1.02">${headline(scene.headline, mark)}</h2>${scene.sub ? `<p class="sb" data-sub style="font-size:${44 * base}px;color:${film ? '#fff' : pal.soft}">${esc(clean(scene.sub))}</p>` : ''}</div></div>`;
 }
 

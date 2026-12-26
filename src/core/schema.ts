@@ -69,6 +69,9 @@ export const Scene = z.object({
   visual: VisualType,
   items: z.array(line(160)).max(18).default([]),
   assets: z.array(z.string()).max(6).default([]),
+  /** A picture of your own behind the words, on any kind of scene, and which part of it to keep in view. */
+  photo: z.string().max(80).optional(),
+  focus: z.enum(['center', 'top', 'bottom', 'left', 'right']).optional(),
   tone: z.enum(['dark', 'light', 'bold']).default('dark'),
 });
 export type Scene = z.infer<typeof Scene>;

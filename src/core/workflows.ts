@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Brand, Brief, Film, Scene, type VisualType } from './schema.ts';
+import { otherOpenings } from './filming.ts';
 
 /**
  * Scene-by-scene workflows. Each has its own questions and its own order of parts, and each part sets up the next.
@@ -188,10 +189,19 @@ export function workflowFilm(id: string, brand: Brand, answers: Record<string, s
     let visual = s.visual;
     if (visual === 'cards' && items.length < 2) visual = 'words';
     if (visual === 'cards' && items.length > 4) visual = 'tiles';
-    scenes.push(Scene.parse({ id: `w${scenes.length + 1}`, role: s.part, visual, headline: fill(s.headline).slice(0, 140), sub: s.sub && needs(s.sub).every(value) ? fill(s.sub).slice(0, 160) : '', items: visual === 'words' && s.visual === 'cards' ? [] : items, seconds: s.seconds, tone: scenes.at(-1)?.tone === 'dark' ? 'light' : 'dark', voice: '' }));
+    const headline = fill(s.headline).slice(0, 140), small = s.sub && needs(s.sub).every(value) ? fill(s.sub).slice(0, 160) : '';
+    // The line to say out loud: the words on screen, then the list they sit over. Nothing new is added.
+    const said = [headline, ...(s.items && visual !== 'offer' ? items : [])].map((x) => x.replaceAll('*', '').replaceAll('|', ':').replace(/[.:,;]+$/, '').trim()).filter(Boolean);
+    const voice = said.map((x) => (/[?!”"]$/.test(x) ? x : `${x}.`)).join(' ').slice(0, 400);
+    // A scene lasts at least as long as its words take to read and to say.
+    const count = (x: string) => x.replaceAll('*', '').split(/\s+/).filter(Boolean).length;
+    const seconds = Math.min(20, Math.max(s.seconds, Math.ceil((0.6 + (count(headline) + count(small)) / 3.2) * 2) / 2, Math.ceil((count(voice) / 2.6) * 2) / 2));
+    scenes.push(Scene.parse({ id: `w${scenes.length + 1}`, role: s.part, visual, headline, sub: small, items: visual === 'words' && s.visual === 'cards' ? [] : items, seconds, tone: scenes.at(-1)?.tone === 'dark' ? 'light' : 'dark', voice }));
   }
   scenes.at(-1)!.tone = 'bold';
   // What the owner typed counts as fact when the film is checked.
   const notes = w.asks.map((a) => (answers[a.id] ?? '').trim()).filter(Boolean).join('. ').slice(0, 1000);
-  return Film.parse({ title: `${w.name}: ${brand.name}`.slice(0, 120), workflow: w.id, scenes, brief: Brief.parse({ structure: 'problem-solution', goal: w.goal, seconds: Math.max(6, Math.round(scenes.reduce((n, x) => n + x.seconds, 0))), formats, topic: w.name, notes, action: own.action!.slice(0, 120) }) });
+  // The text to post with it: what the film says, in the owner's own words.
+  const caption = [...new Set(scenes.map((x) => x.voice))].slice(0, -1).concat(`${own.action}.`.replace(/([.!?])\.$/, '$1')).join('\n').slice(0, 2200);
+  return Film.parse({ title: `${w.name}: ${brand.name}`.slice(0, 120), workflow: w.id, scenes, caption, hooks: otherOpenings(w.id).filter((x) => needs(x).every(value)).map((x) => fill(x).slice(0, 140)), brief: Brief.parse({ structure: 'problem-solution', goal: w.goal, seconds: Math.max(6, Math.round(scenes.reduce((n, x) => n + x.seconds, 0))), formats, topic: w.name, notes, action: own.action!.slice(0, 120) }) });
 }
