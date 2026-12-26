@@ -30,7 +30,7 @@ export function StoriesPage() {
       <div className="groups" role="group" aria-label="Groups">{groups.map((g) => <button key={g} type="button" className={`btn ${!words && g === (group || groups[0]) ? 'main' : 'plain'}`} onClick={() => { setGroup(g); setFind(''); setShow(''); }}>{g}</button>)}</div>
       {!list.length ? <p>Nothing matches that. Try a shorter word.</p> : <ul className="stories storyrow">{list.map((s) => <li key={s.id}><button type="button" className="styletile" aria-pressed={s.id === picked?.id} onClick={() => pickSector(s.id)}>{reel && <Tile sector={s} format={reel} />}<b>{title(s)}</b></button></li>)}</ul>}
     </div>
-    <details className="more"><summary>Market figures and sources</summary><Evidence /></details>
+    <Evidence />
     <p className="hint">Example businesses are fictional. Marketing plans are our suggestions, not measured results.</p>
   </Page>;
 }
