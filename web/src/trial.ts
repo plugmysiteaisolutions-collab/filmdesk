@@ -1,7 +1,7 @@
 import { daysLeft, TRIAL_OVER } from '../../src/core/trial.ts';
 
 /**
- * Who may use the public studio, kept in this browser. With sign-in on, a PlugMySite pass or a code opens it.
+ * Who may use the public studio, kept in this browser. With sign-up on, a pass from their email and phone, or a code, opens it.
  * The studio runs in the browser, so this stops ordinary use after the trial, not someone rewriting the program.
  */
 const KEY = 'filmdesk.access';
@@ -29,24 +29,26 @@ export async function unlock(code: string) {
   const d = await check({ code: code.trim() }); if (!d.until) throw new Error(d.error ?? 'That code did not work.');
   write({ ...read(), code: code.trim(), until: d.until, kind: 'paid' }); dispatchEvent(new Event('access'));
 }
-/**
- * Runs before the studio starts. Takes the pass from the address after sign-in, checks what is kept with the server,
- * and says whether to open the studio or where to sign in.
- */
-export async function arrive(): Promise<{ state: 'open' } | { state: 'signin' | 'over' | 'offline'; signin: string; payUrl: string }> {
-  const given = /^#pass=([A-Za-z0-9._-]+)$/.exec(location.hash)?.[1];
-  if (given) history.replaceState(null, '', location.pathname);
+/** Email and phone start the trial, or reopen it on another device or after paying. The pass is checked on reload. */
+export async function signUp(email: string, phone: string, contact_ok: boolean): Promise<{ ok: true } | { ok: false; over: boolean; error: string }> {
+  const r = await fetch('/api/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, phone, contact_ok }) }).catch(() => null);
+  const d = (await r?.json().catch(() => null)) as { pass?: string; error?: string } | null;
+  if (!d?.pass) return { ok: false, over: r?.status === 402, error: d?.error ?? 'We could not reach the site. Check your connection and try again.' };
+  write({ ...read(), pass: d.pass, until: 0, kind: undefined });
+  return { ok: true };
+}
+/** Runs before the studio starts. Checks what is kept with the server, and says whether to open the studio. */
+export async function arrive(): Promise<{ state: 'open' } | { state: 'signup' | 'over' | 'offline'; payUrl: string }> {
   const o = await offer(), kept = read();
   // No answer from the site: trust a pass that has not run out, and otherwise wait.
   const signin = o.signin ?? kept.signin ?? '';
   if (o.signin !== undefined) write({ ...read(), signin: o.signin || undefined });
   if (!signin) return { state: 'open' };
-  const pass = given ?? kept.pass;
-  if (pass) {
-    const d = await check({ pass }).catch(() => null);
-    if (d?.until) write({ ...read(), pass, until: d.until, email: d.email, kind: d.kind });
-    else if (d?.status === 403 && (given || kept.kind !== 'paid' || !kept.code)) write({ ...read(), pass, until: 0 });
+  if (kept.pass) {
+    const d = await check({ pass: kept.pass }).catch(() => null);
+    if (d?.until) write({ ...read(), until: d.until, email: d.email, kind: d.kind });
+    else if (d?.status === 403 && (kept.kind !== 'paid' || !kept.code)) write({ ...read(), until: 0 });
   }
   if (access().open) return { state: 'open' };
-  return { state: o.signin === undefined ? 'offline' : read().pass ? 'over' : 'signin', signin, payUrl: o.payUrl };
+  return { state: o.signin === undefined ? 'offline' : read().pass ? 'over' : 'signup', payUrl: o.payUrl };
 }

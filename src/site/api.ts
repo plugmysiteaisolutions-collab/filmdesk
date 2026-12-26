@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { checkSite } from '../core/sitecheck.ts';
 import { codeEnds, readPass } from './access.ts';
 
-/** The two things getfilmdesk.com does on a server: pass a request to the team, and read a website that a visitor names. */
+/** What getfilmdesk.com does on a server: pass requests and trial sign-ups to the team, check access, and read a website a visitor names. */
 export const CRM = process.env.LEAD_URL || 'https://plugmysite.com/api/contact';
 const text = (max: number) => z.string().trim().max(max);
 export const LeadAsk = z.object({ kind: z.enum(['order', 'plan', 'film', 'help']), name: text(80).min(1, 'Add your name'), email: z.email('Add an email so we can reply').max(120), phone: text(40).default(''), company: text(80).default(''), text: text(3800).min(3, 'Tell us what you need'), website: z.string().max(500).default('') });
@@ -48,9 +48,24 @@ export function unlock(data: unknown, secret = process.env.ACCESS_SECRET ?? ''):
   return until ? { status: 200, body: { until } } : no(403, 'That code did not work. Check it, or ask us for a new one.');
 }
 
-const slow = { lead: new Pace(4, 60_000), site: new Pace(10, 60_000), unlock: new Pace(8, 60_000) };
+/** Starts or reopens someone's trial. Their email and phone go to PlugMySite, which keeps the clock and signs the pass. */
+export async function start(data: unknown, env: Record<string, string | undefined> = process.env, send: typeof fetch = fetch): Promise<Answer> {
+  const ok = z.object({ email: z.email('Enter your email.').max(120), phone: text(30).min(7, 'Enter a phone number we can reach you on.'), contact_ok: z.boolean().default(false) }).safeParse(data);
+  if (!ok.success) return no(400, ok.error.issues[0]!.message);
+  const failed = no(502, 'That did not go through. Please try again in a few minutes.');
+  if (!(plan(env).body as { signin: string }).signin) return failed;
+  try {
+    const r = await send(new URL('/api/filmdesk/start', env.STUDIO_SIGNIN_URL), { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12_000), headers: { 'content-type': 'application/json', 'x-filmdesk-secret': env.ACCESS_SECRET! }, body: JSON.stringify(ok.data) });
+    const d = (await r.json().catch(() => ({}))) as { pass?: unknown; error?: unknown };
+    if (r.ok && typeof d.pass === 'string') return { status: 200, body: { pass: d.pass } };
+    if ([400, 402, 403].includes(r.status) && typeof d.error === 'string') return no(r.status, d.error);
+    console.error('Sign-up answered', r.status); return failed;
+  } catch (e) { console.error('Sign-up could not be reached:', (e as Error).name); return failed; }
+}
+
+const slow = { start: new Pace(5, 60_000), lead: new Pace(4, 60_000), site: new Pace(10, 60_000), unlock: new Pace(8, 60_000) };
 const read = (req: IncomingMessage) => new Promise<string>((ok, fail) => { let s = ''; req.setEncoding('utf8'); req.on('data', (d: string) => { s += d; if (s.length > 20_000) { fail(new Error('large')); req.destroy(); } }); req.on('end', () => ok(s)); req.on('error', fail); });
-/** Answers /api/lead, /api/site, /api/plan and /api/unlock. */
+/** Answers /api/start, /api/lead, /api/site, /api/plan and /api/unlock. */
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const say = ({ status, body }: Answer) => { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.setHeader('x-content-type-options', 'nosniff'); res.end(JSON.stringify(body)); };
   const at = new URL(req.url ?? '/', 'http://x'), who = String(req.headers['x-real-ip'] ?? req.headers['x-forwarded-for'] ?? 'someone').split(',')[0]!, from = req.headers.origin;
@@ -58,6 +73,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   if (at.pathname === '/api/lead') {
     if (req.method !== 'POST') return say(no(405, 'Use the form on the site.')); if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.lead.over(who)) return say(no(429, 'Please wait a minute and try again.'));
     let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); } return say(await lead(data));
+  }
+  if (at.pathname === '/api/start' && req.method === 'POST') {
+    if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.start.over(who)) return say(no(429, 'Please wait a minute and try again.'));
+    let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); } return say(await start(data));
   }
   if (at.pathname === '/api/unlock' && req.method === 'POST') {
     if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.unlock.over(who)) return say(no(429, 'Please wait a minute and try again.'));

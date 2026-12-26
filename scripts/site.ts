@@ -5,7 +5,7 @@ import { extraPages, head } from './pages.ts';
 import { frontPage } from './prerender.ts';
 
 /** Packs getfilmdesk.com for Vercel: the pages from `vite build --mode live`, and two small functions, for requests and for website checks. */
-const root = resolve(import.meta.dirname, '..'), out = join(root, '.vercel/output'), fns = ['lead', 'site', 'plan', 'unlock'].map((n) => join(out, `functions/api/${n}.func`));
+const root = resolve(import.meta.dirname, '..'), out = join(root, '.vercel/output'), fns = ['start', 'lead', 'site', 'plan', 'unlock'].map((n) => join(out, `functions/api/${n}.func`));
 rmSync(out, { recursive: true, force: true }); for (const f of fns) mkdirSync(f, { recursive: true }); cpSync(join(root, 'web/live'), join(out, 'static'), { recursive: true }); renameSync(join(out, 'static/live.html'), join(out, 'static/index.html'));
 for (const [file, path, title] of [['index.html', '/', 'Filmdesk'], ['studio.html', '/studio', 'Filmdesk Studio']] as const) { const at = join(out, 'static', file); writeFileSync(at, readFileSync(at, 'utf8').replace('</head>', () => `${head(path, title)}</head>`)); }
 extraPages(join(out, 'static'));
@@ -13,7 +13,7 @@ extraPages(join(out, 'static'));
 for (const f of readdirSync(join(out, 'static/assets'))) if (f.startsWith('ort-wasm')) rmSync(join(out, 'static/assets', f));
 mkdirSync(join(out, 'static/ort'), { recursive: true }); for (const f of ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm']) cpSync(join(root, 'node_modules/@huggingface/transformers/dist', f), join(out, 'static/ort', f));
 // Real words in the HTML for anything that does not run JavaScript. The app replaces them as soon as it starts.
-const words = { 'index.html': `${await frontPage()}<footer><span>Filmdesk</span><span>Made by <a href="https://plugmysite.com">PlugMySite</a></span><a href="/studio">Studio</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>`, 'studio.html': '<main><h1>Filmdesk Studio</h1><p>Make short business videos, memes and posts in your browser, scene by scene. Free for 7 days with a free account.</p><p><a href="/">About Filmdesk</a></p></main>' };
+const words = { 'index.html': `${await frontPage()}<footer><span>Filmdesk</span><span>Made by <a href="https://plugmysite.com">PlugMySite</a></span><a href="/studio">Studio</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>`, 'studio.html': '<main><h1>Filmdesk Studio</h1><p>Make short business videos, memes and posts in your browser, scene by scene. Free for 7 days with your email and phone.</p><p><a href="/">About Filmdesk</a></p></main>' };
 for (const [file, html] of Object.entries(words)) { const at = join(out, 'static', file), page = readFileSync(at, 'utf8'); if (!page.includes('<div id="root"></div>')) throw new Error(`${file} has no place for its words`); writeFileSync(at, page.replace('<div id="root"></div>', () => `<div id="root">${html}</div>`)); }
 for (const fn of fns) {
   await build({ entryPoints: [join(root, 'src/site/api.ts')], outfile: join(fn, 'index.mjs'), bundle: true, platform: 'node', target: 'node22', format: 'esm', minify: true, banner: { js: "import{createRequire}from'node:module';const require=createRequire(import.meta.url);" } });
