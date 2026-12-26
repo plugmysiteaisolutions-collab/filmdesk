@@ -15,6 +15,8 @@ export function access() {
   const paid = live && k.kind !== 'trial', left = live ? Math.ceil((k.until! - Date.now()) / 864e5) : 0;
   return { paid, until: k.until ?? 0, left, open: live, email: k.email ?? '', phone: k.phone ?? '' };
 }
+/** What this browser can show the server to prove who it is. */
+export const proof = () => { const k = read(); return { pass: k.pass ?? '', code: k.code ?? '' }; };
 /** Stops anything that needs a plan. */
 export function needAccess() { if (!access().open) throw new Error(TRIAL_OVER); }
 

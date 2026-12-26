@@ -20,7 +20,7 @@ export function HomePage() {
       <div className="pair"><figure className="real"><Clip key={at.id} id={at.id} label={`Finished 3D scene for ${at.make.name}`} /><figcaption>Finished in 3D</figcaption></figure>
         <figure className="live"><Player film={film} brand={brand} format={format('reel')} assets={[]} scene={scene} onScene={setScene} auto={!calm()} /><figcaption>Your live draft</figcaption></figure></div></section>
 
-    <section id="examples" className="wall"><header><h2>Six stories to start from</h2><p>The businesses here are made up. The films are made the same way as yours.</p></header>
+    <section id="examples" className="wall"><header><h2>Stories to start from</h2><p>The businesses here are made up. The films are made the same way as yours.</p></header>
       <ul>{DEMOS.map((d) => <li key={d.id}><button type="button" aria-pressed={show === d.id} onClick={() => setShow(d.id)}><Clip id={d.id} label={`Opening scene for ${d.make.name}`} /><b>{story(d.make.story).name}</b><small>{story(d.make.story).for}</small></button></li>)}</ul></section>
 
     <section className="reel"><header><h2>{picked.make.name}, scene by scene</h2><p>Every film follows the same order, because each scene sets up the next.</p><a className="btn" href={`#create-${picked.id}`}>Make one like this</a></header>
