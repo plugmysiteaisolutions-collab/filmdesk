@@ -4,11 +4,11 @@ import { FAQ } from '../src/core/faq.ts';
 
 /** What search engines and shared links need, and the two pages a customer may want to read before writing to us. */
 export const SITE = 'https://getfilmdesk.com';
-const about = 'Make launch films, memes and posts for your business in your browser, free for 14 days. Or send us the draft and we finish it in 3D.';
+const about = 'Make launch films, memes and posts for your business in your browser, free for 7 days. Or send us the draft and we finish it in 3D.';
 
 /** Tags for one page: its one true address, how it looks when shared, and what Google may show about it. */
 export function head(path: string, title: string, description = about) {
-  const url = `${SITE}${path}`, data = { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Filmdesk', url: SITE, description: about, applicationCategory: 'MultimediaApplication', operatingSystem: 'Web browser', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', description: '14-day free trial' }, publisher: { '@type': 'Organization', name: 'PlugMySite', url: 'https://plugmysite.com' } };
+  const url = `${SITE}${path}`, data = { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Filmdesk', url: SITE, description: about, applicationCategory: 'MultimediaApplication', operatingSystem: 'Web browser', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', description: '7-day free trial' }, publisher: { '@type': 'Organization', name: 'PlugMySite', url: 'https://plugmysite.com' } };
   return [`<link rel="canonical" href="${url}">`, '<meta property="og:type" content="website">', '<meta property="og:site_name" content="Filmdesk">', `<meta property="og:url" content="${url}">`, `<meta property="og:image" content="${SITE}/og.jpg">`, '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">', '<meta name="twitter:card" content="summary_large_image">',
     ...(path === '/' ? [data, { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) }].map((d) => `<script type="application/ld+json">${JSON.stringify(d)}</script>`) : [`<meta property="og:title" content="${title}">`, `<meta property="og:description" content="${description}">`])].join('');
 }
@@ -16,13 +16,13 @@ export function head(path: string, title: string, description = about) {
 const PAGES = {
   privacy: { title: 'Privacy', body: `<p>Filmdesk is made by PlugMySite.</p>
 <h2>What stays on your computer</h2><p>Films, pictures, videos, clients and plans you make in the studio are kept in your own browser. They are not uploaded to us. Clearing your browser data removes them, so save a copy from Settings if you want to keep them.</p>
-<h2>What reaches us</h2><p>When you send a form, we receive what you typed: your name, email, phone and company if you add them, your message, and the words and colors of the film you ask about. We use it to reply and to make what you ordered. It goes to the same inbox as plugmysite.com.</p>
+<h2>What reaches us</h2><p>To use the studio you make a PlugMySite account. We keep your email, name, phone number and, if you add it, your business name, with the dates of your trial and paid access, and your choice about calls and texts. Your browser keeps a pass showing you are signed in.</p><p>When you send a form, we receive what you typed: your name, email, phone and company if you add them, your message, and the words and colors of the film you ask about. We use it to reply and to make what you ordered. It goes to the same inbox as plugmysite.com.</p>
 <p>If you add a voiceover, your browser downloads the voice from Hugging Face the first time. Your words are not sent there.</p>
 <p>When you ask the studio to check a website, our server reads the public address you give.</p>
 <h2>Hosting</h2><p>The site is hosted by Vercel, which keeps ordinary server records such as your IP address. We do not use advertising or tracking cookies.</p>
 <h2>Your choices</h2><p>To see or delete what you sent us, write to us through the <a href="/#contact">contact form</a>. PlugMySite's full privacy policy is at <a href="https://plugmysite.com/privacy">plugmysite.com/privacy</a>.</p>` },
   terms: { title: 'Terms', body: `<p>Filmdesk is made by PlugMySite.</p>
-<h2>The studio</h2><p>You can use it free for 14 days, without an account. After that, making videos and downloading pictures needs paid access. The price is shown before you pay. It is offered as it is, and it may change. Keep your own copies of anything you need.</p>
+<h2>The studio</h2><p>You sign up with a PlugMySite account and can use it free for 7 days. After that, making videos and downloading pictures needs paid access. The price is shown before you pay. It is offered as it is, and it may change. Keep your own copies of anything you need.</p>
 <h2>Your content</h2><p>What you make is yours to use. You are responsible for having the right to every picture, video, name and logo you add, and for the truth of every claim in your films and posts.</p>
 <h2>Films we make for you</h2><p>Nothing is charged when you send a request. You see a storyboard first and pay only after you approve it. The price and payment terms are confirmed with you before you pay.</p>
 <h2>More</h2><p>PlugMySite's terms of service also apply to what you buy from us: <a href="https://plugmysite.com/terms">plugmysite.com/terms</a>. Questions: use the <a href="/#contact">contact form</a>.</p>` },
