@@ -17,7 +17,7 @@ test('a code works until its date and cannot be changed', () => {
   expect(codeEnds(code, '', 0)).toBe(0);
 });
 test('a PlugMySite pass opens the studio until its time, and sign-in is off until it is set up', () => {
-  const body = Buffer.from(JSON.stringify({ e: 'a@b.co', exp: 1000, k: 'trial' })).toString('base64url'), pass = `FDP.${body}.${createHmac('sha256', secret).update(body).digest('base64url')}`;
+  const body = Buffer.from(JSON.stringify({ e: 'a@b.co', exp: 1000, k: 'trial', v: 1 })).toString('base64url'), pass = `FDP.${body}.${createHmac('sha256', secret).update(body).digest('base64url')}`;
   expect(readPass(pass, secret, 0)).toEqual({ until: 1000, email: 'a@b.co', kind: 'trial' });
   expect(readPass(pass, secret, 2000)).toBeNull();
   expect(readPass(pass.slice(0, -2) + 'zz', secret, 0)).toBeNull();
@@ -31,7 +31,11 @@ test('a trial sign-up is passed to PlugMySite with the secret, and only its own 
   const answer = (status: number, body: object) => (async (u: URL, init: RequestInit) => { sent.push([String(u), init]); return new Response(JSON.stringify(body), { status }); }) as unknown as typeof fetch;
   const who = { email: 'a@example.com', phone: '415 555 0133', contact_ok: true };
   expect((await start({ ...who, contact_ok: false }, env, answer(200, { pass: 'x' }))).status).toBe(400);
-  expect(await start(who, env, answer(200, { pass: 'FDP.x.y' }))).toEqual({ status: 200, body: { pass: 'FDP.x.y' } });
+  expect(await start(who, env, answer(200, { sent: true }))).toEqual({ status: 200, body: { sent: true } });
+  // A pass comes only back from the code step, never from email and phone alone.
+  expect((await start(who, env, answer(200, { pass: 'FDP.x.y' }))).status).toBe(502);
+  expect(await start({ email: 'a@example.com', code: '123456' }, env, answer(200, { pass: 'FDP.x.y' }))).toEqual({ status: 200, body: { pass: 'FDP.x.y' } });
+  expect((await start({ email: 'a@example.com', code: '12' }, env, answer(200, { pass: 'FDP.x.y' }))).status).toBe(400);
   expect(sent[0]![0]).toBe('https://plugmysite.com/api/filmdesk/start');
   expect((sent[0]![1].headers as Record<string, string>)['x-filmdesk-secret']).toBe(secret);
   expect(await start(who, env, answer(402, { error: 'Your free trial has ended.' }))).toEqual({ status: 402, body: { error: 'Your free trial has ended.' } });

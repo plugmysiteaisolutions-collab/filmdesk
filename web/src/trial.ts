@@ -31,11 +31,19 @@ export async function unlock(code: string) {
   const d = await check({ code: code.trim() }); if (!d.until) throw new Error(d.error ?? 'That code did not work.');
   write({ ...read(), code: code.trim(), until: d.until, kind: 'paid' }); dispatchEvent(new Event('access'));
 }
-/** Email and phone start the trial, or reopen it on another device or after paying. The pass is checked on reload. */
-export async function signUp(email: string, phone: string, contact_ok: boolean): Promise<{ ok: true } | { ok: false; over: boolean; error: string }> {
-  const r = await fetch('/api/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, phone, contact_ok }) }).catch(() => null);
-  const d = (await r?.json().catch(() => null)) as { pass?: string; error?: string } | null;
-  if (!d?.pass) return { ok: false, over: r?.status === 402, error: d?.error ?? 'We could not reach the site. Check your connection and try again.' };
+type Failed = { ok: false; over: boolean; error: string };
+async function post(body: object): Promise<{ ok: true; pass?: string } | Failed> {
+  const r = await fetch('/api/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+  const d = (await r?.json().catch(() => null)) as { pass?: string; sent?: boolean; error?: string } | null;
+  if (r?.ok && (d?.pass || d?.sent)) return { ok: true, pass: d.pass };
+  return { ok: false, over: r?.status === 402, error: d?.error ?? 'We could not reach the site. Check your connection and try again.' };
+}
+/** Step one: email and phone. A code goes to the email. */
+export const signUp = (email: string, phone: string, contact_ok: boolean) => post({ email, phone, contact_ok });
+/** Step two: the code opens the studio, on this device or another, and after paying. The pass is checked on reload. */
+export async function confirmCode(email: string, phone: string, code: string): Promise<{ ok: true } | Failed> {
+  const d = await post({ email, code: code.trim() });
+  if (!d.ok) return d;
   write({ ...read(), pass: d.pass, phone, until: 0, kind: undefined });
   return { ok: true };
 }

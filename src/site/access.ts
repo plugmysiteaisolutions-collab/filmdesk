@@ -18,9 +18,9 @@ export function codeEnds(code: string, secret: string, now = Date.now()) {
   const ends = Date.UTC(Number(m[2]), Number(m[3]) - 1, Number(m[4]) + 1); return ends > now ? ends : 0;
 }
 
-/** A pass PlugMySite signed for a signed-in person, or null if it is not ours or has run out. */
+/** A pass PlugMySite signed after an emailed code, or null if it is not ours, has run out, or is the older kind. */
 export function readPass(pass: string, secret: string, now = Date.now()) {
   const m = /^FDP\.([A-Za-z0-9_-]{10,600})\.([A-Za-z0-9_-]{43})$/.exec(pass.trim()); if (!m || secret.length < 24) return null;
   if (!timingSafeEqual(Buffer.from(m[2]!), Buffer.from(createHmac('sha256', secret).update(m[1]!).digest('base64url')))) return null;
-  try { const p = JSON.parse(Buffer.from(m[1]!, 'base64url').toString()) as { e?: unknown; exp?: unknown; k?: unknown }; return typeof p.e === 'string' && typeof p.exp === 'number' && p.exp > now ? { until: p.exp, email: p.e, kind: p.k === 'paid' ? 'paid' as const : 'trial' as const } : null; } catch { return null; }
+  try { const p = JSON.parse(Buffer.from(m[1]!, 'base64url').toString()) as { e?: unknown; exp?: unknown; k?: unknown; v?: unknown }; return p.v === 1 && typeof p.e === 'string' && typeof p.exp === 'number' && p.exp > now ? { until: p.exp, email: p.e, kind: p.k === 'paid' ? 'paid' as const : 'trial' as const } : null; } catch { return null; }
 }
