@@ -32,6 +32,7 @@ export class Queue implements Renderer {
     const stop = new AbortController(), dir = join(this.studio.store.dir, 'files', ws, 'renders', id); let ended = () => {}; this.now = { id, stop, done: new Promise((ok) => { ended = ok; }) }; mkdirSync(dir, { recursive: true }); let last = 0; const pace: Array<[t: number, done: number]> = [];
     /** Seconds left, from the last few minutes of work. */
     const left = (done: number, total: number) => { const t = Date.now(); pace.push([t, done]); while (pace.length > 2 && t - pace[0]![0] > 180_000) pace.shift(); const [t0, d0] = pace[0]!; return t - t0 > 15_000 && done > d0 ? Math.round(((total - done) * (t - t0)) / (done - d0) / 1000) : undefined; };
+    const began = Date.now();
     try {
       this.save(ws, id, { status: 'running', note: 'Starting' });
       const files = await renderFilm({ ...r, dir, keep: () => this.closing, asset: (a) => this.studio.asset(ws, a) }, (done, total, note) => { if (Date.now() - last > 700) { last = Date.now(); this.save(ws, id, { done, total, note, left: left(done, total) }); } }, stop.signal);
@@ -40,6 +41,6 @@ export class Queue implements Renderer {
       if (this.closing) { this.save(ws, id, { status: 'waiting', note: 'Carrying on after a restart' }); return; }
       if (!stop.signal.aborted) console.error('Render failed:', e); rmSync(dir, { recursive: true, force: true });
       this.save(ws, id, stop.signal.aborted ? { status: 'stopped', note: 'Stopped' } : { status: 'failed', note: 'This video could not be made. The server log has the details.' });
-    } finally { ended(); this.now = null; void this.next(); }
+    } finally { this.studio.store.addCost(ws, 'render', r.filmId, (Date.now() - began) / 1000); ended(); this.now = null; void this.next(); }
   }
 }

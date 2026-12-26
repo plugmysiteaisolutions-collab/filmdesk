@@ -4,7 +4,7 @@ import { structure } from './structures.ts';
 
 export type Check = { level: 'fix' | 'improve'; scene?: string; text: string };
 const words = (s: string) => s.replaceAll('*', '').split(/\s+/).filter(Boolean).length;
-const NUMBER = /(?:[$€£]\s?)?\d[\d,.]*\s?(?:%|\+|k\b|x\b|percent|years?|customers?|clients?|reviews?|stars?)/gi;
+const NUMBER = /(?:[$€£]\s?)?\d[\d,.]*\s?(?:%|\+|k\b|x\b|(?:[a-z]+\s)?(?:percent|years?|customers?|clients?|reviews?|stars?))/gi;
 const HYPE = /\b(best|#1|number one|guaranteed?|cheapest|fastest|world[- ]class|revolutionary|unbeatable|100% safe|cures?)\b/gi;
 
 /** Reviews a film the way an editor would, before any time is spent rendering it. */
@@ -26,7 +26,7 @@ export function checkFilm(film: Film, brand: Brand): Check[] {
     if (s.visual === 'cards' && (s.items.length < 2 || s.items.length > 4)) out.push({ level: 'fix', scene: s.id, text: 'Cards need two to four items.' });
     if (s.visual === 'review' && (!s.items[0] || /paste the exact/i.test(s.items[0]))) out.push({ level: 'fix', scene: s.id, text: 'Paste a real customer review. Never write one yourself.' });
     if (['payment', 'offer', 'stat', 'booking'].includes(s.visual) && !s.items[0]) out.push({ level: 'fix', scene: s.id, text: 'This visual needs its main text in item 1.' });
-    const said = `${s.headline} ${s.sub} ${s.voice} ${s.visual === 'payment' ? '' : s.items.join(' ')}`;
+    const said = `${s.headline} ${s.sub} ${s.voice} ${s.visual === 'payment' ? '' : s.items.join(' ')}`.replaceAll('*', '');
     for (const claim of new Set([...said.matchAll(NUMBER)].map((m) => m[0].trim())))
       if (!facts.includes(claim.toLowerCase())) out.push({ level: 'fix', scene: s.id, text: `"${claim}" is not in your facts. Add it to your brand facts if it is true, or remove it.` });
     for (const w of new Set([...said.matchAll(HYPE)].map((m) => m[0])))

@@ -2,7 +2,7 @@ import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogle } from '@ai-sdk/google';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
-import type { LanguageModel } from 'ai';
+import { type LanguageModel, wrapLanguageModel } from 'ai';
 
 export type ModelChoice = { provider: string; model: string; key: string; baseUrl?: string };
 type Provider = { id: string; name: string; keyHint: string; example: string; url?: string };
@@ -36,4 +36,10 @@ export function languageModel(c: ModelChoice): LanguageModel {
   const baseURL = c.provider === 'custom' ? c.baseUrl : PROVIDERS.find((p) => p.id === c.provider)?.url;
   if (!baseURL) throw new Error(`Unknown AI provider: ${c.provider}`);
   return createOpenAICompatible({ name: c.provider, baseURL, ...(c.key ? { apiKey: c.key } : {}) })(c.model);
+}
+
+/** Reports how many tokens each answer used, also when the answer turns out to be unusable. */
+export function metered(model: LanguageModel, used: (input: number, output: number) => void): LanguageModel {
+  if (typeof model === 'string') return model;
+  return wrapLanguageModel({ model, middleware: { wrapGenerate: async ({ doGenerate }) => { const r = await doGenerate(); used(r.usage.inputTokens.total ?? 0, r.usage.outputTokens.total ?? 0); return r; } } } as Parameters<typeof wrapLanguageModel>[0]);
 }

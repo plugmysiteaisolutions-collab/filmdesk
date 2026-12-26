@@ -15,6 +15,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm test && npm run build",
+    "show": "vite build --mode show && mv web/show/make.html web/show/index.html",
+    "demos": "tsx scripts/demos.ts",
     "workspace": "tsx --env-file-if-exists=.env src/server/workspace.ts"
   },
   "dependencies": {
@@ -22,6 +24,7 @@
     "@ai-sdk/google": "^4.0.149",
     "@ai-sdk/openai": "^4.0.144",
     "@ai-sdk/openai-compatible": "^3.0.112",
+    "@fontsource-variable/archivo": "^6.0.0",
     "@fontsource/anton": "^6.0.0",
     "@fontsource/caveat": "^6.0.0",
     "@fontsource/inter": "^6.0.0",

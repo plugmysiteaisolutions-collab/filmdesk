@@ -3,7 +3,8 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { AiError, brandFromSite, explainResults, reviseScene, writeFilm, writePlan } from '../ai/write.ts';
-import { envChoice, languageModel, PROVIDERS, type ModelChoice } from '../ai/provider.ts';
+import { tokenCost } from '../core/cost.ts';
+import { envChoice, languageModel, metered, PROVIDERS, type ModelChoice } from '../ai/provider.ts';
 import { analyse, latest, parseResultsCsv } from '../core/analysis.ts';
 import { checkFilm, score } from '../core/checks.ts';
 import { draftFilm, draftPlan, formatFor } from '../core/draft.ts';
@@ -16,6 +17,7 @@ import { Growth } from './growth.ts';
 import { LOOKS } from '../core/looks.ts';
 import { Autopilot } from './autopilot.ts';
 import { Hooks } from './hooks.ts';
+import { ShopDesk } from './shop.ts';
 import type { Store } from './db.ts';
 
 /** A message that is safe and useful to show to the person. */
@@ -42,8 +44,9 @@ const SNIFF: Array<[ext: string, type: string, test: (b: Buffer) => boolean]> = 
 
 /** Everything the platform can do for one workspace. The web app, the API and the MCP server all call this. */
 export class Studio {
-  renderer?: Renderer; readonly growth = new Growth(this); readonly hooks = new Hooks(this); readonly autopilot = new Autopilot(this);
-  constructor(readonly store: Store, readonly publicUrl: string) {}
+  renderer?: Renderer; readonly growth = new Growth(this); readonly hooks = new Hooks(this); readonly autopilot = new Autopilot(this); readonly desk = new ShopDesk(this);
+  /** `shopUrl` is where customers open the customer site. It can differ from the address of the studio itself. */
+  constructor(readonly store: Store, readonly publicUrl: string, readonly shopUrl = publicUrl) {}
 
   private must<T>(x: T | null, what: string): T { if (!x) throw new UserError(`We could not find that ${what}.`, 404); return x; }
   private limit(ws: string, what: string, n: number, text: string) { if (!this.store.spend(ws, what, n)) throw new UserError(text, 429); }
@@ -65,7 +68,9 @@ export class Studio {
   model(ws: string) {
     const c = this.choice(ws); if (!c) throw new UserError('Connect an AI model first, under Connect.');
     this.limit(ws, 'ai', Number(process.env.AI_DAILY_LIMIT || 200), 'You reached the daily limit for AI writing. It resets at midnight UTC.');
-    return languageModel(c);
+    // Every answer is metered, and writing stops when the month's cap is used up.
+    const cap = this.desk.shop(ws).costs.aiCap; if (this.store.costThisMonth(ws, 'ai') >= cap) throw new UserError(`AI writing reached this month’s limit of $${cap}. Raise it under Film orders, or write it yourself.`, 429);
+    return metered(languageModel(c), (input, output) => this.store.addCost(ws, 'ai', 'writing', tokenCost(c.model, input, output)));
   }
 
   // Website check
@@ -186,9 +191,10 @@ export class Studio {
 
   // Rendering
   rendersFor(ws: string, filmId?: string) { return this.store.list<Render>(ws, 'render').filter((r) => !filmId || r.filmId === filmId).sort((a, b) => b.created.localeCompare(a.created)).map(({ film: _f, brand: _b, ...r }) => r); }
-  render(ws: string, data: unknown) {
+  render(ws: string, data: unknown) { const ask = RenderAsk.parse(data); return this.queue(ws, ask, this.film(ws, ask.filmId), this.needBrand(ws)); }
+  /** Starts a render of any film with any brand. Customer orders use it too, because each one has its own brand. */
+  queue(ws: string, ask: RenderAsk, film: Film, brand: Brand) {
     if (!this.renderer) throw new UserError('Video rendering is not running on this server.');
-    const ask = RenderAsk.parse(data), film = this.film(ws, ask.filmId), brand = this.needBrand(ws);
     if (!FORMATS.some((f) => f.id === ask.format)) throw new UserError(`There is no format called "${ask.format}".`);
     if (ask.look !== 'motion' && !this.renderer.has3d) throw new UserError('3D needs Blender on this server. Use the motion look, or see the setup guide.');
     const stop = film.scenes.findIndex((s) => s.visual === 'footage' && !s.assets.length);

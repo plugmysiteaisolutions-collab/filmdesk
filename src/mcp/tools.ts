@@ -9,6 +9,7 @@ import { Client, GrowthPlan, STAGES } from '../core/growth.ts';
 import { AREAS, QUESTIONS, SIZES, SOLUTIONS } from '../core/solutions.ts';
 import { STRUCTURES } from '../core/structures.ts';
 import { AiError } from '../ai/write.ts';
+import { PriceAsk } from '../server/shop.ts';
 import { PlanAsk, RenderAsk, UserError, type Studio } from '../server/service.ts';
 
 /** The whole platform as tools, for Claude or any other assistant that speaks MCP. */
@@ -62,5 +63,8 @@ export function mcpServer(studio: Studio, ws: string) {
   tool('save_post', 'Add a post to the calendar, or replace one by id. A destination gets a tracked link. This does not publish anything.', { id: id.optional(), post: Post }, { destroys: true }, (a) => studio.savePost(ws, a.post, a.id));
   tool('add_result', 'Record how a post is doing. Numbers are running totals on that date.', Result.shape, { destroys: true }, (a) => studio.addResult(ws, a));
   tool('get_analysis', 'What is working, what to fix and what to make next, from recorded results.', {}, { read: true }, () => studio.analysis(ws));
+  tool('list_orders', 'Film orders from the customer site, with their status, price, storyboard and what still needs a look.', {}, { read: true }, () => studio.desk.desk(ws));
+  tool('set_order_price', 'Set the price and payment link for an order the customer has not approved yet. Ask the owner first.', { code: z.string(), ...PriceAsk.shape }, { destroys: true }, ({ code, ...a }) => studio.desk.price(ws, code, a));
+  tool('redraw_order', 'Draw the storyboard of an order again.', { code: z.string() }, {}, (a) => studio.desk.board(ws, a.code));
   return server;
 }

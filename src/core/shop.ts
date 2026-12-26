@@ -1,0 +1,165 @@
+import { z } from 'zod';
+import { mark, tidyFilm } from './ad.ts';
+import { Costs } from './cost.ts';
+import { FORMATS } from './formats.ts';
+import { Brand, Brief, Film, Scene, type VisualType } from './schema.ts';
+
+/**
+ * The customer site: a business picks a story, changes the words and the look, sees its own draft at once, and orders the finished film.
+ * Everything here runs in the browser and on the server, so the draft a customer sees is the film we make.
+ */
+type Shot = [visual: VisualType, headline: string, items?: string[], sub?: string];
+export type Story = { id: string; name: string; for: string; openings: [Shot, Shot, Shot]; problem: [headline: string, notes: string[]]; claim: string; premise: [headline: string, steps: string[]]; demos: Shot[]; doubt: [headline: string, answers: string[]]; what: string; action: string };
+/** `{first}` becomes the first thing the business sells. LIST shows everything it sells. */
+const LIST = '{list}';
+export const STORIES: Story[] = [
+  { id: 'local', name: 'Local service', for: 'Repairs, cleaning, landscaping, trades', what: 'Repairs, Installation, Maintenance, Emergency visits', action: 'Book a visit',
+    openings: [['search', 'Something broke. *Now what?*', ['{first} near me']], ['booking', 'They said Tuesday. *Nobody came.*', ['Tuesday 10:00']], ['search', 'You looked it up. *Now get it fixed.*', ['how to fix it myself']]],
+    problem: ['You should not have to *chase anyone.*', ['Call them again', 'Still no quote', 'Wait at home', 'Find another one']], claim: 'The whole job, *handled.*',
+    premise: ['Ask, approve, *done.*', ['Ask | Tell us what is wrong', 'Approve | Agree the price first', 'Done | We tidy up before we go']],
+    demos: [['chat', 'Get a *real answer.*', ['Can you come this week?', 'Yes. Pick a time that suits you.']], ['tiles', 'All of it, *one team.*', [LIST]], ['payment', 'Pay the *easy way.*', ['$120.00']]],
+    doubt: ['Not sure what it needs? *Ask us first.*', ['Send a photo | We tell you what we see', 'Get a price | Decide in your own time']] },
+  { id: 'food', name: 'Food and drink', for: 'Restaurants, cafés, bars, catering', what: 'Dinner, Weekend brunch, Takeout, Private events', action: 'Save a table',
+    openings: [['booking', 'Friday night. *No plans yet?*', ['Friday 7:30']], ['search', 'Hungry, and *nobody is cooking.*', ['dinner near me']], ['phones', 'Dinner should look *this good.*']],
+    problem: ['Same food. *Same few places.*', ['Leftovers again', 'Too far away', 'Closed Mondays', 'What do you want?']], claim: 'Dinner, *sorted.*',
+    premise: ['Come in, sit down, *stay a while.*', ['Book | Or just come by', 'Order | Ask what is good today', 'Enjoy | We look after the rest']],
+    demos: [['website', 'See *the menu.*'], ['chat', 'Save *your table.*', ['Table for four on Friday?', 'You are all set. See you then.']], ['payment', 'Order *and go.*', ['$24.00']]],
+    doubt: ['Coming with a group? *Tell us.*', ['Events | Ask about the room', 'Diets | Tell us and we will help']] },
+  { id: 'shop', name: 'Online shop', for: 'Products, makers, fashion, gifts', what: 'Bags, Wallets, Belts, Gift sets', action: 'Shop the range',
+    openings: [['phones', 'You saved it. *Now get it.*'], ['chat', 'Where did you *get that?*', ['Love it. Where is it from?', 'I will send you the link']], ['search', 'You keep *searching for it.*', ['{first} that last']]],
+    problem: ['Endless tabs. *Nothing right.*', ['Wrong size', 'Sold out', 'Compare again', 'Ask a friend']], claim: 'Made to be *used every day.*',
+    premise: ['Pick it. Pay. *Look out for it.*', ['Pick | See the full range', 'Pay | By card or phone', 'Relax | We keep you posted']],
+    demos: [['website', 'Find *the one.*'], ['tiles', 'The whole range, *one shop.*', [LIST]], ['payment', 'Check out *in a tap.*', ['$48.00']]],
+    doubt: ['Not sure yet? *Talk to us.*', ['Questions | Ask before you buy', 'Returns | See how they work']] },
+  { id: 'app', name: 'App or software', for: 'Startups, tools, platforms', what: 'Shift planning, Time off, Team chat, Payroll export', action: 'Start a trial',
+    openings: [['growth', 'More people. *Same old spreadsheet.*', ['Just you', 'A team', 'Two teams', 'A company']], ['chat', 'Which one is *the latest version?*', ['Is this the right file?', 'No, use the other one']], ['search', 'There has to be *a better way.*', ['{first} app']]],
+    problem: ['Too many tools. *No clear answer.*', ['Reset password', 'Export again', 'Ask in the chat', 'Which list is right?']], claim: '{first}, *in one place.*',
+    premise: ['Connect, set up, *get going.*', ['Connect | Bring in what you have', 'Set up | Choose how you work', 'Go | Invite your team']],
+    demos: [['dashboard', 'See it *all at once.*', [LIST]], ['hub', 'Works with *what you use.*', ['Calendar', 'Email', 'Payments', 'Chat', 'Files', 'Reports']], ['phones', 'Take it *with you.*']],
+    doubt: ['Worried about switching? *Start small.*', ['One team first | Add the rest when ready', 'Ask for help | We set it up with you']] },
+  { id: 'care', name: 'Clinic, salon or studio', for: 'Dental, health, beauty, fitness', what: 'Checkups, Cleaning, Whitening, Urgent visits', action: 'Book online',
+    openings: [['search', 'You have been *putting it off.*', ['{first} near me']], ['chat', 'Should I *get this checked?*', ['Is this something to worry about?', 'Come in and we will look']], ['phones', 'Make time *for you.*']],
+    problem: ['Long waits. *Short answers.*', ['Call at nine', 'On hold again', 'Next month?', 'Find the form']], claim: 'Care that *takes its time.*',
+    premise: ['Book, meet, *make a plan.*', ['Book | Pick a time online', 'Meet | Tell us what you need', 'Plan | Agree what happens next']],
+    demos: [['booking', 'Pick a time *that works.*', ['Tuesday 10:00']], ['tiles', 'All under *one roof.*', [LIST]], ['website', 'Know *before you go.*']],
+    doubt: ['Feeling nervous? *Tell us.*', ['Your pace | Stop any time', 'Your choice | Ask about every option']] },
+  { id: 'company', name: 'Whole company', for: 'Agencies, suppliers, groups, enterprise', what: 'Planning, Supply, Installation, Maintenance, Reporting', action: 'Book a call',
+    openings: [['growth', 'You outgrew *the old way.*', ['Start', 'Team', 'Locations', 'Group']], ['network', 'Every site does it *its own way.*', ['North', 'South', 'East', 'West']], ['chat', 'So who is *handling this?*', ['Was that not your team?', 'I thought it was yours']]],
+    problem: ['Many suppliers. *Nobody in charge.*', ['Chase supplier', 'Three quotes', 'Who signed this?', 'Old contract']], claim: 'One partner for *the whole job.*',
+    premise: ['We plan it, build it *and stay.*', ['Plan | Agree what good looks like', 'Build | One team, start to finish', 'Stay | We keep it running']],
+    demos: [['tiles', 'Everything *in one place.*', [LIST]], ['dashboard', 'See *where it stands.*', ['On site | Today', 'On order | This week', 'Done | This month']], ['hub', 'Connect *what you have.*', ['Orders', 'Email', 'Payments', 'Stock', 'Teams', 'Reports']]],
+    doubt: ['Too big to switch? *Go step by step.*', ['One site first | See how it works', 'Then the next | At your pace']] },
+];
+export const story = (id: string) => STORIES.find((s) => s.id === id) ?? STORIES[0]!;
+
+type Colors = Brand['colors'];
+export const THEMES: Array<{ id: string; name: string; colors: Colors }> = ([
+  ['cobalt', 'Cobalt', '#10131f', '#f4f6fb', '#1d3fbb', '#ffcf33'], ['forest', 'Forest', '#0f1f17', '#f4f7f2', '#14523a', '#ffb84d'], ['crimson', 'Crimson', '#1d1013', '#faf5f4', '#9c1c31', '#ffc58f'], ['plum', 'Plum', '#1a1024', '#f7f4fa', '#4a2478', '#ff9d6e'],
+  ['ocean', 'Ocean', '#08202a', '#f1f7f8', '#0b5566', '#7be0c3'], ['graphite', 'Graphite', '#15171a', '#f5f5f4', '#2b2f36', '#ff6a45'], ['berry', 'Berry', '#1f0f1a', '#fbf4f7', '#86205c', '#ffc94a'], ['sky', 'Sky', '#0c1c33', '#f3f7fc', '#16529a', '#9be15d'],
+] as const).map(([id, name, ink, paper, primary, accent]) => ({ id, name, colors: { ink, paper, primary, accent } }));
+
+const line = (n: number) => z.string().trim().max(n);
+/** Everything a customer chooses. The film is always made from this, never sent in by the browser. */
+export const Make = z.object({
+  story: z.enum(STORIES.map((s) => s.id) as [string, ...string[]]).default('local'), opening: z.number().int().min(0).max(2).default(0), length: z.enum(['full', 'short']).default('full'),
+  name: line(60).min(1, 'Add your business name'), what: line(300).default(''), website: z.union([z.literal(''), z.url({ protocol: /^https?$/, error: 'Write the website like https://example.com' })]).default(''),
+  facts: z.array(line(120)).max(5).default([]), claim: line(80).default(''), action: line(60).default(''), closing: line(80).default(''),
+  colors: Brand.shape.colors, font: Brand.shape.font, formats: z.array(z.enum(FORMATS.map((f) => f.id) as [string, ...string[]])).min(1, 'Pick at least one shape').max(6).default(['reel']),
+  /** The customer's own words, by scene. */
+  edits: z.record(z.string().max(12), z.object({ headline: line(100), sub: line(100) })).default({}), logo: z.string().max(80).default(''), picture: z.string().max(80).default(''),
+});
+export type Make = z.infer<typeof Make>;
+
+const services = (m: Make) => (m.what || story(m.story).what).split(/[,;\n]/).map((x) => x.trim()).filter(Boolean).slice(0, 12);
+const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
+export function makeBrand(m: Make): Brand {
+  return Brand.parse({ name: m.name, website: m.website, what: services(m).join(', '), action: m.action || story(m.story).action, tagline: m.closing, proof: m.facts.filter(Boolean), colors: m.colors, font: m.font, logo: m.logo, screens: { site: m.picture, app: m.picture, note: '' } });
+}
+/** The film, in the same eight parts as the launch films we make by hand. */
+export function makeFilm(m: Make, opening = m.opening): Film {
+  const s = story(m.story), list = services(m), first = list[0] ?? s.name, action = m.action || s.action, scenes: Scene[] = [];
+  const fill = (x: string) => x.replace('{first}', first), items = (x: string[] = [], visual: string) => x.flatMap((i) => (i === LIST ? (visual === 'dashboard' ? list.slice(0, 3).map((l) => `${l} | In one view`) : list) : [fill(i)]));
+  const add = (id: string, role: string, visual: VisualType, headline: string, seconds: number, sub = '', its: string[] = []) => {
+    // A wall needs four tiles. With fewer services they become cards, and one service alone becomes the words.
+    if (visual === 'tiles' && its.length < 4) { visual = its.length > 1 ? 'cards' : 'logo'; }
+    const mine = m.edits[id], h = mine?.headline || headline, small = mine ? mine.sub : sub, before = scenes.at(-1)?.tone;
+    scenes.push(Scene.parse({ id, role, visual, headline: h, sub: small, items: its, seconds, tone: before === 'dark' ? 'light' : 'dark', assets: m.picture && (visual === 'website' || visual === 'dashboard') ? [m.picture] : [], voice: '' }));
+  };
+  const open = s.openings[opening] ?? s.openings[0], fact = m.facts.find(Boolean), short = m.length === 'short', demos = s.demos.filter((d) => d[0] !== open[0]);
+  add(`open${opening}`, 'Hype', open[0], fill(open[1]), 4, '', items(open[2], open[0]));
+  if (fact && !short) add('proof', 'Credibility', 'logo', mark(fact), 4.5);
+  add('claim', 'Bold claim', fact && !short ? 'phones' : 'logo', m.claim ? mark(m.claim) : fill(s.claim), 4, m.name);
+  if (!short) { add('how', 'Premise', 'cards', s.premise[0], 5, '', s.premise[1]); add('problem', 'Problem', 'clutter', s.problem[0], 4, '', s.problem[1]); }
+  for (const [k, d] of (short ? demos.slice(0, 2) : demos).entries()) add(`demo${k}${d[0]}`, 'Demo', d[0], d[1], d[0] === 'dashboard' ? 5 : 4, d[3] ?? '', items(d[2], d[0]));
+  if (!short) add('doubt', 'Objections', 'cards', s.doubt[0], 4.5, '', s.doubt[1]);
+  add('end', 'Outro', 'logo', m.closing ? mark(m.closing) : mark(`${action}.`), 4.5, m.closing ? [action, host(m.website)].filter(Boolean).join(' at ') : [m.name, host(m.website)].filter(Boolean).join(', ')); scenes.at(-1)!.tone = 'bold';
+  const film = Film.parse({ title: m.name, scenes, brief: Brief.parse({ structure: 'marketing-ad', goal: 'launch', seconds: Math.round(scenes.reduce((n, x) => n + x.seconds, 0)), formats: m.formats, topic: m.name, action, notes: s.what }), hooks: s.openings.map((o) => fill(o[1])), caption: '' });
+  return tidyFilm(film, makeBrand(m)).film;
+}
+/** What still needs a look before money is spent, in plain words. */
+export const makeChecks = (m: Make) => tidyFilm(makeFilm(m), makeBrand(m)).left;
+
+export const Package = z.object({
+  id: z.string().regex(/^[a-z0-9-]{1,30}$/), name: line(40).min(1, 'Name the package'), price: z.number().min(0).max(1e6), /** The price is a starting point, and a person sends the real one. */ from: z.boolean().default(false), about: line(200).default(''),
+  look: z.enum(['motion', 'immersive']).default('immersive'), quality: z.enum(['final', '4k']).default('4k'), full: z.boolean().default(true), shapes: z.number().int().min(1).max(6).default(1), openings: z.number().int().min(1).max(3).default(1), /** What it takes from a monthly plan. 0 means it always needs a quote. */ credits: z.number().int().min(0).max(500).default(0), rounds: z.number().int().min(0).max(10).default(1), days: z.number().int().min(1).max(60).default(3), extras: z.array(line(100)).max(8).default([]),
+});
+export type Package = z.infer<typeof Package>;
+export const Plan = z.object({ id: z.string().regex(/^[a-z0-9-]{1,30}$/), name: line(40).min(1, 'Name the plan'), price: z.number().min(0).max(1e6), /** The price depends on what they need. */ quote: z.boolean().default(false), credits: z.number().int().min(0).max(5000).default(0), about: line(200).default('') });
+export type Plan = z.infer<typeof Plan>;
+export const PLANS: Plan[] = [
+  { id: 'basic', name: 'Basic', price: 149, quote: false, credits: 2, about: 'Two Short films every month.' },
+  { id: 'plus', name: 'Plus', price: 449, quote: false, credits: 7, about: 'One Launch film and three Shorts every month, or seven Shorts.' },
+  { id: 'custom', name: 'Custom', price: 900, quote: true, credits: 16, about: 'For agencies and larger teams. Tell us what you need and we price it.' },
+];
+export const Shop = z.object({
+  on: z.boolean().default(false), name: line(40).min(1, 'Name the site').default('Filmdesk'), email: z.union([z.literal(''), z.email()]).default(''), /** Where customers pay, such as a Stripe or Square payment link. */ payUrl: z.union([z.literal(''), z.url({ protocol: /^https$/, error: 'Use a payment link that starts with https://' })]).default(''),
+  /** Added for each shape beyond what the package includes. */ extraShape: z.number().min(0).max(1e5).default(90), extraOpening: z.number().min(0).max(1e5).default(120),
+  costs: Costs.default(() => Costs.parse({})), plans: z.array(Plan).max(5).default(() => PLANS),
+  packages: z.array(Package).min(1, 'Keep at least one package').max(6).default(() => PACKAGES),
+});
+export type Shop = z.infer<typeof Shop>;
+export const PACKAGES: Package[] = [
+  { id: 'short', name: 'Short', price: 149, from: false, about: 'A quick film for social posts.', look: 'motion', quality: 'final', full: false, shapes: 1, openings: 1, credits: 1, rounds: 1, days: 2, extras: [] },
+  { id: 'launch', name: 'Launch', price: 499, from: false, about: 'The full story in 3D.', look: 'immersive', quality: '4k', full: true, shapes: 1, openings: 1, credits: 4, rounds: 2, days: 4, extras: [] },
+  { id: 'campaign', name: 'Campaign', price: 1250, from: false, about: 'One story for every place you post, with two openings to test.', look: 'immersive', quality: '4k', full: true, shapes: 3, openings: 2, credits: 12, rounds: 3, days: 7, extras: [] },
+  { id: 'custom', name: 'Custom', price: 3000, from: true, about: 'We write it with you and build your own product in 3D.', look: 'immersive', quality: '4k', full: true, shapes: 3, openings: 3, credits: 0, rounds: 4, days: 14, extras: ['A planning call', 'Your product built in 3D', 'Voiceover on request'] },
+];
+/** What is in a package, in the customer's words. */
+/** What a customer gets. Pass the shapes and openings they ordered when they differ from the package. */
+export function includes(p: Package, shapes = p.shapes, openings = p.openings): string[] {
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  return [p.full ? 'About 40 seconds, the full story' : 'About 20 seconds', p.look === 'immersive' ? '3D with a moving camera' : 'Animated design, no 3D', p.quality === '4k' ? '4K' : 'Full HD', n(shapes, 'shape', 'shapes'), n(openings, 'opening', 'openings to test'), n(p.rounds, 'round of changes', 'rounds of changes'), 'Original music, no license fees', ...p.extras];
+}
+/** The most complete package a budget covers, and the next one up. */
+export function forBudget(shop: Pick<Shop, 'packages'>, budget: number) {
+  const list = [...shop.packages].sort((a, b) => a.price - b.price), fits = list.filter((p) => p.price <= budget), pick = fits.at(-1) ?? list[0]!;
+  return { pick, covered: fits.length > 0, short: Math.max(0, pick.price - budget), next: list[list.indexOf(pick) + 1] ?? null };
+}
+/** The price for what the customer chose. The server works this out again, so a browser cannot change it. */
+export function quote(shop: Pick<Shop, 'extraShape' | 'extraOpening'>, p: Package, shapes: number, openings: number) {
+  const lines = [{ text: p.name, amount: p.price }], s = Math.max(0, shapes - p.shapes), o = Math.max(0, openings - p.openings);
+  if (s) lines.push({ text: `${s} more ${s === 1 ? 'shape' : 'shapes'}`, amount: s * shop.extraShape }); if (o) lines.push({ text: `${o} more ${o === 1 ? 'opening' : 'openings'}`, amount: o * shop.extraOpening * Math.max(1, shapes) });
+  return { lines, total: lines.reduce((n, l) => n + l.amount, 0), from: p.from };
+}
+
+/** Credits for an order. More shapes or openings than the package includes take more. 0 means it needs a quote. */
+export function creditsFor(p: Package, shapes: number, openings: number) { return p.credits ? Math.ceil((p.credits * Math.max(p.shapes * p.openings, shapes * openings)) / (p.shapes * p.openings)) : 0; }
+export const JoinAsk = z.object({ plan: z.string(), name: line(80).min(1, 'Add your name'), business: line(80).default(''), email: z.email('Add an email so we can reply'), need: line(1000).default('') });
+export type Join = z.infer<typeof JoinAsk>;
+export type Member = Join & { code: string; status: 'asked' | 'on' | 'off'; price: number; credits: number; created: string };
+
+/** Made-up businesses that show each story. The site says so next to them. */
+export const DEMOS: Array<{ id: string; note: string; make: Make }> = ([
+  ['oakline', 'Home repair', { story: 'local', name: 'Oakline Repairs', what: 'Plumbing, Electrical, Drywall, Painting, Doors, Tiling', website: 'https://oakline.example' }, 'cobalt', 'montserrat'],
+  ['marrowlane', 'Neighborhood restaurant', { story: 'food', name: 'Marrow Lane', what: 'Dinner, Weekend brunch, Takeout, Private events', website: 'https://marrowlane.example' }, 'crimson', 'outfit'],
+  ['tallow', 'Leather goods shop', { story: 'shop', name: 'Tallow Goods', what: 'Bags, Wallets, Belts, Card holders, Gift sets', website: 'https://tallow.example' }, 'graphite', 'anton'],
+  ['shiftnote', 'Staff planning app', { story: 'app', name: 'Shiftnote', what: 'Shift planning, Time off, Team chat, Payroll export', website: 'https://shiftnote.example' }, 'plum', 'inter'],
+  ['brightrow', 'Dental practice', { story: 'care', name: 'Bright Row Dental', what: 'Checkups, Cleaning, Whitening, Urgent visits', website: 'https://brightrow.example' }, 'ocean', 'outfit'],
+  ['northgate', 'Building supply group', { story: 'company', name: 'Northgate Supply', what: 'Planning, Supply, Installation, Maintenance, Reporting', website: 'https://northgate.example' }, 'forest', 'montserrat'],
+] as const).map(([id, note, m, theme, font]) => ({ id, note, make: Make.parse({ ...m, font, colors: THEMES.find((t) => t.id === theme)!.colors }) }));
+
+export const ORDER_STEPS = { draft: 'Storyboard', review: 'Your OK', approved: 'Payment', making: 'Making it', check: 'Final check', done: 'Delivered' } as const;
+export type OrderStatus = keyof typeof ORDER_STEPS | 'closed';
+export const OrderAsk = z.object({ make: Make, package: z.string(), openings: z.number().int().min(1).max(3).default(1), budget: z.number().min(0).max(1e6).default(0), contact: z.object({ name: line(80).min(1, 'Add your name'), email: z.email('Add an email so we can reply'), phone: line(40).default('') }), notes: line(1000).default(''), /** A member's private code. Their order then uses credits. */ member: z.string().max(40).default(''), useCredits: z.boolean().default(true), /** The customer confirms the lines are true. */ honest: z.literal(true, { error: 'Please confirm that the lines are true for your business' }) });
+export type OrderAsk = z.infer<typeof OrderAsk>;
+export type Order = OrderAsk & { code: string; status: OrderStatus; price: number; credits: number; quoted: boolean; created: string; boardId: string; boardOf: string; videoIds: string[]; requests: Array<{ at: string; text: string }>; approvedBy: string; approvedAt: string; paidAt: string; note: string };

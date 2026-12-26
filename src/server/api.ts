@@ -48,6 +48,12 @@ class Tries {
   miss(who: string) { const now = Date.now(); if (this.seen.size > 5000) for (const [k, v] of this.seen) if (v.until < now) this.seen.delete(k); const s = this.seen.get(who); this.seen.set(who, s && s.until > now ? { n: s.n + 1, until: s.until } : { n: 1, until: now + this.ms }); }
 }
 
+/** The customer site on its own, for a public address. The studio, its API and its sign-in do not exist here. */
+export function customerSite(app: ReturnType<typeof api>) {
+  const site = new Hono<Env>(); site.get('/', (c) => c.redirect('/make'));
+  site.use(async (c, next) => (/^\/(make|shop\/.+|assets\/.+|demo\/.+)$/.test(c.req.path) ? app.fetch(c.req.raw, c.env) : next())); site.notFound((c) => c.text('There is nothing here.', 404)); return site;
+}
+
 export function api(studio: Studio, webDir = resolve('web/dist')) {
   const app = new Hono<Env>(), { store } = studio, tries = new Tries(12, 10 * 60_000), secure = studio.publicUrl.startsWith('https:');
   const who = (c: Context<Env>) => (process.env.TRUST_PROXY === '1' && c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim()) || c.env?.incoming?.socket.remoteAddress || 'local';
@@ -59,6 +65,8 @@ export function api(studio: Studio, webDir = resolve('web/dist')) {
     contentSecurityPolicy: { defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], mediaSrc: ["'self'", 'blob:'], styleSrc: ["'self'", "'unsafe-inline'"], fontSrc: ["'self'", 'data:'], objectSrc: ["'none'"], frameSrc: ["'self'"], frameAncestors: ["'none'"], baseUri: ["'none'"] } }));
   app.onError((e, c) => { const p = problem(e); if (!p) { if ('getResponse' in e) return (e as unknown as { getResponse(): Response }).getResponse(); console.error(e); } return c.json({ error: p?.error ?? 'Something went wrong on the server.' }, p?.status ?? 500); });
 
+  const sameOrigin = csrf({ origin: [new URL(studio.publicUrl).origin, new URL(studio.shopUrl).origin] });
+
   // Tracked links
   app.get('/l/:code', (c) => { const person = !/bot|crawl|spider|preview|facebookexternalhit|slack|whatsapp|curl/i.test(c.req.header('user-agent') ?? 'bot'); const to = store.follow(c.req.param('code'), person && c.req.method === 'GET'); return to ? new Response(null, { status: 302, headers: { location: to, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } }) : c.text('This link has ended.', 404); });
 
@@ -67,6 +75,20 @@ export function api(studio: Studio, webDir = resolve('web/dist')) {
 
   // Pages for customers. Sends count as tries, so one visitor cannot flood the pipeline.
   publicPages(app as never, studio, new Tries(8, 10 * 60_000), who as never);
+
+  // The customer site. Orders open with a private code in the address.
+  const d = studio.desk, busy = new Tries(20, 10 * 60_000), json = async (c: Context<Env>) => {
+    if (!/^application\/json/.test(c.req.header('content-type') ?? '')) throw new UserError('Send JSON.'); if (busy.blocked(who(c))) throw new UserError('Too many tries. Wait ten minutes and try again.', 429); busy.miss(who(c)); return (await c.req.json()) as Record<string, unknown>; };
+  const shop = new Hono<Env>(); shop.use(sameOrigin, bodyLimit({ maxSize: 20_000_000, onError: () => { throw new UserError('Those pictures are too large. Use files up to 6 MB.'); } }), async (c, next) => { c.header('cache-control', 'no-store'); c.header('referrer-policy', 'no-referrer'); await next(); });
+  shop.get('/info', (c) => c.json(d.info()));
+  shop.post('/members', async (c) => c.json(d.join(await json(c))));
+  shop.get('/members/:code', (c) => c.json(d.membership(c.req.param('code'))));
+  shop.post('/orders', async (c) => c.json(d.create(await json(c))));
+  shop.get('/orders/:code', (c) => c.json(d.public(c.req.param('code'))));
+  shop.post('/orders/:code/changes', async (c) => c.json(d.revise(c.req.param('code'), await json(c))));
+  shop.post('/orders/:code/approve', async (c) => { const b = z.object({ name: z.string().max(200), revision: z.string().max(40), price: z.number() }).parse(await json(c)); return c.json(d.approve(c.req.param('code'), b.name, b.revision, b.price)); });
+  shop.get('/orders/:code/files/:render/:file', (c) => sendFile(c, d.file(c.req.param('code'), c.req.param('render'), c.req.param('file')), { 'cache-control': 'private, max-age=600', 'x-robots-tag': 'noindex', ...(c.req.query('save') ? { 'content-disposition': `attachment; filename="${c.req.param('file')}"` } : {}) }));
+  app.route('/shop', shop);
 
   // Connecting an assistant with OAuth (used by Claude and other MCP clients)
   const base = studio.publicUrl, codes = new Map<string, { ws: string; client: string; redirect: string; challenge: string; until: number }>();
@@ -170,6 +192,13 @@ export function api(studio: Studio, webDir = resolve('web/dist')) {
   a.put('/weekly', async (c) => c.json(p.saveWeekly(c.get('ws'), await body(c))));
   a.put('/hook', async (c) => c.json(studio.hooks.save(c.get('ws'), z.string().max(1000).parse((await body(c)).url))));
   a.post('/hook/test', async (c) => { await studio.hooks.send(c.get('ws'), 'test', { note: 'Plug Studio can reach this address.' }); return c.json(studio.hooks.get(c.get('ws'))); });
+  a.get('/shop', (c) => c.json(d.desk(c.get('ws'))));
+  a.put('/shop', async (c) => c.json(d.save(c.get('ws'), await body(c))));
+  a.put('/shop/members/:code', async (c) => c.json(d.setMember(c.get('ws'), c.req.param('code'), await body(c))));
+  a.get('/shop/:code', (c) => c.json(d.get(c.get('ws'), c.req.param('code'))));
+  a.put('/shop/:code', async (c) => c.json(d.edit(c.get('ws'), c.req.param('code'), await body(c))));
+  a.post('/shop/:code/price', async (c) => c.json(d.price(c.get('ws'), c.req.param('code'), await body(c))));
+  a.post('/shop/:code/:do', (c) => { const run = { board: d.board, paid: d.paid, again: d.again, deliver: d.deliver, close: d.close }[c.req.param('do')]; if (!run) throw new UserError('There is nothing here.', 404); return c.json(run.call(d, c.get('ws'), c.req.param('code'))); });
   a.get('/films', (c) => c.json(studio.films(c.get('ws')).map((f) => ({ ...f, score: studio.review(c.get('ws'), f).score }))));
   a.post('/films', async (c) => { const { ai, ...brief } = await body(c); return c.json(await studio.createFilm(c.get('ws'), brief, ai !== false)); });
   a.get('/films/:id', (c) => { const film = studio.film(c.get('ws'), c.req.param('id')); return c.json({ film, ...studio.review(c.get('ws'), film) }); });
@@ -209,7 +238,7 @@ export function api(studio: Studio, webDir = resolve('web/dist')) {
   app.get('*', (c) => {
     const file = resolve(join(webDir, decodeURIComponent(c.req.path)));
     if (file.startsWith(webDir + sep) && existsSync(file) && statSync(file).isFile()) return sendFile(c, file, c.req.path.startsWith('/assets/') ? { 'cache-control': 'public, max-age=31536000, immutable' } : {});
-    const index = join(webDir, 'index.html'); return existsSync(index) ? c.html(readFileSync(index, 'utf8')) : c.text('Build the web app first: npm run build', 503);
+    const index = join(webDir, /^\/make\/?$/.test(c.req.path) ? 'make.html' : 'index.html'); return existsSync(index) ? c.html(readFileSync(index, 'utf8')) : c.text('Build the web app first: npm run build', 503);
   });
   return app;
 }

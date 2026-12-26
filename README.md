@@ -23,7 +23,7 @@ It works with Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Grok, Groq,
 | **Calendar** | A posting plan for 18 trades, with busy seasons. Each post can have a short link that counts clicks. |
 | **Results** | Record numbers or import a CSV. It compares you with your own past posts, and says so when there is too little data. |
 | **Company** | Reads a website to suggest your details, and checks 11 marketing basics on it. |
-| **Connect** | An MCP server with 35 tools, so Claude or another assistant can run the studio. |
+| **Connect** | An MCP server with 38 tools, so Claude or another assistant can run the studio. |
 
 ## Start
 
@@ -80,6 +80,21 @@ A run saves after every step. If the computer restarts, it carries on, and a hal
 
 **n8n, Zapier, Make or a script.** Save a webhook address on the Autopilot page. It gets `run.review`, `run.done` and `run.failed` messages with captions, dates and file links that work for a week. Check the `x-plug-signature` header, which is `sha256=` and the HMAC-SHA256 of the body with your secret. To start a run, send `POST /api/runs` with an access key. For cloud tools, the studio needs a public address, set as `PUBLIC_URL`.
 
+## Sell films to customers
+
+Turn on the customer site under **Film orders**. It is a separate site at `/make` with its own name and look.
+
+1. The customer picks a story, writes their words and sees a live draft. A budget slider shows what fits.
+2. They send it and get a private page with a finished storyboard. No AI is used, so this costs no tokens.
+3. They approve the price by typing their name. You check that the payment arrived, then start the film. Members with a monthly plan pay with credits, so their films start on approval.
+4. You check the finished film and hand it over on the same private page.
+
+**Film orders** also shows what each film costs you. Packages, prices, plans, credits and your own costs are under **Site and prices**. AI writing for your own work stops at the monthly limit you set there.
+
+**From your own computer.** Set `SHOP_PORT=4320` and `SHOP_URL` to the public address, then point a tunnel such as Cloudflare Tunnel at port 4320. That port serves only the customer site. Never point a tunnel at the studio's own port. Set `TRUST_PROXY=1`, so one visitor cannot use up the tries of everyone else. The site is offline while the computer sleeps, and waiting films continue when the studio runs again.
+
+`npm run demos` redraws the example films on the site.
+
 ## Use it from Claude or another assistant
 
 **Claude on the web, desktop or phone.** Put the studio online with HTTPS and set `PUBLIC_URL`. Add `https://your-address/mcp` as a custom connector, then approve it with an access key.
@@ -90,7 +105,7 @@ A run saves after every step. If the computer restarts, it carries on, and a hal
 claude mcp add --transport http plug-studio https://your-address/mcp --header "Authorization: Bearer ps_..."
 ```
 
-**On one computer, without a server:** run `npm run mcp` as a stdio MCP server.
+**On one computer, without a server:** run `npm run mcp` as a stdio MCP server while the studio is open. It passes messages to the running studio, and reads the key from `STUDIO_KEY` or `data/owner-key.txt`. In the Claude desktop app this uses your normal plan. Your plan is for your own work only: anything that writes with AI for your customers needs an API key.
 
 **Claude API:** pass the `/mcp` address in the MCP connector, with an access key as the authorization token.
 
