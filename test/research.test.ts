@@ -18,10 +18,14 @@ describe('research', () => {
     const r = await research({ action: 'search', business: 'coffee shop', want: 'fill slow afternoons', code }, env, (async (_: unknown, init?: RequestInit) => { sent.push(JSON.parse(String(init?.body))); return send(''); }) as typeof fetch, planner);
     expect(sent.map((x) => [x.endpoint, x.input.query])).toEqual([['/free/youtube/search', 'afternoon coffee deal']]);
     expect(asked.every((p) => p.includes('fill slow afternoons'))).toBe(true);
-    expect(r.body).toEqual({ searches: [{ platform: 'youtube', query: 'afternoon coffee deal', why: '', items: items(found) }], ideas: { cares: 'Five ideas', lines: [] } });
+    expect(r.body).toEqual({ searches: [{ platform: 'youtube', query: 'afternoon coffee deal', why: '', items: items(found) }], cares: 'Five ideas', questions: [], story: 'local', action: '', week: [] });
     expect(items(found).map((x) => x.url)).toEqual(['https://example.com/a', '']);
     expect(items(found)[0]!.views).toBe(1200);
   });
-  it('turns the answer into lines to show', () => expect(read('Sure: {"cares":"Price.","lines":[{"line":"Still sleepy at 3?"}]}')).toEqual({ cares: 'Price.', lines: [{ line: 'Still sleepy at 3?', why: '' }] }));
+  it('keeps the good days of a week and drops the rest', () => {
+    const w = read('Here: {"story":"food","week":[{"hook":"Still sleepy at 3?","shots":[{"seconds":"3","film":"the pour"}]},{"why":"no hook"}]}');
+    expect([w.story, w.week.length, w.week[0]!.shots[0]]).toEqual(['food', 1, { seconds: 3, film: 'the pour', text: '' }]);
+    expect(read('not json').cares).toBe('not json');
+  });
   it('stays off without a key', async () => expect((await research({ action: 'search', business: 'coffee', code }, { ACCESS_SECRET: env.ACCESS_SECRET }, send, write)).status).toBe(503));
 });

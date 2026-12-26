@@ -186,7 +186,7 @@ The voice is [Kokoro](https://github.com/hexgrad/kokoro) (model and voices, Apac
 
 ## Research desk (`/desk`)
 
-Paid plans and the team research TikTok, YouTube and Reddit on demand, then get opening lines. Set on the site's server:
+Paid plans and the team research TikTok, YouTube and Reddit on demand and get a week of videos: hooks, shot lists, captions, a calendar file and a link into the film maker. Set on the site's server:
 
 - `MONID_API_KEY`: from app.monid.ai. Only the `/free/` endpoints are called (50 an hour, 200 a day for the account).
 - `FILMDESK_ADMINS`: emails, comma separated, that see the team lab after signing in.
