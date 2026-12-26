@@ -1,0 +1,28 @@
+import { expect, test } from 'vitest';
+import { checkFilm } from '../src/core/checks.ts';
+import { insertPart } from '../src/core/scenes.ts';
+import { Brand, Film } from '../src/core/schema.ts';
+import { WORKFLOWS, workflowFilm } from '../src/core/workflows.ts';
+
+const brand = Brand.parse({ name: 'Test Co', action: 'Book a visit' });
+const full = (id: string) => Object.fromEntries(WORKFLOWS.find((w) => w.id === id)!.asks.map((a) => [a.id, a.list ? 'One thing\nAnother thing' : a.example]));
+
+test('every workflow makes a film with all its parts in its own order', () => {
+  for (const w of WORKFLOWS) {
+    const film = workflowFilm(w.id, brand, full(w.id));
+    expect(Film.parse(film).workflow).toBe(w.id);
+    expect(film.scenes.map((s) => s.role)).toEqual(w.steps.map((s) => s.part));
+    expect(JSON.stringify(film.scenes)).not.toMatch(/\{\w+\}/);
+    expect(() => checkFilm(film, brand)).not.toThrow();
+  }
+});
+test('nothing is made up: unanswered parts are left out and required answers are demanded', () => {
+  const some = full('reviews'); delete some.r2; delete some.n3; delete some.rating;
+  expect(workflowFilm('reviews', brand, some).scenes.map((s) => s.role)).toEqual(['Hype', 'Review', 'Outro']);
+  expect(() => workflowFilm('price', brand, {})).toThrow(/Still needed/);
+  expect(workflowFilm('board', brand, { ...full('board'), place: '' }).scenes.find((s) => s.role === 'Dates')!.sub).toBe('');
+});
+test('a part outside the story order is added at the end', () => {
+  const scenes = workflowFilm('openings', brand, full('openings')).scenes;
+  expect(insertPart(scenes, { ...scenes[0]!, id: 'x', role: 'Something else' }).at(-1)!.id).toBe('x');
+});
