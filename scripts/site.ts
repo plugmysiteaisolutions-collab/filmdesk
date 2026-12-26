@@ -5,7 +5,7 @@ import { extraPages, head } from './pages.ts';
 import { frontPage } from './prerender.ts';
 
 /** Packs getfilmdesk.com for Vercel: the pages from `vite build --mode live`, and two small functions, for requests and for website checks. */
-const root = resolve(import.meta.dirname, '..'), out = join(root, '.vercel/output'), fns = ['start', 'suggest', 'lead', 'site', 'plan', 'unlock', 'video'].map((n) => join(out, `functions/api/${n}.func`));
+const root = resolve(import.meta.dirname, '..'), out = join(root, '.vercel/output'), fns = ['start', 'suggest', 'lead', 'site', 'plan', 'unlock', 'video', 'research'].map((n) => join(out, `functions/api/${n}.func`));
 rmSync(out, { recursive: true, force: true }); for (const f of fns) mkdirSync(f, { recursive: true }); cpSync(join(root, 'web/live'), join(out, 'static'), { recursive: true }); renameSync(join(out, 'static/live.html'), join(out, 'static/index.html'));
 for (const [file, path, title] of [['index.html', '/', 'Filmdesk'], ['studio.html', '/studio', 'Filmdesk Studio']] as const) { const at = join(out, 'static', file); writeFileSync(at, readFileSync(at, 'utf8').replace('</head>', () => `${head(path, title)}</head>`)); }
 extraPages(join(out, 'static'));
@@ -17,13 +17,13 @@ const words = { 'index.html': `${await frontPage()}<footer><span>Filmdesk</span>
 for (const [file, html] of Object.entries(words)) { const at = join(out, 'static', file), page = readFileSync(at, 'utf8'); if (!page.includes('<div id="root"></div>')) throw new Error(`${file} has no place for its words`); writeFileSync(at, page.replace('<div id="root"></div>', () => `<div id="root">${html}</div>`)); }
 for (const fn of fns) {
   await build({ entryPoints: [join(root, 'src/site/api.ts')], outfile: join(fn, 'index.mjs'), bundle: true, platform: 'node', target: 'node22', format: 'esm', minify: true, banner: { js: "import{createRequire}from'node:module';const require=createRequire(import.meta.url);" } });
-  writeFileSync(join(fn, '.vc-config.json'), JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: false, ...(fn.endsWith('video.func') ? { maxDuration: 60, supportsResponseStreaming: true } : { maxDuration: 20 }) }));
+  writeFileSync(join(fn, '.vc-config.json'), JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: false, ...(fn.endsWith('research.func') ? { maxDuration: 60 } : fn.endsWith('video.func') ? { maxDuration: 60, supportsResponseStreaming: true } : { maxDuration: 20 }) }));
 }
 const csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' data: blob: https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 writeFileSync(join(out, 'config.json'), JSON.stringify({ version: 3, routes: [
   { src: '/(.*)', headers: { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Content-Security-Policy': csp, 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' }, continue: true },
   { src: '/assets/(.*)', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
   { src: '/make/?', status: 308, headers: { Location: '/' } }, { handle: 'filesystem' }, { src: '/(.*)', status: 404, dest: '/404.html' }],
-  overrides: Object.fromEntries(['studio', 'privacy', 'terms'].map((n) => [`${n}.html`, { path: n, contentType: 'text/html; charset=utf-8' }])) }, null, 1));
+  overrides: Object.fromEntries(['studio', 'desk', 'privacy', 'terms'].map((n) => [`${n}.html`, { path: n, contentType: 'text/html; charset=utf-8' }])) }, null, 1));
 writeFileSync(join(out, 'static/404.html'), '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Not found | Filmdesk</title><style>body{font:17px/1.5 system-ui;background:#eceef2;color:#12131a;margin:18vh auto;max-width:560px;padding:0 24px}a{color:#b02510}</style><h1>There is nothing here</h1><p><a href="/">Go to the Filmdesk front page</a></p></html>');
 console.log('Ready in .vercel/output');

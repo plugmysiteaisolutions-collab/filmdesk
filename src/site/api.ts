@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { checkSite } from '../core/sitecheck.ts';
 import { codeEnds, readPass } from './access.ts';
 import { suggest } from './suggest.ts';
+import { research } from './research.ts';
 import { sendFile, video } from './video.ts';
 
 /** What getfilmdesk.com does on a server: pass requests and trial sign-ups to the team, check access, and read a website a visitor names. */
@@ -72,7 +73,7 @@ export async function start(data: unknown, env: Record<string, string | undefine
   } catch (e) { console.error('Sign-up could not be reached:', (e as Error).name); return failed; }
 }
 
-const slow = { start: new Pace(5, 60_000), lead: new Pace(4, 60_000), site: new Pace(10, 60_000), suggest: new Pace(12, 60_000), video: new Pace(40, 60_000), unlock: new Pace(8, 60_000) };
+const slow = { start: new Pace(5, 60_000), lead: new Pace(4, 60_000), site: new Pace(10, 60_000), suggest: new Pace(12, 60_000), video: new Pace(40, 60_000), research: new Pace(10, 60_000), unlock: new Pace(8, 60_000) };
 const read = (req: IncomingMessage, most = 20_000) => new Promise<string>((ok, fail) => { let s = ''; req.setEncoding('utf8'); req.on('data', (d: string) => { s += d; if (s.length > most) { fail(new Error('large')); req.destroy(); } }); req.on('end', () => ok(s)); req.on('error', fail); });
 /** Answers /api/start, /api/lead, /api/site, /api/plan and /api/unlock. */
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
@@ -94,6 +95,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   if (at.pathname === '/api/suggest' && req.method === 'POST') {
     if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.suggest.over(who)) return say(no(429, 'Please wait a minute and try again.'));
     let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); } return say(await suggest(data));
+  }
+  if (at.pathname === '/api/research' && req.method === 'POST') {
+    if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.research.over(who)) return say(no(429, 'Please wait a minute and try again.'));
+    let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); } return say(await research(data));
   }
   if (at.pathname === '/api/video' && req.method === 'POST') {
     if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.video.over(who)) return say(no(429, 'Please wait a minute and try again.'));
