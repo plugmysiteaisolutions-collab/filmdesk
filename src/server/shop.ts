@@ -111,7 +111,7 @@ export class ShopDesk {
   private draw(ws: string, code: string) {
     const o = this.must(ws, code), p = this.pack(ws, o.package), has3d = !!this.studio.renderer?.has3d; if (!this.studio.renderer) return;
     const film = makeFilm(o.make), old = this.render(ws, o.boardId); if (old && ['waiting', 'running'].includes(old.status)) this.studio.stopRender(ws, old.id);
-    const b = this.studio.queue(ws, { filmId: `order:${code}`, format: o.make.formats[0]!, look: p?.look === 'motion' || !has3d ? 'motion' : 'immersive', quality: 'storyboard', music: false, sound: false }, film, makeBrand(o.make)); this.keep(ws, code, { boardId: b.id, boardOf: randomBytes(6).toString('hex'), status: 'draft' });
+    const b = this.studio.queue(ws, { filmId: `order:${code}`, format: o.make.formats[0]!, look: p?.look === 'motion' || !has3d ? 'motion' : 'immersive', quality: 'storyboard', music: false, sound: false, voice: '' }, film, makeBrand(o.make)); this.keep(ws, code, { boardId: b.id, boardOf: randomBytes(6).toString('hex'), status: 'draft' });
   }
   /** A round of changes: new words, a new look, or a written request. */
   revise(code: string, data: unknown) {
@@ -147,7 +147,7 @@ export class ShopDesk {
     this.keep(ws, code, { status: 'making', paidAt: new Date().toISOString() });
     for (const f of films) for (const shape of o.make.formats) this.start(ws, code, f, shape, motion ? 'motion' : 'immersive', p?.quality ?? 'final', brand); this.tell(ws, code, 'order.paid'); return this.get(ws, code);
   }
-  private start(ws: string, code: string, film: Film, format: string, look: 'motion' | 'immersive', quality: 'final' | '4k', brand: Brand) { const v = this.studio.queue(ws, { filmId: `order:${code}`, format, look, quality, music: true, sound: film.scenes.some((s) => s.visual === 'footage' && s.assets.length > 0) }, film, brand); this.keep(ws, code, { videoIds: [...this.must(ws, code).videoIds, v.id] }); }
+  private start(ws: string, code: string, film: Film, format: string, look: 'motion' | 'immersive', quality: 'final' | '4k', brand: Brand) { const v = this.studio.queue(ws, { filmId: `order:${code}`, format, look, quality, music: true, sound: film.scenes.some((s) => s.visual === 'footage' && s.assets.length > 0), voice: '' }, film, brand); this.keep(ws, code, { videoIds: [...this.must(ws, code).videoIds, v.id] }); }
   /** Starts the videos that failed or were stopped once more. */
   again(ws: string, code: string) {
     const o = this.must(ws, code); if (o.status !== 'making') throw new UserError('Nothing to retry on this order.', 409);
