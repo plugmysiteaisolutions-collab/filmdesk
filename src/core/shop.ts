@@ -296,29 +296,29 @@ export function storyFilm(storyId: string, b: Brand, v: Version = {}): Film {
   return v.quick ? { ...film, scenes: tighten(film.scenes) } : film;
 }
 
-/** Made-up businesses that show each story. The site says so next to them. */
+/** One finished example for each story. They all carry "Your Brand", so any business can see itself in them. */
 export const DEMOS: Array<{ id: string; note: string; make: Make }> = ([
-  ['oakline', 'Home repair', { story: 'local', name: 'Oakline Repairs', what: 'Plumbing, Electrical, Drywall, Painting, Doors, Tiling', website: 'https://oakline.example' }, 'cobalt', 'montserrat'],
-  ['marrowlane', 'Neighborhood restaurant', { story: 'food', name: 'Marrow Lane', what: 'Dinner, Weekend brunch, Takeout, Private events', website: 'https://marrowlane.example' }, 'crimson', 'outfit'],
-  ['tallow', 'Leather goods shop', { story: 'shop', name: 'Tallow Goods', what: 'Bags, Wallets, Belts, Card holders, Gift sets', website: 'https://tallow.example' }, 'graphite', 'anton'],
-  ['shiftnote', 'Staff planning app', { story: 'app', name: 'Shiftnote', what: 'Shift planning, Time off, Team chat, Payroll export', website: 'https://shiftnote.example' }, 'plum', 'inter'],
-  ['brightrow', 'Dental practice', { story: 'care', name: 'Bright Row Dental', what: 'Checkups, Cleaning, Whitening, Urgent visits', website: 'https://brightrow.example' }, 'ocean', 'outfit'],
-  ['northgate', 'Building supply group', { story: 'company', name: 'Northgate Supply', what: 'Planning, Supply, Installation, Maintenance, Reporting', website: 'https://northgate.example' }, 'forest', 'montserrat'],
-  ['keystone', 'Real estate office', { story: 'property', name: 'Keystone Homes', what: 'Selling, Buying, Lettings, Management', website: 'https://keystone.example' }, 'sky', 'sora'],
-  ['redline', 'Auto repair shop', { story: 'auto', name: 'Redline Garage', what: 'Oil service, Brakes, Tires, Diagnostics, Detailing', website: 'https://redline.example' }, 'graphite', 'space'],
-  ['fernhall', 'Workshop venue', { story: 'event', name: 'Fern Hall', what: 'Workshops, Private bookings, Weekly classes, Gift passes', website: 'https://fernhall.example' }, 'berry', 'bricolage'],
-  ['harbor', 'Accounting practice', { story: 'advice', name: 'Harbor Books', what: 'Bookkeeping, Tax returns, Payroll, Advice', website: 'https://harbor.example' }, 'ocean', 'instrument'],
-  ['ridgeline', 'Remodeling contractor', { story: 'build', name: 'Ridgeline Build', what: 'Kitchens, Bathrooms, Roofing, Additions', website: 'https://ridgeline.example' }, 'forest', 'montserrat'],
-  ['brightside', 'Cleaning company', { story: 'cleaning', name: 'Brightside Cleaning', what: 'Home cleaning, Office cleaning, Move-out, Windows', website: 'https://brightside.example' }, 'sky', 'outfit'],
-  ['greenfold', 'Landscaping crew', { story: 'garden', name: 'Greenfold Yards', what: 'Lawn care, Planting, Tree work, Cleanups', website: 'https://greenfold.example' }, 'forest', 'bricolage'],
-  ['northside', 'Training gym', { story: 'fitness', name: 'Northside Strength', what: 'Classes, Personal training, Small groups, Intro session', website: 'https://northside.example' }, 'graphite', 'anton'],
-  ['coppercomb', 'Hair salon', { story: 'salon', name: 'Copper Comb', what: 'Cuts, Color, Nails, Brows', website: 'https://coppercomb.example' }, 'berry', 'instrument'],
-  ['lantern', 'Tutoring service', { story: 'tutor', name: 'Lantern Tutors', what: 'Math, Reading, Test prep, Languages', website: 'https://lantern.example' }, 'plum', 'sora'],
-  ['juniper', 'Grocer that is hiring', { story: 'hiring', name: 'Juniper Market', what: 'Full time, Part time, Weekends, Training given', website: 'https://juniper.example' }, 'cobalt', 'space'],
-  ['opentable', 'Community group', { story: 'cause', name: 'Open Table Project', what: 'Volunteering, Donations, Events, Programs', website: 'https://opentable.example' }, 'ocean', 'montserrat'],
-  ['pinecrest', 'Guesthouse', { story: 'stay', name: 'Pinecrest Lodge', what: 'Rooms, Weekend stays, Long stays, Group bookings', website: 'https://pinecrest.example' }, 'crimson', 'instrument'],
-  ['twodoor', 'Moving company', { story: 'moving', name: 'Two Door Movers', what: 'Local moves, Packing, Haul away, Deliveries', website: 'https://twodoor.example' }, 'graphite', 'outfit'],
-] as const).map(([id, note, m, theme, font]) => ({ id, note, make: Make.parse({ ...m, font, colors: THEMES.find((t) => t.id === theme)!.colors }) }));
+  ['oakline', 'Home repair', { story: 'local', what: 'Plumbing, Electrical, Drywall, Painting, Doors, Tiling' }, 'cobalt', 'montserrat'],
+  ['marrowlane', 'Neighborhood restaurant', { story: 'food', what: 'Dinner, Weekend brunch, Takeout, Private events' }, 'crimson', 'outfit'],
+  ['tallow', 'Leather goods shop', { story: 'shop', what: 'Bags, Wallets, Belts, Card holders, Gift sets' }, 'graphite', 'anton'],
+  ['shiftnote', 'Staff planning app', { story: 'app', what: 'Shift planning, Time off, Team chat, Payroll export' }, 'plum', 'inter'],
+  ['brightrow', 'Dental practice', { story: 'care', what: 'Checkups, Cleaning, Whitening, Urgent visits' }, 'ocean', 'outfit'],
+  ['northgate', 'Building supply group', { story: 'company', what: 'Planning, Supply, Installation, Maintenance, Reporting' }, 'forest', 'montserrat'],
+  ['keystone', 'Real estate office', { story: 'property', what: 'Selling, Buying, Lettings, Management' }, 'sky', 'sora'],
+  ['redline', 'Auto repair shop', { story: 'auto', what: 'Oil service, Brakes, Tires, Diagnostics, Detailing' }, 'graphite', 'space'],
+  ['fernhall', 'Workshop venue', { story: 'event', what: 'Workshops, Private bookings, Weekly classes, Gift passes' }, 'berry', 'bricolage'],
+  ['harbor', 'Accounting practice', { story: 'advice', what: 'Bookkeeping, Tax returns, Payroll, Advice' }, 'ocean', 'instrument'],
+  ['ridgeline', 'Remodeling contractor', { story: 'build', what: 'Kitchens, Bathrooms, Roofing, Additions' }, 'forest', 'montserrat'],
+  ['brightside', 'Cleaning company', { story: 'cleaning', what: 'Home cleaning, Office cleaning, Move-out, Windows' }, 'sky', 'outfit'],
+  ['greenfold', 'Landscaping crew', { story: 'garden', what: 'Lawn care, Planting, Tree work, Cleanups' }, 'forest', 'bricolage'],
+  ['northside', 'Training gym', { story: 'fitness', what: 'Classes, Personal training, Small groups, Intro session' }, 'graphite', 'anton'],
+  ['coppercomb', 'Hair salon', { story: 'salon', what: 'Cuts, Color, Nails, Brows' }, 'berry', 'instrument'],
+  ['lantern', 'Tutoring service', { story: 'tutor', what: 'Math, Reading, Test prep, Languages' }, 'plum', 'sora'],
+  ['juniper', 'Grocer that is hiring', { story: 'hiring', what: 'Full time, Part time, Weekends, Training given' }, 'cobalt', 'space'],
+  ['opentable', 'Community group', { story: 'cause', what: 'Volunteering, Donations, Events, Programs' }, 'ocean', 'montserrat'],
+  ['pinecrest', 'Guesthouse', { story: 'stay', what: 'Rooms, Weekend stays, Long stays, Group bookings' }, 'crimson', 'instrument'],
+  ['twodoor', 'Moving company', { story: 'moving', what: 'Local moves, Packing, Haul away, Deliveries' }, 'graphite', 'outfit'],
+] as const).map(([id, note, m, theme, font]) => ({ id, note, make: Make.parse({ ...m, name: 'Your Brand', website: 'https://yourbrand.example', font, colors: THEMES.find((t) => t.id === theme)!.colors }) }));
 
 export const ORDER_STEPS = { draft: 'Storyboard', review: 'Your OK', approved: 'Payment', making: 'Making it', check: 'Final check', done: 'Delivered' } as const;
 export type OrderStatus = keyof typeof ORDER_STEPS | 'closed';

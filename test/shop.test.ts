@@ -17,7 +17,7 @@ describe('customer films', () => {
   it('works with one service, odd text and a customer’s own words', () => { const m = make({ what: 'Pipes', edits: { claim: { headline: 'Pipes that *stay put.*', sub: '<b>x</b>' } } }), f = makeFilm(m); expect(f.scenes.find((s) => s.id === 'claim')!.headline).toBe('Pipes that *stay put.*'); expect(f.scenes.some((s) => s.visual === 'tiles')).toBe(false); });
   it('flags numbers the customer has not listed as facts', () => { expect(makeChecks(make({ claim: '900 happy customers' })).join()).toContain('900'); });
   it('stays readable in every color look', () => { for (const t of THEMES) for (const tone of ['dark', 'light', 'bold'] as const) { const p = palette(makeBrand(make({ colors: t.colors })), tone); expect(contrast(p.bg, p.text), `${t.id} ${tone}`).toBeGreaterThanOrEqual(4.5); expect(contrast(p.bg, p.mark)).toBeGreaterThanOrEqual(3); } });
-  it('labels its made-up businesses with addresses nobody owns', () => { for (const d of DEMOS) expect(d.make.website).toMatch(/\.example$/); });
+  it('shows every story for any brand, at an address nobody owns', () => { for (const d of DEMOS) expect([d.make.name, d.make.website]).toEqual(['Your Brand', 'https://yourbrand.example']); });
 });
 describe('budget', () => {
   it('picks the most complete package a budget covers', () => { expect(forBudget(shop, 500).pick.id).toBe('launch'); expect(forBudget(shop, 100)).toMatchObject({ covered: false, short: 49, pick: { id: 'short' } }); expect(forBudget(shop, 9999).next).toBeNull(); });

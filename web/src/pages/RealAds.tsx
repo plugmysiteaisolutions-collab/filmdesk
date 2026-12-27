@@ -61,7 +61,7 @@ function Maker({ brand, ready }: { brand: Brand; ready: boolean }) {
     go(`films/${made}`);
   });
   return <Page title="Real footage ad" lead="Finished ads, cut from real filmed clips. Pick one, add your own words, pictures, videos and voice, then download it.">
-    <h2>For your kind of business</h2><p className="dim">Pick one and change the words, pictures and colors. The names, prices and times in these examples are made up.</p><NicheWall picked={adId} onPick={pickAd} />
+    <h2>For your kind of business</h2><p className="dim">Pick one and change the words, pictures and colors. They end on “Your Brand”, and the prices and times are samples.</p><NicheWall picked={adId} onPick={pickAd} />
     <h2>{DESIGN_ADS.length} designs</h2><p className="dim">Paper, cards and lettering for the whole video. Pick a finished example here, or put any design on your own edit below.</p><DesignWall picked={adId} start={DESIGN_FOR[presetFor(brand).id] ?? DESIGN_FOR[presetFor(brand).group]} onPick={pickAd} />
     <h2>Ads that tell a story</h2><ul className="ads" aria-label="Pick a story">{ADS.filter((a) => !a.look && !a.design).map((a) => <li key={a.id}><button type="button" aria-pressed={a.id === adId} onClick={() => swap(a.id)}><img src={clipOf(a.shots.at(-1)!.id).replace(/mp4$/, 'jpg')} alt="" /><span><b>{a.name}</b><small>{a.use}</small></span></button></li>)}</ul>
     <div className="editor real">

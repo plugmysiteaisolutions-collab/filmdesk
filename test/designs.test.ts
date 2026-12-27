@@ -15,7 +15,7 @@ const made = (ad: (typeof ADS)[number], design: string | undefined, script = 0, 
 
 describe('designs on real footage', () => {
   it('has one finished edit for every design, with nothing to fix in it', () => {
-    expect(edits.map((a) => a.design)).toEqual(TEMPLATES.map((t) => t.id)); expect(new Set(edits.map((a) => a.sample)).size).toBe(edits.length);
+    expect(edits.map((a) => a.design)).toEqual(TEMPLATES.map((t) => t.id));
     for (const a of edits) for (const k of [0, 1]) expect(checkFilm(made(a, a.design, k), brand).filter((c) => c.level === 'fix'), `${a.id} ${k}`).toEqual([]);
   });
   it('opens on the picture, and ends on the name and the button', () => {

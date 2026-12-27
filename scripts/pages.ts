@@ -32,6 +32,7 @@ const PAGES = {
 <h2>Your content</h2><p>What you make is yours to use. You are responsible for having the right to every picture, video, name and logo you add, and for the truth of every claim in your films and posts.</p>
 <h2>One AI ad</h2><p>One payment covers one website: three ads to choose from, your changes, and the finished video in every size. The studio stays open for 14 days so you can finish it, even if your free trial ends. The price is shown before you pay. The AI can be wrong, so check every line before you publish.</p>
 <h2>Films we make for you</h2><p>Nothing is charged when you send a request. You see a storyboard first and pay only after you approve it. The price and payment terms are confirmed with you before you pay.</p>
+<h2>Open source</h2><p>Filmdesk uses open-source software and fonts. <a href="/licenses.txt">Their licenses</a> and <a href="/real/CREDITS.md">the sources of our stock clips</a> are listed in full.</p>
 <h2>More</h2><p>PlugMySite's terms of service also apply to what you buy from us: <a href="https://plugmysite.com/terms">plugmysite.com/terms</a>. Questions: use the <a href="/#contact">contact form</a>.</p>` },
 };
 

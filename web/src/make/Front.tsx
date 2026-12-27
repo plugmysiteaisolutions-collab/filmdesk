@@ -29,7 +29,7 @@ function Reel() {
     el.scrollTo({ left: dir > 0 && el.scrollLeft >= end ? 0 : dir < 0 && el.scrollLeft <= 4 ? el.scrollWidth : el.scrollLeft + dir * ((el.firstElementChild as HTMLElement).offsetWidth + 14), behavior: calm() ? 'auto' : 'smooth' }); };
   useEffect(() => { if (calm()) return; const t = setInterval(() => { const box = ref.current?.parentElement; if (!box || document.hidden || box.matches(':hover') || box.contains(document.activeElement)) return;
     const r = box.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) move(1); }, 2600); return () => clearInterval(t); }, []);
-  return <div className="reel3d"><ul ref={ref}>{DEMOS.slice(0, 10).map((d) => <li key={d.id}><a href={`#create-${d.id}`}><Clip id={d.id} label={`3D scene for ${d.make.name}`} /><b>{story(d.make.story).name}</b><small>{story(d.make.story).for}</small></a></li>)}</ul>
+  return <div className="reel3d"><ul ref={ref}>{DEMOS.slice(0, 10).map((d) => <li key={d.id}><a href={`#create-${d.id}`}><Clip id={d.id} label={`3D scene: ${d.note}`} /><b>{story(d.make.story).name}</b><small>{story(d.make.story).for}</small></a></li>)}</ul>
     <div className="steps"><button type="button" className="btn" aria-label="Previous film" onClick={() => move(-1)}>←</button><button type="button" className="btn" aria-label="Next film" onClick={() => move(1)}>→</button></div></div>;
 }
 
@@ -50,16 +50,16 @@ export function FrontPage() {
   const order = (pack = '') => { startFrom({ name: name.trim(), colors: THEMES[theme]!.colors }, pack, budget); location.hash = 'create'; };
   return <main id="main" tabIndex={-1} className="front"><CardStyles />
     <section className="open"><div className="say"><Headline /><p>Type your name and watch it land in the film. Then change the words, add your voice and download it.</p>
-      <form onSubmit={open}><label>Company name<input value={name} maxLength={60} autoComplete="organization" placeholder="Northwind" onChange={(e) => setName(e.target.value)} /></label><button className="btn main big">Make my ad</button></form><p className="fine">Free for 7 days. Your films stay in your browser.</p></div>
+      <form onSubmit={open}><label>Company name<input value={name} maxLength={60} autoComplete="organization" placeholder="Your company" onChange={(e) => setName(e.target.value)} /></label><button className="btn main big">Make my ad</button></form><p className="fine">Free for 7 days. Your films stay in your browser.</p></div>
       <div className="screen"><RealAd brand={brand} /></div></section>
     <section className="paste" id="website"><div><h2>Have a website? <em>That is enough.</em></h2><p>We build a first ad from your own pictures and words. You check every line. Watching it is free, and you pay once for the finished video.</p></div>
       <form onSubmit={(e) => { e.preventDefault(); sessionStorage.setItem('site', String(new FormData(e.currentTarget).get('site')).trim()); location.href = '/studio#films/site'; }}><label>Your website<input name="site" required maxLength={500} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="yourbusiness.com" /></label><button className="btn main big">Get my ad</button></form></section>
 
-    <section className="niches-front" id="niches"><header><h2>Pick your kind of business. <em>Start from its video.</em></h2><p>{NICHE_ADS.length} finished edits with moving graphics, music and lettering that suit the work. Swap in your own words, pictures and colors. The names and prices in them are made up.</p></header>
+    <section className="niches-front" id="niches"><header><h2>Pick your kind of business. <em>Start from its video.</em></h2><p>{NICHE_ADS.length} finished edits with moving graphics, music and lettering that suit the work. Swap in your own words, pictures and colors. They end on “Your Brand”, and the prices are samples.</p></header>
       <NicheWall href="/studio#films/real" onPick={(ad) => { keep(); sessionStorage.setItem('ad', ad); }} />
       <nav className="trades" aria-label="Ideas by kind of business"><b>Openings, shot lists and examples for</b>{TRADE_LINKS.map(([to, name]) => <a key={to} href={to}>{name}</a>)}</nav></section>
 
-    <section className="niches-front" id="designs"><header><h2>{DESIGN_ADS.length} designs. <em>Put any of them on your video.</em></h2><p>Each one changes the paper, the cards and the lettering. They work on filmed ads and on your own talking videos. The names and prices in them are made up.</p></header>
+    <section className="niches-front" id="designs"><header><h2>{DESIGN_ADS.length} designs. <em>Put any of them on your video.</em></h2><p>Each one changes the paper, the cards and the lettering. They work on filmed ads and on your own talking videos. They end on “Your Brand”, and the prices are samples.</p></header>
       <DesignWall href="/studio#films/real" onPick={(ad) => { keep(); sessionStorage.setItem('ad', ad); }} /></section>
 
     <section className="strip finished" id="watch"><header><h2>Ten ads we made. <em>Press play.</em></h2><p>We made these for PlugMySite, the company behind Filmdesk, with stock clips and a script. Most have a made voice. Turn your sound on.</p></header>
@@ -83,7 +83,7 @@ export function FrontPage() {
     <section id="playbooks" className="plansheet"><header><h2>Run it like a team that does this every week</h2><p>{PLAYBOOKS.length} playbooks tell you what to make, what to post and when. Tick off the steps and send the posts to your calendar.</p></header><Sheet onOpen={keep} />
       <p className="kit"><b>Going further?</b> The studio lists {TOOLBOX.length} open-source tools that teams pair with it, such as {TOOLBOX.slice(0, 3).map((t) => t.name).join(', ')} and Remotion, with their licenses.</p></section>
 
-    <section id="examples" className="wall"><header><h2>Or have us finish it in 3D</h2><p>These businesses are made up. The scenes are real output from our 3D workshop.</p></header><Reel /></section>
+    <section id="examples" className="wall"><header><h2>Or have us finish it in 3D</h2><p>Your name goes where it says Your Brand. The scenes are real output from our 3D workshop.</p></header><Reel /></section>
     <section id="prices" className="prices"><header><h2>Try the studio free for 7 days. 3D films have a price.</h2><p>Move the slider and we show the most complete film it covers.</p></header><BudgetSlider value={budget} onChange={setBudget} /><Packages best={forBudget(info, budget).pick.id} onPick={order} /></section>
     <Plans />
     <section className="how"><h2>What happens after you send a film</h2><ol><li><b>We draw your storyboard</b><p>One finished picture for each scene, sent by email. This part is free.</p></li><li><b>You say yes, or change it</b><p>Reply with what is off and we draw it again.</p></li><li><b>You pay, and we make it</b><p>A person checks the finished film before you get it.</p></li><li><b>You download it</b><p>In every shape you ordered, ready to post.</p></li></ol><button type="button" className="btn main" onClick={() => order()}>Send us a film</button></section>

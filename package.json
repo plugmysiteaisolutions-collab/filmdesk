@@ -19,6 +19,7 @@
     "show": "vite build --mode show && tsx scripts/show.ts",
     "code": "tsx --env-file-if-exists=.env scripts/access-code.ts",
     "demos": "tsx scripts/demos.ts",
+    "examples": "tsx scripts/examples.ts",
     "score": "tsx --env-file-if-exists=.env scripts/score-director.ts",
     "workspace": "tsx --env-file-if-exists=.env src/server/workspace.ts"
   },
