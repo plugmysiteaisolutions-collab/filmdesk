@@ -39,8 +39,8 @@ function useNear(ref: { current: HTMLElement | null }) {
   return near;
 }
 /** A silent clip that plays only while someone can see it, and is not downloaded before that. */
-export function Quiet({ src, poster, label }: { src: string; poster: string; label?: string }) {
-  const ref = useRef<HTMLVideoElement>(null), near = useNear(ref);
+export function Quiet({ src, poster, label, now }: { src: string; poster: string; label?: string; /** On screen from the start, so its picture is not waited with. */ now?: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null), close = useNear(ref), near = now || close;
   useEffect(() => { const v = ref.current; if (!v || still()) return; const o = new IntersectionObserver(([e]) => { if (e!.isIntersecting) { if (v.dataset.on !== src) { v.dataset.on = src; v.src = fromStill(src); } void v.play().catch(() => undefined); } else v.pause(); }, { threshold: 0.4 }); o.observe(v); return () => o.disconnect(); }, [src]);
   return <video ref={ref} poster={near ? poster : undefined} style={near ? behindClip(poster) : undefined} muted loop playsInline preload="none" aria-label={label} aria-hidden={label ? undefined : true} />;
 }

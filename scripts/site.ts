@@ -20,7 +20,7 @@ mkdirSync(join(out, 'static/ort'), { recursive: true }); for (const f of ['ort-w
 // So is the tool that cuts a person out of a picture. It works in the visitor's browser.
 for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) cpSync(join(root, 'node_modules/@mediapipe/tasks-vision/wasm', f), join(out, 'static/cut', f));
 // Real words in the HTML for anything that does not run JavaScript. The app replaces them as soon as it starts.
-const words = { 'index.html': `${await frontPage()}${foot()}`, 'studio.html': '<main><h1>GetFilmdesk Studio</h1><p>Make short business videos, memes and posts in your browser, scene by scene. Free for 7 days with your email and phone.</p><p><a href="/">About GetFilmdesk</a></p></main>' };
+const words = { 'index.html': `${await frontPage()}${foot()}`, 'studio.html': '<main class="boot-words"><h1>GetFilmdesk Studio</h1><p>Make short business videos, memes and posts in your browser, scene by scene. Free for 7 days with your email and phone.</p><p><a href="/">About GetFilmdesk</a></p></main>' };
 // The first picture is asked for at once, before any script has arrived.
 const first = (html: string) => { const url = /\/real\/light\/[\w-]+\.webp/.exec(html)?.[0]; return url ? `<link rel="preload" as="image" href="${url}" fetchpriority="high">` : ''; };
 for (const [file, html] of Object.entries(words)) { const at = join(out, 'static', file), page = readFileSync(at, 'utf8'); if (!page.includes('<div id="root"></div>')) throw new Error(`${file} has no place for its words`); writeFileSync(at, page.replace('<div id="root"></div>', () => `<div id="root">${html}</div>`).replace('</head>', () => `${first(html)}</head>`)); }

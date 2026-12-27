@@ -18,6 +18,8 @@ export function access(): Access {
   // No pass at all says nothing about the trial: this browser has to sign in again.
   return withAd({ paid, until: k.until ?? 0, ends: k.until ?? 0, left, open: live, email: k.email ?? '', phone: k.phone ?? '', again: !live && !k.pass }, k);
 }
+/** Whether this browser was in the studio before. */
+export function known() { try { const k = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Kept | null; return !!k?.started && (!k.signin || !!k.pass); } catch { return false; } }
 /** What this browser can show the server to prove who it is. */
 export const proof = () => { const k = read(); return { pass: k.pass ?? '', code: k.code ?? '' }; };
 /** Called when a payment for one website ad was used. The studio stays open until then. */
