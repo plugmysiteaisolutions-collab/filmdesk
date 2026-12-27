@@ -56,9 +56,9 @@ export function score(scenes: Pick<Scene, 'visual' | 'seconds' | 'items'>[], imm
 
 /** Written on a scene, it holds the music back while that scene plays. */
 export const STOP = 'music: stop';
-/** For the film titles look: the scene where the trouble ends, which is the first one with a light tone. Other looks get none. */
-export function turnOf(style: string, scenes: Pick<Scene, 'tone'>[]): number | undefined {
-  if (!style.startsWith('cinema')) return undefined;
+/** For the film titles look, and any film that names its music: the scene where the trouble ends, which is the first one with a light tone. Other films get none. */
+export function turnOf(style: string, scenes: (Pick<Scene, 'tone'> & Partial<Pick<Scene, 'items'>>)[]): number | undefined {
+  if (!style.startsWith('cinema') && !scenes[0]?.items?.some((x) => x.startsWith('music: ') && x !== STOP)) return undefined;
   return Math.max(0, scenes.findIndex((s) => s.tone === 'light'));
 }
 /**
@@ -81,6 +81,14 @@ export function filmScore(scenes: Pick<Scene, 'seconds' | 'items'>[], turn: numb
     for (let k = 0; (k * beat) / 2 < last; k++) {
       const at = (k * beat) / 2, c = ch[(k >> 3) % 4]!; if ([0, 3, 4, 6, 7].includes(k % 8)) c.forEach((m, i) => add(strums.get(m)!, at + (k % 2 ? 3 - i : i) * 0.012, 0.1, (i - 1.5) * 0.15));
       if (k % 8 === 2 || k % 8 === 6) add(clap, at, 0.07); if (k % 8 === 0) add(piano(c[0]! - 24), at, 0.2);
+    }
+  } else if (mood === 'pulse') {
+    // A soft electronic loop. It stays out of the way of a voice, so there are no hits on the cuts.
+    const step = 60 / 112 / 4, ch = [[57, 60, 64, 67], [53, 57, 60, 64], [48, 55, 60, 64], [55, 59, 62, 67]], bell = (m: number) => make(0.4, (t) => (Math.sin(TAU * hz(m) * t + 1.6 * Math.exp(-t * 14) * Math.sin(TAU * hz(m) * 2 * t))) * Math.exp(-t * 9) * Math.min(1, t / 0.003));
+    const kick = make(0.3, (t) => Math.sin(TAU * (46 * t + 5 * (1 - Math.exp(-t * 32)))) * Math.exp(-t * 11)), hat = make(0.04, (t) => (noise() - noise()) * Math.exp(-t * 110)), bells = new Map(ch.flat().map((m) => [m, bell(m + 12)])), low = new Map(ch.map((c) => [c[0]!, make(step * 3, (t) => Math.tanh(1.6 * Math.sin(TAU * hz(c[0]! - 24) * t) + 0.5 * Math.sin(TAU * hz(c[0]! - 12) * t)) * Math.exp(-t * 5) * Math.min(1, t / 0.004))]));
+    for (let k = 0; k * step < last - 0.1; k++) {
+      const at = k * step, s = k % 16, c = ch[(k >> 4) % 4]!; if (s === 0) add(strings(c, Math.min(step * 16 + 0.5, T - at)), at, 0.07);
+      if (s % 4 === 0) add(kick, at, 0.3); if (s % 4 === 2) add(hat, at, 0.05, 0.3); if ([0, 3, 6, 10, 12].includes(s)) add(low.get(c[0]!)!, at, 0.16); if ([0, 2, 5, 7, 8, 11, 13, 14].includes(s)) add(bells.get(c[(k * 3) % 4]!)!, at, 0.075, s % 2 ? 0.4 : -0.4);
     }
   } else if (mood === 'nature' || mood === 'calm') {
     const slow = mood === 'calm' ? [[48, 55, 60, 64], [45, 52, 57, 60], [41, 53, 57, 60], [43, 50, 59, 62]] : [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 59, 62], [45, 52, 57, 61]];

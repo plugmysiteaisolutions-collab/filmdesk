@@ -14,6 +14,7 @@ export function AutomationsPage({ id, options }: { id: string; options: Options 
     <ul className="jobs">
       <li><a href="#films/site"><b>Website to ad</b><span>Type your website. Get an ad from your own pictures and words, to check and change.</span><small>Opens Website to ad</small></a></li>
       <li><a href="#automations/reviews"><b>Reviews to posts</b><span>Paste your reviews. Get a video, a picture and a caption for each, on your calendar.</span><small>Up to {MOST} reviews at a time</small></a></li>
+      <li><a href="#films/clips"><b>Long video into clips</b><span>Bring a talk, a podcast or a webinar. Get short videos with captions, in a look made for your trade.</span><small>Up to an hour of video</small></a></li>
       <li><a href="#films/workflows"><b>A film for your job</b><span>Answer a few questions and get a video, a caption and a shot list.</span><small>Opens Workflows</small></a></li>
       <li><a href="#calendar"><b>Plan my posts</b><span>Get weeks of post ideas for your trade, and keep the ones you like.</span><small>Opens the calendar</small></a></li>
     </ul></Page>;

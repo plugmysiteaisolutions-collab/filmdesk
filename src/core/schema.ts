@@ -94,6 +94,8 @@ export const Film = z.object({
   style: z.enum(STYLE_IDS).default('studio'),
   /** Keep the brand's colors inside a style. */
   ownColors: z.boolean().default(false),
+  /** The color of the key words, when it is not the brand's or the style's. */
+  accent: z.union([z.literal(''), hex]).default(''),
   /** The voice this film starts with: a made voice, `own:` and the id of a recording, or none. */
   narrator: z.string().max(90).default(''),
   scenes: z.array(Scene).min(1).max(24),
