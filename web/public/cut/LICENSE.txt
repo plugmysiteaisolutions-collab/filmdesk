@@ -1,0 +1,3 @@
+person.tflite is the MediaPipe selfie segmentation model by Google, used under the Apache License, Version 2.0.
+https://www.apache.org/licenses/LICENSE-2.0
+It runs in the visitor's own browser. No picture leaves their computer.

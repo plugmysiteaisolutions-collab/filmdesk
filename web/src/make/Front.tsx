@@ -1,4 +1,5 @@
 import { FAQ } from '../../../src/core/faq.ts';
+import { TRADE_LINKS } from '../../../src/core/guides.ts';
 import { type CSSProperties, type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, draftCard, TEMPLATES, template } from '../../../src/core/cards.ts';
 import { draftFilm } from '../../../src/core/draft.ts';
@@ -51,11 +52,12 @@ export function FrontPage() {
     <section className="open"><div className="say"><Headline /><p>Type your name and watch it land in the film. Then change the words, add your voice and download it.</p>
       <form onSubmit={open}><label>Company name<input value={name} maxLength={60} autoComplete="organization" placeholder="Northwind" onChange={(e) => setName(e.target.value)} /></label><button className="btn main big">Make my ad</button></form><p className="fine">Free for 7 days. Your films stay in your browser.</p></div>
       <div className="screen"><RealAd brand={brand} /></div></section>
-    <section className="paste" id="website"><div><h2>Have a website? <em>That is enough.</em></h2><p>We build a first ad from your own pictures and words. You check every line before it is made.</p></div>
+    <section className="paste" id="website"><div><h2>Have a website? <em>That is enough.</em></h2><p>We build a first ad from your own pictures and words. You check every line. Watching it is free, and you pay once for the finished video.</p></div>
       <form onSubmit={(e) => { e.preventDefault(); sessionStorage.setItem('site', String(new FormData(e.currentTarget).get('site')).trim()); location.href = '/studio#films/site'; }}><label>Your website<input name="site" required maxLength={500} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="yourbusiness.com" /></label><button className="btn main big">Get my ad</button></form></section>
 
     <section className="niches-front" id="niches"><header><h2>Pick your kind of business. <em>Start from its video.</em></h2><p>{NICHE_ADS.length} finished edits with moving graphics, music and lettering that suit the work. Swap in your own words, pictures and colors. The names and prices in them are made up.</p></header>
-      <NicheWall href="/studio#films/real" onPick={(ad) => { keep(); sessionStorage.setItem('ad', ad); }} /></section>
+      <NicheWall href="/studio#films/real" onPick={(ad) => { keep(); sessionStorage.setItem('ad', ad); }} />
+      <nav className="trades" aria-label="Ideas by kind of business"><b>Openings, shot lists and examples for</b>{TRADE_LINKS.map(([to, name]) => <a key={to} href={to}>{name}</a>)}</nav></section>
 
     <section className="niches-front" id="designs"><header><h2>{DESIGN_ADS.length} designs. <em>Put any of them on your video.</em></h2><p>Each one changes the paper, the cards and the lettering. They work on filmed ads and on your own talking videos. The names and prices in them are made up.</p></header>
       <DesignWall href="/studio#films/real" onPick={(ad) => { keep(); sessionStorage.setItem('ad', ad); }} /></section>

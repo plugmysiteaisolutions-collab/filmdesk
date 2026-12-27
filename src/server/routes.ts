@@ -104,6 +104,10 @@ export function studioRoutes(a: Hono<Env>, studio: Studio, sendFile: SendFile, b
   a.post('/cards', async (c) => c.json(studio.saveCard(c.get('ws'), await body(c))));
   a.put('/cards/:id', async (c) => c.json(studio.saveCard(c.get('ws'), await body(c), c.req.param('id'))));
   a.delete('/cards/:id', (c) => { studio.removeCard(c.get('ws'), c.req.param('id')); return c.json({ ok: true }); });
+  a.get('/formats', (c) => c.json(studio.formats(c.get('ws'))));
+  a.post('/formats', async (c) => c.json(studio.saveFormat(c.get('ws'), await body(c))));
+  a.post('/formats/:id/notes', async (c) => c.json(studio.teachFormat(c.get('ws'), c.req.param('id'), await body(c))));
+  a.delete('/formats/:id', (c) => { studio.removeFormat(c.get('ws'), c.req.param('id')); return c.json({ ok: true }); });
   a.get('/reach', (c) => c.json(studio.reach(c.get('ws'))));
   a.put('/reach/finder', async (c) => c.json(studio.saveFinder(c.get('ws'), await body(c))));
   a.post('/spots', async (c) => c.json(studio.saveSpot(c.get('ws'), await body(c))));

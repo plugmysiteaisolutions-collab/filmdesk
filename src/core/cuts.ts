@@ -1,4 +1,5 @@
 import { Brief, Film, type Brand } from './schema.ts';
+import { insertOf, layOf } from './inserts.ts';
 import type { StyleId } from './styles.ts';
 import { OWN, PAUSE, phrases, type Spoken } from './voice.ts';
 
@@ -6,12 +7,18 @@ import { OWN, PAUSE, phrases, type Spoken } from './voice.ts';
  * One filmed clip, cut into pieces with a caption on each. The sound of the kept pieces becomes the film's voice track,
  * so a picture can cover a piece while the person keeps talking.
  */
-export type Piece = { from: number; to: number; text: string; /** A picture or clip shown over this piece. The voice goes on underneath. */ cover?: string | undefined; /** Wider than it is tall, such as a product screen. It is shown whole, in a window. */ wide?: boolean; /** The moment of the clip each word is said, when we heard it. */ said?: number[] };
+export type Piece = { from: number; to: number; text: string; /** A picture or clip shown over this piece. The voice goes on underneath. */ cover?: string | undefined; /** Wider than it is tall, such as a product screen. It is shown whole, in a window. */ wide?: boolean; /** The moment of the clip each word is said, when we heard it. */ said?: number[]; /** Its own photo or clip in place of the filmed one: from which second, and which part of its whole stay this is. `from` and `to` still say where it is in the sound. */ pic?: { id: string; still: boolean; at: number; run: [number, number] } };
 export type Word = { text: string; from: number; to: number };
 /** Written on a scene, it holds the second each word of the caption is said, so the words come up with the voice. */
 export const SAID = 'said: ';
 /** Marks a shot that does not slowly zoom, so a cut inside one clip does not jump. */
 export const HOLD = 'hold';
+/** Shows a wide picture whole, on a soft copy of itself. */
+export const WHOLE = 'whole';
+/** Written on a photo's scene, it keeps one slow move going through all its captions. */
+export const DRIFT = 'drift: ';
+/** Written on the first scene, with the id of its sound, when a made voice says the words. */
+export const MADE = 'made voice: ';
 /** Written on a card of words, it puts the logo above them and centers both, in any lettering. */
 export const MARK = 'logo';
 export const MIN = 1, MAX = 20, MOST = 23;
@@ -75,8 +82,8 @@ export function sentenced(words: Word[]): Word[] {
   }
   return out;
 }
-/** Short captions from what was said, each with the piece of video it belongs to. Longer silences are left out. */
-export function captioned(words: Word[], total: number): Piece[] {
+/** Short captions from what was said, each with the piece of video it belongs to. Longer silences are left out. `pace` is how many words a caption holds, how long it stays, and how many pieces there may be. */
+export function captioned(words: Word[], total: number, pace: { words: number; hold: number; most: number } = { words: 6, hold: 2.4, most: MOST }): Piece[] {
   const said = words.filter((w) => w.text.trim()), long = said.length ? said.at(-1)!.to - said[0]!.from : 0, sentences: Word[][] = [];
   for (const w of said) { const last = sentences.at(-1), end = last?.at(-1); if (!last || !end || w.from - end.to > 0.7 || /[.!?]$/.test(end.text.trim())) sentences.push([w]); else last.push(w); }
   // One sentence is one caption when it is short. A longer one is shared out evenly, after a comma where there is one nearby.
@@ -85,11 +92,11 @@ export function captioned(words: Word[], total: number): Piece[] {
     for (let i = 1; i < parts; i++) { const near = Math.round((s.length * i) / parts), at = [near, near - 1, near + 1].find((k) => k > cuts.at(-1)! && k < s.length && /[,;:]$/.test(s[k - 1]!.text.trim())) ?? near; if (at > cuts.at(-1)! && at < s.length) cuts.push(at); }
     return cuts.map((c, i) => s.slice(c, cuts[i + 1]));
   });
-  let groups = share(6, 2.4); for (let k = 1; groups.length > MOST && k < 12; k++) groups = share(6 + k * 2, Math.max(2.4, long / 18) + k * 0.5);
+  let groups = share(pace.words, pace.hold); for (let k = 1; groups.length > pace.most && k < 12; k++) groups = share(pace.words + k * 2, Math.max(pace.hold, long / (pace.most - 5)) + k * 0.5);
   const out: Piece[] = groups.map((g) => ({ from: Math.max(0, g[0]!.from - 0.08), to: Math.min(total, g.at(-1)!.to + 0.12), text: g.map((w) => w.text.trim()).join(' ').slice(0, 140), said: g.map((w) => w.from) }));
   // Pieces that follow on directly meet in the middle, so no word is said twice.
   for (let i = 1; i < out.length; i++) { const a = out[i - 1]!, b = out[i]!; if (b.from - a.to < 0.45) { const m = Math.max(a.from, (a.to + b.from) / 2); a.to = m; b.from = m; } }
-  return tidy(out, total).slice(0, MOST);
+  return tidy(out, total).slice(0, pace.most);
 }
 /** The sound of the kept pieces, one after another. A very short fade on each cut keeps it from clicking. */
 export function joined({ samples, rate }: Spoken, pieces: Piece[]): Spoken {
@@ -101,8 +108,8 @@ const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
 /** The timing only holds while the caption still has the words we heard. */
 const timed = (p: Piece) => (p.said?.length && p.said.length === count(p.text) && p.said.length <= 22 ? [SAID + p.said.map((t) => Math.max(0, t - p.from).toFixed(2)).join(' ')] : []);
 /** The film. `voice` is the stored sound of the pieces, and is empty for a clip without any. */
-export function cutFilm(ask: { clip: string; pieces: Piece[]; style: StyleId; /** The color of the key words. Left out, it is the brand's. */ accent?: string; /** A mood for the music, see `filmScore`. */ mood?: string; title: string; voice: string; /** Cards and layouts for each piece, see `dress`. */ items?: string[][]; /** The design of the last card. */ endItems?: string[]; end: { text: string; small: string } | null }, brand: Pick<Brand, 'name'>): Film {
-  const scenes = ask.pieces.map((p, i) => ({ id: `cut-${i + 1}`, role: p.cover ? 'Picture over the voice' : `Piece ${i + 1}`, headline: p.text, visual: p.cover && p.wide ? 'demo' : 'footage', assets: [p.cover ?? ask.clip], from: p.cover ? 0 : p.from, seconds: size(p), voice: PAUSE, items: [...(p.cover ? [] : [HOLD]), ...(ask.mood && !i ? [`music: ${ask.mood}`] : []), ...timed(p), ...(ask.items?.[i] ?? [])], tone: 'light' }));
+export function cutFilm(ask: { clip: string; pieces: Piece[]; /** The sound is a made voice, so the file and the post say so. */ made?: boolean; style: StyleId; /** The color of the key words. Left out, it is the brand's. */ accent?: string; /** A mood for the music, see `filmScore`. */ mood?: string; title: string; voice: string; /** Cards and layouts for each piece, see `dress`. */ items?: string[][]; /** The design of the last card. */ endItems?: string[]; end: { text: string; small: string } | null }, brand: Pick<Brand, 'name'>): Film {
+  const scenes = ask.pieces.map((p, i) => ({ id: `cut-${i + 1}`, role: p.cover ? 'Picture over the voice' : `Piece ${i + 1}`, headline: p.text, visual: p.cover && p.wide && !layOf(ask.items?.[i] ?? []) ? 'demo' : 'footage', assets: [p.cover ?? p.pic?.id ?? ask.clip], from: p.cover ? 0 : p.pic?.at ?? p.from, seconds: size(p), /** Typed words without a voice can still be read aloud later. */ voice: (p.pic && !ask.voice && p.text.replaceAll('*', '').trim()) || PAUSE, items: [...(p.cover ? [] : [HOLD]), ...(p.pic?.still && !p.cover ? [DRIFT + p.pic.run.map((x) => x.toFixed(3)).join(' ')] : []), ...(ask.made && ask.voice && !i ? [MADE + ask.voice] : []), ...(ask.mood && !i ? [`music: ${ask.mood}`] : []), /* On a wide picture shown whole, a card already has the words, and captions would cover the picture. */ ...(p.pic && p.wide && insertOf(ask.items?.[i] ?? []) ? [] : timed(p)), ...(ask.items?.[i] ?? []), ...(p.wide && (p.pic || layOf(ask.items?.[i] ?? [])) ? [WHOLE] : [])], tone: 'light' }));
   return Film.parse({
     title: (ask.title || `${brand.name}: my video`).slice(0, 120), style: ask.style, ownColors: true, accent: ask.accent ?? '', workflow: 'my-video', narrator: ask.voice && OWN + ask.voice,
     brief: Brief.parse({ structure: 'founder-launch', formats: ['reel'], seconds: Math.max(6, Math.min(180, Math.round(lasts(ask.pieces) + (ask.end ? 3 : 0)))) }),

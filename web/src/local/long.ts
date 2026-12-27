@@ -83,6 +83,13 @@ export async function findSpeaker(long: Long, from: number, to: number, stop: Ab
   } finally { input.dispose(); }
 }
 
+/** Where the largest face is in a still picture as a tall frame shows it. Null when there is none. */
+export async function faceOn(url: string): Promise<{ top: number; bottom: number } | null> {
+  const f = await watcher().catch(() => { faces = undefined; return null; }); if (!f) return null;
+  const img = new Image(); img.src = url; await img.decode(); const c = document.createElement('canvas'); c.width = 405; c.height = 720; const k = Math.max(c.width / img.naturalWidth, c.height / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k; c.getContext('2d')!.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h);
+  const main = [...(await f.detectAllFaces(c, f.options))].sort((a, b) => b.box.width - a.box.width)[0]; return main ? { top: Math.max(0, main.box.y / c.height), bottom: Math.min(1, (main.box.y + main.box.height) / c.height) } : null;
+}
+
 /** How the tall picture is cut from the video: following the person, fixed at one place, or the whole picture with bars. */
 export type Framing = { kind: 'follow'; steps: Step[] } | { kind: 'fixed'; x: number } | { kind: 'whole' };
 export const windowAt = (long: { w: number; h: number }, f: Framing, t: number) => { const part = Math.min(1, (long.h * 9) / 16 / long.w); return { part, left: edge(f.kind === 'fixed' ? f.x : f.kind === 'follow' ? lookAt(f.steps, t) : 0.5, part) }; };

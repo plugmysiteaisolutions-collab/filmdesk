@@ -28,7 +28,9 @@ It works with Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Grok, Groq,
 | **Results** | Record numbers or import a CSV. It compares you with your own past posts, and says so when there is too little data. |
 | **Company** | Reads a website to suggest your details, and checks 11 marketing basics on it. |
 | **Website to ad** | Type a website. By default the ad has a moving camera: the pictures fly in on the beat, someone types the address and the page opens, words turn over inside a ring of pictures, and the sound lands on every cut. It reads up to four pages, and AI works out who buys and why, then writes three ads with a voiceover from what the site really says. Numbers, quotes and offers that are not on the site are thrown out. Without an AI key you get simpler drafts. A person checks every line before it is made. |
-| **Long video into clips** | Bring a talk and get short videos. Pick captions only, or one of 42 designs for 7 kinds of business. What is said decides the cards: a number becomes a number card, a list becomes a list. Captions follow the script too: numbers get big, steps get counted, the wrong side of "not this, that" gets a line through it, and questions and the last ask get a box. It suggests designs that suit what you say. AI can choose the scenes, and a card with a word that was not said is thrown out. |
+| **Long video into clips** | Bring a talk and get short videos. Pick captions only, or one of 42 designs for 7 kinds of business. What is said decides the cards: a number becomes a number card, a list becomes a list. Captions follow the script too: numbers get big, steps get counted, the wrong side of "not this, that" gets a line through it, and questions and the last ask get a box. It suggests designs that suit what you say. AI can choose the scenes, and a card with a word that was not said is thrown out. Key words can stand behind the person, where there is room above the head. |
+| **Any video or photo** | On Your own video, all 14 caption looks and all 42 designs work on a talking video, a silent clip or up to 20 photos and clips. Suggested designs suit what is said, and the agent can choose one and improve its scenes. Wide pictures are shown whole, and cards keep off faces. Type the words for each picture and they are timed at reading pace, or a made voice reads them and the words follow it. Two looks follow the voice: each word lights up, or a box moves from word to word. |
+| **Rhythm** | An agent for clips. Show it a video you like, or start from one of three rhythms. It measures cuts, captions and zooms in your browser and keeps only those numbers. Then it cuts your talk, measures its own cut the same way, and fixes it until it cannot get closer. It never hides the speaker for more than 4.5 seconds or puts more than three carded sentences in a row to score better. Tell it "Faster" or "Another design" on a finished clip, and the next one starts from there. It works without AI. |
 | **Connect** | An MCP server with 46 tools, so Claude or another assistant can run the studio. |
 
 ## Start
@@ -183,6 +185,12 @@ On your own computer you can run your own video scripts as steps, with a stop fo
 It answers only on `localhost`, only to the first workspace, and the web can start, approve and stop a run but never write a command. It is not offered to assistants over MCP. `data/` is not committed.
 
 ## Voiceover
+
+Cutting a person out of a picture is done by [MediaPipe](https://github.com/google-ai-edge/mediapipe) (code and model, Apache 2.0) in the visitor's own browser. Its version is pinned to 0.10.21, because the 1.x package reports usage to Google.
+
+### The scene agent
+
+With an AI key and a paid pass, an agent directs the scenes (`src/core/direct.ts`). It works from a written guide of the formats and what was said, picks one of the 42 designs, and then goes round: measure the plan against the guide, have the model read it again as a stranger, rewrite what is weak. A rewrite only replaces the plan when it is not worse. It stops when nothing weak is left, when a round brings nothing, or after four rounds, so one clip costs at most seven short AI calls. A word that was not said never reaches a card. `npm run score` shows how much the rounds help, and `DESIGN=auto npm run score` lets it choose the design.
 
 The voice is [Kokoro](https://github.com/hexgrad/kokoro) (model and voices, Apache 2.0), run with Transformers.js (Apache 2.0). Pronunciation comes from the CMU Pronouncing Dictionary (BSD). eSpeak (GPL) is deliberately not used. The model, about 90 MB, is downloaded from Hugging Face the first time.
 

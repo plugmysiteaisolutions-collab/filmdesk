@@ -21,6 +21,13 @@ export const layItem = (lay: Lay, skin: SkinId, zoom = 1) => `${LAY}${lay} ${ski
 export const insertItem = (kind: Kind, ...parts: string[]) => { let out = `${GFX}${kind}`; for (const p of parts) { const next = `${out}|${kind === 'list' ? p.replace(/\|/g, ' ').trim() : plain(p)}`; if (next.length > 160) break; out = next; } return out; };
 /** A sentence can run across several cuts. The card then keeps its place instead of starting again. */
 export const sinceItem = (seconds: number) => `${SINCE}${seconds.toFixed(2)}`;
+const NEAR = 'near: ', PLACE = 'place: ', amount = (items: string[], key: string) => { const i = items.find((x) => x.startsWith(key)), n = i ? Number(i.slice(key.length)) : NaN; return Number.isFinite(n) ? n : null; };
+/** How far the picture comes closer on a key word, against the usual 1. */
+export const nearItem = (n: number) => `${NEAR}${n.toFixed(2)}`;
+export const nearOf = (items: string[]) => Math.max(0, Math.min(2, amount(items, NEAR) ?? 1));
+/** The middle of the captions on a bare clip, from 0 at the top to 1. Null is the usual place. */
+export const placeItem = (n: number) => `${PLACE}${n.toFixed(3)}`;
+export const placeOf = (items: string[]) => { const p = amount(items, PLACE); return p === null ? null : Math.max(0.3, Math.min(0.74, p)); };
 const has = <T extends string>(list: readonly T[], x: string | undefined): x is T => list.includes(x as T);
 
 export function layOf(items: string[]): { lay: Lay; skin: SkinId; zoom: number } | null {
