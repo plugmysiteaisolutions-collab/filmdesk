@@ -39,15 +39,28 @@ export function withoutPauses(sound: Spoken, total: number): Piece[] {
   while (out.length > MOST) { let k = 0; for (let i = 1; i < out.length - 1; i++) if (out[i + 1]!.from - out[i]!.to < out[k + 1]!.from - out[k]!.to) k = i; out[k]!.to = out[k + 1]!.to; out.splice(k + 1, 1); }
   return tidy(out, total).slice(0, MOST);
 }
+/** Listening often starts a word too early, inside the silence before it. This moves the start to where the sound begins. */
+export function settle(words: Word[], { samples, rate }: Spoken): Word[] {
+  const w = Math.max(1, Math.round(rate * 0.02)), n = Math.floor(samples.length / w), loud = Array.from({ length: n }, (_, i) => { let e = 0; for (let k = i * w; k < (i + 1) * w; k++) e += samples[k]! ** 2; return Math.sqrt(e / w); });
+  const gate = ([...loud].sort((a, b) => b - a)[Math.floor(n * 0.05)] ?? 0) * 0.12, on = (t: number) => Math.floor((t * rate) / w), second = (i: number) => (i * w) / rate; if (!gate) return words;
+  return words.map((x, k) => {
+    let i = on(x.from); const end = Math.min(n, on(Math.min(x.to + 1, words[k + 1]?.to ?? x.to + 1))); while (i < end && loud[i]! < gate) i++;
+    // A quiet consonant can open a word, so only a real silence counts.
+    const from = second(i); return i >= end || from - x.from < 0.12 ? x : { ...x, from, to: Math.max(x.to, from + 0.12) };
+  });
+}
 /** Short captions from what was said, each with the piece of video it belongs to. Longer silences are left out. */
 export function captioned(words: Word[], total: number): Piece[] {
-  const said = words.filter((w) => w.text.trim()), long = said.length ? said.at(-1)!.to - said[0]!.from : 0, most = Math.max(5, Math.ceil(said.length / 18)), hold = Math.max(1.4, long / 18), out: Piece[] = []; let now: Word[] = [];
-  const close = () => { if (now.length) out.push({ from: Math.max(0, now[0]!.from - 0.08), to: Math.min(total, now.at(-1)!.to + 0.12), text: now.map((w) => w.text.trim()).join(' ').slice(0, 140) }); now = []; };
-  for (const w of said) {
-    const gap = now.length ? w.from - now.at(-1)!.to : 0, span = now.length ? now.at(-1)!.to - now[0]!.from : 0;
-    if (now.length && (gap > 0.7 || (span >= MIN && (now.length >= most || span >= hold * 1.6 || /[.!?]$/.test(now.at(-1)!.text.trim()))))) close(); now.push(w);
-  }
-  close();
+  const said = words.filter((w) => w.text.trim()), long = said.length ? said.at(-1)!.to - said[0]!.from : 0, sentences: Word[][] = [];
+  for (const w of said) { const last = sentences.at(-1), end = last?.at(-1); if (!last || !end || w.from - end.to > 0.7 || /[.!?]$/.test(end.text.trim())) sentences.push([w]); else last.push(w); }
+  // One sentence is one caption when it is short. A longer one is shared out evenly, after a comma where there is one nearby.
+  const share = (most: number, hold: number) => sentences.flatMap((s) => {
+    const span = s.at(-1)!.to - s[0]!.from, parts = Math.max(1, Math.min(Math.floor(span / MIN), Math.max(Math.ceil(s.length / most), Math.ceil(span / hold)))), cuts = [0];
+    for (let i = 1; i < parts; i++) { const near = Math.round((s.length * i) / parts), at = [near, near - 1, near + 1].find((k) => k > cuts.at(-1)! && k < s.length && /[,;:]$/.test(s[k - 1]!.text.trim())) ?? near; if (at > cuts.at(-1)! && at < s.length) cuts.push(at); }
+    return cuts.map((c, i) => s.slice(c, cuts[i + 1]));
+  });
+  let groups = share(6, 2.4); for (let k = 1; groups.length > MOST && k < 12; k++) groups = share(6 + k * 2, Math.max(2.4, long / 18) + k * 0.5);
+  const out: Piece[] = groups.map((g) => ({ from: Math.max(0, g[0]!.from - 0.08), to: Math.min(total, g.at(-1)!.to + 0.12), text: g.map((w) => w.text.trim()).join(' ').slice(0, 140) }));
   // Pieces that follow on directly meet in the middle, so no word is said twice.
   for (let i = 1; i < out.length; i++) { const a = out[i - 1]!, b = out[i]!; if (b.from - a.to < 0.45) { const m = Math.max(a.from, (a.to + b.from) / 2); a.to = m; b.from = m; } }
   return tidy(out, total).slice(0, MOST);

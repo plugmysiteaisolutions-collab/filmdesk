@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { captioned, cutAt, cutFilm, even, joined, lasts, MOST, type Piece, withoutPauses } from '../../../src/core/cuts.ts';
+import { captioned, settle, cutAt, cutFilm, even, joined, lasts, MOST, type Piece, withoutPauses } from '../../../src/core/cuts.ts';
 import { format } from '../../../src/core/formats.ts';
 import { LETTERING } from '../../../src/core/realads.ts';
 import { styled } from '../../../src/core/styles.ts';
@@ -67,7 +67,7 @@ function Cutter({ clip, brand, again }: { clip: Clip; brand: Brand; again: () =>
     setNote(''); if (!clip.sound) throw new Error('This video has no sound.');
     if (what === 'pauses') { const p = withoutPauses(clip.sound, clip.total); if (!p.length) throw new Error('We could not hear anyone talking in this video.'); setNote(`Cut out ${Math.max(0, clip.total - lasts(p)).toFixed(1)} seconds of silence.`); return recut(p); }
     const { hear, soundOf } = await import('../local/hear.ts'); quit.current = new AbortController();
-    try { const words = await hear((await soundOf(clip.blob, 16_000))!, language, setNote, quit.current.signal), p = captioned(words, clip.total); if (!p.length) throw new Error('We could not hear any words in this video.'); recut(p); setNote(p.at(-1)!.to < words.at(-1)!.to - 1 ? 'Your video is long, so this is the first part. Remove pieces you do not need, or start from a shorter clip.' : 'Read the captions once and fix any word it misheard.'); } catch (e) { setNote(''); throw e; }
+    try { const heard = (await soundOf(clip.blob, 16_000))!, words = settle(await hear(heard, language, setNote, quit.current.signal), heard), p = captioned(words, clip.total); if (!p.length) throw new Error('We could not hear any words in this video.'); recut(p); setNote(p.at(-1)!.to < words.at(-1)!.to - 1 ? 'Your video is long, so this is the first part. Remove pieces you do not need, or start from a shorter clip.' : 'Read the captions once and fix any word it misheard.'); } catch (e) { setNote(''); throw e; }
   });
   const cut = () => { const next = cutAt(pieces, video.current?.currentTime ?? 0); if (next) { setNote(''); recut(next); } else setNote(pieces.length >= MOST ? `A video can have ${MOST} pieces.` : 'Move the video to a spot at least one second inside a piece, then cut.'); };
   const cover = (i: number, f: File) => run('cover', async () => { const a = await add(f.name, f); setCovers([...covers, a]); change(i, { cover: a.id, wide: await isWide(a) }); setAt(i); });

@@ -40,6 +40,8 @@ export function phrases({ samples, rate }: Spoken): Talk[] {
   if (from >= 0) keep(); return out;
 }
 
+/** The loudest the soundtrack gets with a voice in it, about 2 dB below full. */
+export const PEAK = 0.8;
 /** Adds what is said to the soundtrack, and lowers what is underneath while it talks. */
 export function addVoice(left: Float32Array, right: Float32Array, rate: number, talk: Talk[]) {
   for (const { at, spoken: x } of talk) {
@@ -49,7 +51,10 @@ export function addVoice(left: Float32Array, right: Float32Array, rate: number, 
       const j = start + k; if (j < 0 || j >= left.length) continue;
       const duck = 1 - 0.68 * Math.max(0, Math.min(1, (ramp + k) / ramp, (n + ramp - k) / ramp));
       const p = (k * x.rate) / rate, a = Math.floor(p), v = k >= 0 && k < n ? ((x.samples[a] ?? 0) + ((x.samples[a + 1] ?? 0) - (x.samples[a] ?? 0)) * (p - a)) * 1.35 : 0;
-      left[j] = Math.max(-1, Math.min(1, left[j]! * duck + v)); right[j] = Math.max(-1, Math.min(1, right[j]! * duck + v));
+      left[j] = left[j]! * duck + v; right[j] = right[j]! * duck + v;
     }
   }
+  // Everything is turned down together when it gets too loud, so phones and apps have room and nothing is cut off.
+  let top = 0; for (const side of [left, right]) for (const v of side) top = Math.max(top, Math.abs(v));
+  if (talk.length && top > PEAK) for (const side of [left, right]) for (let i = 0; i < side.length; i++) side[i] = side[i]! * (PEAK / top);
 }

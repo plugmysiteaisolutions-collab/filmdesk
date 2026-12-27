@@ -1,7 +1,7 @@
 import { dictionary } from 'cmu-pronouncing-dictionary';
 import { expect, test } from 'vitest';
 import { phonemes, spell } from '../src/core/say.ts';
-import { addVoice, fitRecording, fitScenes, lineFor, PAUSE, phrases, talkOf, VoicePick } from '../src/core/voice.ts';
+import { addVoice, PEAK, fitRecording, fitScenes, lineFor, PAUSE, phrases, talkOf, VoicePick } from '../src/core/voice.ts';
 
 test('figures, names and ordinary words become sounds', () => {
   expect(spell('Only $1,299.50 at 7:05, 40% off')).toContain('one thousand two hundred ninety nine dollars and fifty cents');
@@ -27,3 +27,8 @@ test('a recording is split where the speaker stops, and the last scene waits for
   expect(fitRecording([{ seconds: 3 }, { seconds: 4 }], { samples, rate }).map((s) => s.seconds)).toEqual([3, 6]); expect(fitRecording([{ seconds: 9 }], { samples, rate })).toEqual([{ seconds: 9 }]);
 });
 test('a voice is one we offer, a recording, or none', () => { for (const v of ['', 'af_heart', 'own:abc-1']) expect(VoicePick.safeParse(v).success).toBe(true); for (const v of ['../x', 'own:../x', 'nobody']) expect(VoicePick.safeParse(v).success).toBe(false); });
+
+test('turns everything down together when the voice makes it too loud', () => {
+  const left = new Float32Array(2000).fill(0.5), right = new Float32Array(2000).fill(0.5); addVoice(left, right, 1000, [{ at: 0.5, spoken: { rate: 1000, samples: new Float32Array(500).fill(0.9) } }]);
+  expect(Math.max(...left)).toBeCloseTo(PEAK, 5); expect(left[1900]).toBeLessThan(0.5);
+});

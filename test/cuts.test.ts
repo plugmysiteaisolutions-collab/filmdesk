@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { captioned, cutAt, cutFilm, even, HOLD, joined, lasts, MOST, tidy, withoutPauses, type Word } from '../src/core/cuts.ts';
+import { captioned, cutAt, cutFilm, even, HOLD, joined, lasts, MOST, settle, tidy, withoutPauses, type Word } from '../src/core/cuts.ts';
 import { Brand } from '../src/core/schema.ts';
 
 const brand = Brand.parse({ name: 'Northwind' });
@@ -25,6 +25,15 @@ test('captions are short, follow the words, and never repeat a moment', () => {
   for (let i = 1; i < p.length; i++) expect(p[i]!.from).toBeGreaterThanOrEqual(p[i - 1]!.to - 1e-6);
   expect(p.some((x) => x.from < 5 && x.to > 5)).toBe(false);
   const long = captioned(say(Array.from({ length: 300 }, (_, i) => `w${i}`).join(' '), 0), 95); expect(long.length).toBeLessThanOrEqual(MOST); expect(long.map((x) => x.text).join(' ')).toContain('w299');
+});
+test('captions break where sentences do', () => {
+  const p = captioned([...say('Hi, I am Sam.', 0), ...say('We built this because planning a week took all of Monday.', 1.3), ...say('Now it takes ten minutes.', 6)], 9).map((x) => x.text);
+  expect(p[0]).toBe('Hi, I am Sam.'); expect(p).toContain('Now it takes ten minutes.'); expect(p.some((t) => /\. \w/.test(t))).toBe(false);
+});
+test('a word heard inside the silence before it moves to where the sound begins', () => {
+  const rate = 1000, samples = new Float32Array(6000); for (const [a, b] of [[0, 1000], [2600, 4000]] as const) for (let i = a; i < b; i++) samples[i] = i % 2 ? 0.3 : -0.3;
+  const w = settle([{ text: 'Hello', from: 0, to: 1 }, { text: 'Now', from: 2, to: 2.9 }, { text: 'then', from: 2.95, to: 3.5 }], { samples, rate });
+  expect(w.map((x) => x.from)).toEqual([0, expect.closeTo(2.6, 1), 2.95]); expect(w[1]!.to).toBe(2.9);
 });
 test('the voice is exactly as long as its pictures, also under a cover', () => {
   const pieces = tidy([{ from: 1, to: 3.13, text: 'One' }, { from: 5, to: 7.5, text: 'Two', cover: 'shot' }], 10), voice = joined({ samples: new Float32Array(10_000).fill(0.5), rate: 1000 }, pieces), film = cutFilm({ clip: 'me', pieces, style: 'captions', title: '', voice: 'v1', end: { text: 'Try it', small: 'Northwind' } }, brand);
