@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import sharp from 'sharp';
+import { momentOf, ROW } from '../web/src/moments.ts';
 
 /** npm run light   Makes the small silent copies and stills that pages play. The full clips stay for finished videos. Files that are up to date are left alone. */
 const web = resolve(import.meta.dirname, '../web/public'), all = process.argv.includes('--all');
@@ -15,5 +16,8 @@ for (const s of SETS) for (const f of readdirSync(join(web, s.from)).filter((x) 
   jobs.push(async () => { if (old(from, to)) await run(['-i', from, '-an', '-map_metadata', '-1', '-vf', `scale=${s.width}:-2`, '-c:v', 'libx264', '-preset', 'slow', '-crf', String(s.crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', to]); await still(join(web, s.from, `${base}.jpg`), join(web, s.to, `${base}.webp`), s.width); });
 }
 for (const f of readdirSync(join(web, 'films')).filter((x) => x.endsWith('.jpg') && !x.startsWith('._'))) jobs.push(() => still(join(web, 'films', f), join(web, 'films/light', f.replace(/jpg$/, 'webp')), 540));
+// The row that glides across the front page: eight seconds of each film, beginning at its still.
+for (const id of ROW) { const name = id.slice(id.indexOf('-') + 1), from = join(web, 'films', id.startsWith('design-') ? 'design' : 'niche', `${name}.mp4`), to = join(web, 'films/light/row', `${id}.mp4`); mkdirSync(dirname(to), { recursive: true });
+  jobs.push(async () => { if (old(from, to)) await run(['-ss', String(momentOf(name)), '-t', '8', '-i', from, '-an', '-map_metadata', '-1', '-vf', 'fps=24,scale=360:-2', '-c:v', 'libx264', '-preset', 'slow', '-crf', '29', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', to]); }); }
 await Promise.all([0, 1, 2].map(async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await j(); }));
 console.log('Light copies are ready.');

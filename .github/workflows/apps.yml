@@ -45,11 +45,13 @@ jobs:
         with: { name: android, path: out }
   iphone:
     runs-on: macos-26-intel
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
+      # Its first start takes about ten minutes, so it starts while the app is being built.
+      - run: xcrun simctl boot "$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')"
       - run: npm ci
       - run: TRY=1 npm run app && npx cap sync ios
       - name: Build

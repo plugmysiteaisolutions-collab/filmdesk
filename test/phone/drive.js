@@ -23,9 +23,11 @@
     (await button('Make this ad')).click();
     (await until('the quality choice', () => [...document.querySelectorAll('.make label')].find((l) => l.innerText.startsWith('Draft video')), 180_000)).click(); await wait(500);
     (await button('Make video')).click(); await tell('making');
-    const file = await until('a finished video', () => { const row = document.querySelector('.renders li'); if (row && !document.querySelector('.renders progress') && /could not|cannot|failed|not enough|went wrong/i.test(row.innerText)) throw new Error(row.innerText); return document.querySelector('.renders a[download$=".mp4"]'); }, 420_000);
-    await tell('made', { file: file.outerHTML.slice(0, 200) });
-    document.querySelector('a[download$=".mp4"]')?.click(); await until('the note', () => document.querySelector('.saved-note'), 9000).catch(() => {}); await tell('saved', { note: document.querySelector('.saved-note')?.innerText ?? '' });
+    const file = await until('a finished video', () => { const row = document.querySelector('.renders li'); if (row && !document.querySelector('.renders progress') && /could not|cannot|failed|not enough|went wrong/i.test(row.innerText)) throw new Error(row.innerText); return document.querySelector('.takeit button'); }, 420_000);
+    await tell('made', { says: document.querySelector('.takeit').innerText.slice(0, 200) });
+    file.click(); await until('the note', () => document.querySelector('.saved-note'), 9000).catch(() => {}); await tell('saved', { note: document.querySelector('.saved-note')?.innerText ?? '' });
+    // On an iPhone the save itself opens the phone's own sheet, so only Android can go on to the next step.
+    if (/Android/.test(navigator.userAgent)) { (await until('Instagram', () => [...document.querySelectorAll('.places button')].find((b) => !b.disabled && b.innerText === 'Instagram'))).click(); await until('how to post it', () => /Tap Share, then pick Instagram/.test(document.querySelector('dialog')?.innerText ?? '')); await tell('post', { says: document.querySelector('dialog').innerText.slice(0, 200) }); await wait(1500); }
     await tell('done');
   } catch (e) { await tell('failed', { error: String(e.message ?? e) }); }
 })();

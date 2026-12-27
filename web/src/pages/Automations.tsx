@@ -3,7 +3,7 @@ import { type Card } from '../../../src/core/cards.ts';
 import { LONGEST, MOST, pickLines, PLACES, REVIEW_CHANNELS, reviewCard, reviewDays, reviewFilm, type Said, shown } from '../../../src/core/reviews.ts';
 import { type Brand, call, CHANNELS, day, file, iso, type Options, type RenderRow, type Saved, useAction, useData } from '../api.ts';
 import { Frame } from '../Preview.tsx';
-import { PostIt } from '../Share.tsx';
+import { PostIt, TakeIt } from '../Share.tsx';
 import { Button, Field, Page, Pick, PickMany, Problem, Waiting } from '../ui.tsx';
 import { cardPng, CardStyles, CardView } from './Cards.tsx';
 import { Business } from './Workflows.tsx';
@@ -86,7 +86,7 @@ function Ready({ made, brand, again }: { made: Made; brand: Brand; again: () => 
     {made.made.map((m) => { const r = of(m.filmId), c = cards.data?.find((x) => x.id === m.cardId), video = r?.files.find((f) => f.endsWith('.mp4')), url = video && file(`/renders/${r!.id}/${video}`), name = m.name.replace(/[^\w]+/g, '-').toLowerCase() || 'customer';
       return <section key={m.filmId} className="flow tight"><h2>{m.name}</h2><div className="pairs">
         <figure>{url ? <video src={url} poster={file(`/renders/${r!.id}/cover.jpg`)} controls playsInline /> : <p className="wait">{r?.status === 'failed' ? r.note : r?.status === 'running' ? `Making it now${r.total ? `, ${Math.round((r.done / r.total) * 100)}%` : ''}` : r ? 'Next in line' : 'No video yet'}</p>}
-          <figcaption className="acts">{url && <><PostIt name={`review-${name}.mp4`} caption={c?.caption ?? ''} get={() => fetch(url).then((x) => x.blob())} /><a className="btn plain" href={url} download={`review-${name}.mp4`}>Download</a></>}{r?.status === 'failed' && <Button onClick={() => void run('again', async () => { await call('/renders', 'POST', { filmId: m.filmId, format: 'reel', look: 'motion', quality: 'final', music: true }); await load(); })}>Try again</Button>}<a className="btn quiet" href={`#films/${m.filmId}`}>Edit video</a></figcaption></figure>
+          <figcaption className="acts">{url && <TakeIt name={`review-${name}.mp4`} caption={c?.caption ?? ''} get={() => fetch(url).then((x) => x.blob())} />}{r?.status === 'failed' && <Button onClick={() => void run('again', async () => { await call('/renders', 'POST', { filmId: m.filmId, format: 'reel', look: 'motion', quality: 'final', music: true }); await load(); })}>Try again</Button>}<a className="btn quiet" href={`#films/${m.filmId}`}>Edit video</a></figcaption></figure>
         {c && <figure><CardView card={c} brand={brand} /><figcaption className="acts"><PostIt name={`review-${name}.png`} caption={c.caption} get={() => cardPng(c, brand, (a) => file(`/assets/${a}`))} /><a className="btn quiet" href={`#cards/${c.id}`}>Edit picture</a></figcaption></figure>}</div></section>; })}
     <div className="acts"><a className="btn main" href="#calendar">See them on the calendar</a><Button onClick={again}>Add more reviews</Button></div></div>;
 }
