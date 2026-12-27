@@ -5,10 +5,10 @@ import type { Brand } from './schema.ts';
  * the story that suits it and how to use it. 'studio' is the original look in the brand's own colors.
  * These are our own designs. No code or artwork comes from other people's videos or templates.
  */
-export const STYLE_IDS = ['studio', 'editorial', 'terminal', 'bigtype', 'grid', 'glow', 'collage', 'retro', 'captions', 'receipt', 'typed', 'assemble', 'loop', 'loop-steps', 'loop-chapters', 'cinema', 'cinema-clean', 'cinema-poster', 'captions-bold', 'captions-marker', 'captions-box', 'captions-clean', 'captions-serif', 'captions-code', 'captions-glow', 'captions-tag'] as const;
+export const STYLE_IDS = ['studio', 'editorial', 'terminal', 'bigtype', 'grid', 'glow', 'collage', 'retro', 'captions', 'receipt', 'typed', 'assemble', 'loop', 'loop-steps', 'loop-chapters', 'cinema', 'cinema-clean', 'cinema-poster', 'captions-bold', 'captions-marker', 'captions-box', 'captions-clean', 'captions-serif', 'captions-code', 'captions-glow', 'captions-tag', 'captions-sing', 'captions-chase'] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 type Blueprint = { structure: string; length: string; hook: string; use: string };
-export type Style = { id: StyleId; name: string; about: string; font: Brand['font'] | null; colors: Brand['colors'] | null; anim: 'rise' | 'fade' | 'type' | 'punch' | 'slide' | 'blur' | 'pop' | 'build' | 'assemble'; blueprint: Blueprint };
+export type Style = { id: StyleId; name: string; about: string; font: Brand['font'] | null; colors: Brand['colors'] | null; anim: 'rise' | 'fade' | 'type' | 'punch' | 'slide' | 'blur' | 'pop' | 'build' | 'assemble' | 'sing' | 'chase'; blueprint: Blueprint };
 const c = (ink: string, paper: string, primary: string, accent: string) => ({ ink, paper, primary, accent });
 const s = (id: StyleId, name: string, about: string, font: Style['font'], colors: Style['colors'], anim: Style['anim'], structure: string, length: string, hook: string, use: string): Style =>
   ({ id, name, about, font, colors, anim, blueprint: { structure, length, hook, use } });
@@ -40,6 +40,8 @@ export const STYLES: Style[] = [
   s('captions-code', 'Captions: terminal', 'Code lettering in a dark window, typed out.', 'jetbrains', null, 'type', 'founder-launch', '15 to 60 s', 'Start on the strongest sentence.', 'Developer tools and security.'),
   s('captions-glow', 'Captions: glow', 'Words with soft light around them.', 'sora', null, 'blur', 'founder-launch', '15 to 60 s', 'Start on the strongest sentence.', 'AI products.'),
   s('captions-tag', 'Captions: label tape', 'Words on strips of colored tape.', 'spacemono', null, 'slide', 'founder-launch', '15 to 60 s', 'Start on the strongest sentence.', 'Trades and workshops.'),
+  s('captions-sing', 'Captions: word lights up', 'The whole line shows, and each word lights up as it is said.', 'montserrat', null, 'sing', 'founder-launch', '15 to 60 s', 'Start on the strongest sentence.', 'Any video with a voice.'),
+  s('captions-chase', 'Captions: moving box', 'A colored box moves from word to word with the voice.', 'montserrat', null, 'chase', 'founder-launch', '15 to 60 s', 'Start on the strongest sentence.', 'Fast talkers, tips and lists.'),
 ];
 export const style = (id: string | undefined) => STYLES.find((x) => x.id === id) ?? STYLES[0]!;
 /** The brand as this film wears it. Every drawing of a scene starts here. */

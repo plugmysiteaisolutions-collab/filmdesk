@@ -47,9 +47,9 @@ export const TEMPLATES: Template[] = [
 
   t(SHOW, 'glass-list', 'Glass list', 'Checklists on dark glass over one long take.', 'glass', 'captions-clean', '#f0d39a', ['over'], 'full', 1.05, 'calm', 'Hear the *whole talk*'),
   t(SHOW, 'red-caps', 'Red caps', 'Huge red capitals in a dark studio.', 'dots', 'captions-bold', '#ff8080', ['away', 'over'], 'full', 1.2, '', 'Hear the *rest*'),
-  t(SHOW, 'pop-ups', 'Pop-ups', 'Old desktop windows on teal.', 'retro', 'captions-box', '#ffe14d', ['over', 'corner', 'split'], 'full', 1.14, 'jaunty', 'Press *play*'),
+  t(SHOW, 'pop-ups', 'Pop-ups', 'Old desktop windows, and a box that moves with the voice.', 'retro', 'captions-chase', '#ffe14d', ['over', 'corner', 'split'], 'full', 1.14, 'jaunty', 'Press *play*'),
   t(SHOW, 'cut-paper', 'Cut paper', 'Pink panels and boxed words.', 'pink', 'captions-box', '#ffc4d6', ['split', 'card'], 'full', 1.08, 'jaunty', 'What *do you think?*'),
-  t(SHOW, 'cobalt-words', 'Cobalt words', 'One word at a time, with solid blue cards.', 'cobalt', 'captions-glow', '#9dc1ff', ['away', 'corner'], 'full', 1.1, 'pulse', 'Watch the *full episode*'),
+  t(SHOW, 'cobalt-words', 'Cobalt words', 'Each word lights up as it is said, with solid blue cards.', 'cobalt', 'captions-sing', '#9dc1ff', ['away', 'corner'], 'full', 1.1, 'pulse', 'Watch the *full episode*'),
   t(SHOW, 'yellow-hook', 'Yellow hook', 'Giant yellow words that open every thought.', 'block', 'captions-bold', '#ffe14d', ['over', 'away'], 'full', 1.22, '', 'Follow *for more*'),
 
   t(SHOP, 'spec-sheet', 'Spec sheet', 'Plain white cards with clean details.', 'canvas', 'captions-clean', '#ffd98a', ['away', 'split'], 'full', 1.06, 'warm', 'Find *yours*'),
@@ -153,7 +153,7 @@ export function dress(pieces: Piece[], tpl: Template, cues: Cue[], seen: Seen[] 
     // A card never covers the face. Without room for it above, the picture moves down instead.
     const captions = c.gfx.kind === 'stat' || c.gfx.kind === 'list' || c.gfx.kind === 'versus' || c.gfx.kind === 'shot'; if (lay === 'over' && face && (captions ? face.top < ROOM + 0.1 : face.bottom > 0.56)) lay = 'split';
     // A wide picture of someone's own is shown whole, so nothing goes on top of it.
-    if (own.some((i) => pieces[i]!.source && pieces[i]!.wide) && (lay === 'over' || lay === 'corner')) lay = 'split';
+    if (own.some((i) => pieces[i]!.pic && pieces[i]!.wide) && (lay === 'over' || lay === 'corner')) lay = 'split';
     let since = 0; for (const i of own) { const p = pieces[i]!; if (!p.cover) out[i] = [layItem(lay, tpl.skin), insertItem(c.gfx.kind, ...(c.gfx.kind === 'hook' || c.gfx.kind === 'word' || c.gfx.kind === 'ask' ? c.gfx.parts.map(lit) : c.gfx.parts)), sinceItem(since)]; since += p.to - p.from; }
   }
   let close = false; pieces.forEach((p, i) => { if (p.cover) return; if (!out[i]!.length) { close = !close; out[i] = [layItem(tpl.rest, tpl.skin, close ? tpl.punch : 1)]; } const f = faceIn(seen, p.from, p.to); out[i]!.push(faceItem(f ? (f.top + f.bottom) / 2 : 0.36)); });

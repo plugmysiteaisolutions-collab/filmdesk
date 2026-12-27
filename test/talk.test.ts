@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { captioned, cutFilm, gallery, type Word } from '../src/core/cuts.ts';
+import { thoughts } from '../web/src/agent.ts';
+import { worded } from '../src/core/worded.ts';
+import { captioned, cutFilm, type Word } from '../src/core/cuts.ts';
 import { check, direct, DirectAsk, score, step, unsaid, weak } from '../src/core/direct.ts';
 import { faceOf, insertOf, layOf } from '../src/core/inserts.ts';
 import { format } from '../src/core/formats.ts';
@@ -47,8 +49,8 @@ describe('the director', () => {
 });
 
 describe('designs on your own pictures', () => {
-  const LINES = ['Most teams reply in two days', 'We reply in 9 minutes', '', 'Inbox, calendar, and billing in one place'], shots = gallery(LINES.map((text, i) => ({ source: `p${i}`, text, wide: i === 1 })));
-  it('shows each picture long enough to read its line', () => { expect(shots.map((p) => p.source)).toEqual(['p0', 'p1', 'p2', 'p3']); for (const p of shots) expect(p.to - p.from).toBeGreaterThanOrEqual(2.4); expect(shots[1]!.from).toBe(shots[0]!.to); });
-  it('wears every design in every size, with a wide picture shown whole', () => { const read = shots.map((p) => ({ ...p, text: p.text && `${p.text}.` })); for (const t of TEMPLATES) { const film = cutFilm({ clip: 'p0', pieces: shots, items: dress(read, t, cuesFrom(read)), style: t.look, title: '', voice: '', end: null }, brand); expect(film.scenes.map((s) => s.assets[0])).toEqual(['p0', 'p1', 'p2', 'p3']); expect(film.scenes.every((s) => s.visual === 'footage')).toBe(true); expect(film.scenes[1]!.voice).toBe(LINES[1]); for (const f of ['reel', 'wide'] as const) expect(sceneHtml(film.scenes[1]!, styled(brand, film), format(f), (x) => x), t.id).toContain('object-fit:contain'); } });
-  it('keeps the product window for a wide picture without a design', () => { const film = cutFilm({ clip: 'p0', pieces: shots, style: 'captions', title: '', voice: '', end: null }, brand); expect(film.scenes.map((s) => s.visual)).toEqual(['footage', 'demo', 'footage', 'footage']); });
+  const LINES = ['Most teams reply in two days', 'We reply in 9 minutes', '', 'Inbox, calendar, and billing in one place'], { pieces } = worded(LINES.map((text, i) => ({ id: `p${i}`, still: true, text, wide: i === 1 }))), shown = [...new Set(pieces.map((p) => p.pic!.id))];
+  it('ends each thought with its picture, and leaves the words alone', () => { const read = thoughts(pieces), last = (id: string) => read.findLast((p) => p.pic!.id === id)!.text; expect(shown).toEqual(['p0', 'p1', 'p2', 'p3']); expect(last('p0')).toMatch(/days\.$/); expect(last('p1')).toMatch(/minutes\.$/); expect(last('p2')).toBe(''); expect(read.map((p) => p.text).join(' ').match(/\./g)).toHaveLength(3); });
+  it('keeps captions off a wide picture when a card has the words', () => { const read = thoughts(pieces), at = pieces.findIndex((p) => p.pic!.id === 'p1'), t = TEMPLATES.find((x) => x.id === 'big-numbers')!, film = cutFilm({ clip: 'p0', pieces, items: dress(read, t, cuesFrom(read)), style: t.look, title: '', voice: '', end: null }, brand); expect(insertOf(film.scenes[at]!.items)).toBeTruthy(); expect(film.scenes[at]!.items.some((x) => x.startsWith('said: '))).toBe(false); expect(sceneHtml(film.scenes[at]!, styled(brand, film), format('reel'), (x) => x)).toMatch(/class="tx"[^>]*display:none/); });
+  it('wears every design in every size, with a wide picture shown whole', () => { const read = thoughts(pieces), at = pieces.findIndex((p) => p.pic!.id === 'p1'); for (const t of [undefined, ...TEMPLATES]) { const film = cutFilm({ clip: 'p0', pieces, ...(t ? { items: dress(read, t, cuesFrom(read)) } : {}), style: t?.look ?? 'captions-sing', title: '', voice: '', end: null }, brand); expect([...new Set(film.scenes.map((s) => s.assets[0]))]).toEqual(shown); expect(film.scenes.every((s) => s.visual === 'footage')).toBe(true); for (const f of ['reel', 'wide'] as const) { expect(sceneHtml(film.scenes[at]!, styled(brand, film), format(f), (x) => x), t?.id).toContain('object-fit:contain'); expect(sceneHtml(film.scenes[0]!, styled(brand, film), format(f), (x) => x), t?.id).not.toContain('object-fit:contain'); } } });
 });

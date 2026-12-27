@@ -11,8 +11,10 @@ export const OWN = 'own:';
 export const AI_VOICE = 'AI voice. No human performer is depicted in the narration.';
 /** A voice from the list, not somebody's own recording. */
 export const isMade = (voice: string | undefined) => !!voice && !voice.startsWith(OWN);
+/** Whether a made voice speaks in this film, also when it was made earlier and is stored as a sound file. */
+export const madeIn = (film: { scenes: { items: string[] }[] }, voice: string | undefined) => isMade(voice) || (!!voice && film.scenes.some((s) => s.items.includes(`made voice: ${voice.slice(OWN.length)}`)));
 /** The caption with the notice at the end, once, and short enough for Instagram. */
-export const captionFor = (caption: string, voice: string | undefined) => (!isMade(voice) || caption.includes(AI_VOICE) ? caption : [caption.trimEnd().slice(0, 2200 - AI_VOICE.length - 2), AI_VOICE].filter(Boolean).join('\n\n'));
+export const captionFor = (caption: string, voice: string | undefined, film: Parameters<typeof madeIn>[0] = { scenes: [] }) => (!madeIn(film, voice) || caption.includes(AI_VOICE) ? caption : [caption.trimEnd().slice(0, 2200 - AI_VOICE.length - 2), AI_VOICE].filter(Boolean).join('\n\n'));
 export const VoicePick = z.string().refine((v) => v === '' || (VOICE_IDS as string[]).includes(v) || /^own:[\w-]{1,80}$/.test(v), 'Choose one of the voices.');
 /** Written as a voice line, it keeps the voice quiet for that scene. */
 export const PAUSE = '[pause]';

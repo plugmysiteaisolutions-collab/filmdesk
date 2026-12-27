@@ -1,21 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { captioned, cutFilm, joined, type Piece, type Word } from '../../../src/core/cuts.ts';
+import { captioned, joined, type Piece, type Word } from '../../../src/core/cuts.ts';
 import { AUTO, check } from '../../../src/core/direct.ts';
 import { type Fit, ROLE_NAMES, rolesOf, suits } from '../../../src/core/dna.ts';
-import { type Seen, type Template, templateOf } from '../../../src/core/talk.ts';
+import { type Seen, templateOf } from '../../../src/core/talk.ts';
 import { type Refined, refine } from '../../../src/core/rhythm.ts';
 import { format } from '../../../src/core/formats.ts';
 import { checkPicks, findMoments, LENGTHS, type LengthId, lengthOf, type Moment, type Sentence, sentences, titleOf, wordsBetween } from '../../../src/core/moments.ts';
-import { guessPreset, lit, LOOKS, MOODS, type MoodId, PRESETS, type Preset, presetOf } from '../../../src/core/presets.ts';
-import { styled, type StyleId } from '../../../src/core/styles.ts';
+import { guessPreset } from '../../../src/core/presets.ts';
 import type { Step } from '../../../src/core/follow.ts';
 import type { Framing, Long } from '../local/long.ts';
 import { type Asset, type Brand, call, file, type RenderRow, type Reviewed, type Saved, useAction, useData } from '../api.ts';
-import { agent, fitting, scenesOf } from '../agent.ts';
-import { Designs, Fits } from '../Designs.tsx';
-import { clipUrl } from '../Filmed.tsx';
-import { Frame, Pictures } from '../Preview.tsx';
-import { type Chosen, type Changed, Rhythms, Said } from '../Rhythm.tsx';
+import { agent, fitting } from '../agent.ts';
+import { Designs, filmOf, Fits, from, type Look, Looks, wear } from '../Look.tsx';
+import { type Changed, Rhythms, Said } from '../Rhythm.tsx';
 import { PostIt } from '../Share.tsx';
 import { useAi } from '../Suggest.tsx';
 import { proof } from '../trial.ts';
@@ -28,12 +25,6 @@ const clock = (t: number) => { const s = Math.round(t); return `${Math.floor(s /
 const wait = (s: number) => (s < 75 ? 'about a minute' : `about ${Math.round(s / 60)} minutes`);
 const add = (name: string, b: Blob) => call<Saved<Asset>>(`/assets?name=${encodeURIComponent(name)}`, 'POST', b);
 
-/** What someone chose for all their clips. A preset fills it in, and each part can be changed. */
-type Look = { preset: string; /** A designed template, or empty for captions only. */ template: string; look: StyleId; accent: string; music: MoodId; length: LengthId; end: string; /** Captions change with what each sentence does. */ shape: boolean; /** Key words stand behind the person. */ stand: boolean; /** The rhythm the agent works towards, or none. */ rhythm?: Chosen | undefined; /** The rhythm agent picks the design too. */ free: boolean };
-const from = (p: Preset): Look => ({ preset: p.id, template: '', look: p.look, accent: p.accent, music: p.music, length: p.length, end: p.end, shape: true, stand: true, free: true });
-const wear = (k: Look, t: Template): Look => ({ ...k, free: false, template: t.id, look: t.look, accent: t.accent, music: t.music, end: t.end });
-const filmOf = (k: Look, brand: Brand, x: { clip: string; pieces: Piece[]; title: string; voice: string; cards?: unknown[] | undefined; faces?: Seen[] | undefined; /** What the rhythm agent already placed on each piece. */ items?: string[][] | undefined }) => { const worn = scenesOf(x.pieces, { ...k, cards: x.cards, faces: x.faces, items: x.items }); return cutFilm({ clip: x.clip, title: x.title, voice: x.voice, ...worn, pieces: k.shape ? worn.pieces : worn.pieces.map((p) => ({ ...p, text: lit(p.text) })), style: k.look, accent: k.accent, mood: k.music, end: k.end.trim() ? { text: k.end, small: brand.website || brand.name } : null }, brand); };
-
 export function ClipsPage() {
   const { data: brand, error } = useData<Brand | null>('/brand'), [heard, setHeard] = useState<{ long: Long; words: Word[]; moments: Moment[]; note: string }>(), [k, setK] = useState<Look>(), [made, setMade] = useState<Made[]>();
   useEffect(() => { if (brand && !k) setK(from(guessPreset(`${brand.what} ${brand.offer}`))); }, [brand, k]);
@@ -43,16 +34,6 @@ export function ClipsPage() {
   if (made) return <Page title="Your clips" lead="Nothing is posted until you post it."><Ready made={made} k={k} setK={setK} again={() => { setMade(undefined); setHeard(undefined); }} back={heard ? () => setMade(undefined) : undefined} /></Page>;
   if (heard) return <Choose key={heard.long.file.name} heard={heard} brand={brand} k={k} setK={setK} again={() => setHeard(undefined)} done={setMade} />;
   return <Page title={TITLE} lead={lead}><Bring brand={brand} k={k} setK={setK} done={setHeard} /></Page>;
-}
-
-/** Pick what you do, and see the look at once. */
-function Looks({ k, setK, brand, still, line = 'We shipped it in *14 days*' }: { k: Look; setK: (k: Look) => void; brand: Brand; still?: string; line?: string }) {
-  const film = useMemo(() => cutFilm({ clip: 'look', pieces: [{ from: 0, to: 2, text: line }], style: k.look, accent: k.accent, title: '', voice: '', end: k.end.trim() ? { text: k.end, small: brand.website || brand.name } : null }, brand), [k.look, k.accent, k.end, line, brand]), worn = styled(brand, film), groups = [...new Set(PRESETS.map((p) => p.group))];
-  return <div className="lookpick"><div className="pairs2" aria-hidden="true"><Pictures.Provider value={() => still ?? clipUrl('solo').replace(/mp4$/, 'jpg')}>{film.scenes.map((s) => <Frame key={s.id} scene={s} brand={worn} format={reel} />)}</Pictures.Provider></div>
-    <div className="flow tight"><Field label="Made for" hint={presetOf(k.preset).why}><select value={k.preset} onChange={(e) => setK({ ...from(presetOf(e.target.value)), rhythm: k.rhythm })}>{groups.map((g) => <optgroup key={g} label={g}>{PRESETS.filter((p) => p.group === g).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>)}</select></Field>
-      <details><summary>Change the look</summary><div className="flow tight"><Pick label="Captions" options={LOOKS} value={k.look} onChange={(look) => setK({ ...k, look })} />
-        <Pick label="Music" options={[...MOODS]} value={k.music} onChange={(music) => setK({ ...k, music })} />
-        <div className="grid"><Field label="Key words"><input type="color" value={k.accent} onChange={(e) => setK({ ...k, accent: e.target.value })} /></Field><Field label="Last card" hint="Leave it empty for no last card."><input maxLength={80} value={k.end} onChange={(e) => setK({ ...k, end: e.target.value })} /></Field></div></div></details></div></div>;
 }
 
 async function pickParts(words: Word[], s: Sentence[], length: LengthId, brand: Brand, ai: boolean): Promise<{ moments: Moment[]; note: string }> {
@@ -80,7 +61,7 @@ function Bring({ brand, k, setK, done }: { brand: Brand; k: Look; setK: (k: Look
   return <div className="flow"><Looks k={k} setK={setK} brand={brand} />
     <Pick label="Length of each clip" options={LENGTHS.map(({ id, name }) => ({ id, name }))} value={k.length} onChange={(length) => setK({ ...k, length })} />
     <Rhythms on={k.rhythm} set={(rhythm) => setK({ ...k, rhythm })} free={k.free} setFree={(free) => setK({ ...k, free })} />
-    <Designs value={k.template} onPick={(t) => setK(t ? wear(k, t) : { ...from(presetOf(k.preset)), rhythm: k.rhythm })} brand={brand} />
+    <Designs k={k} setK={setK} brand={brand} />
     <div className="inline"><Field label="Spoken in"><select value={language} onChange={(e) => setLanguage(e.target.value)}>{LANGUAGES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Field></div>
     {ai.paid && <label className="check"><input type="checkbox" checked={useIt} onChange={(e) => setUse(e.target.checked)} />Let AI choose the parts. Only the words are sent, not the video.</label>}
     <div className="acts"><label className="btn main">Choose a video<input type="file" className="hide" aria-label="Choose a video" accept={VIDEO} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void start(f); }} /></label></div>
@@ -127,7 +108,7 @@ function Choose({ heard, brand, k, setK, again, done }: { heard: { long: Long; w
   });
   return <Page title="Choose your clips" lead={`${heard.note ? `${heard.note} ` : ''}${parts.length === 1 ? 'We found one part that works on its own.' : `We found ${parts.length} parts that work on their own, best first.`}`} action={<Button disabled={!!busy} onClick={again}>Use another video</Button>}>
     <div className="flow"><Looks k={k} setK={setK} brand={brand} {...(first ? { still: found[at(first).key]!.still } : {})} />
-      <details><summary>Change the design</summary><Designs value={k.template} onPick={(t) => setK(t ? wear(k, t) : { ...from(presetOf(k.preset)), rhythm: k.rhythm })} brand={brand} still={first ? found[at(first).key]!.still : undefined} /></details>
+      <details><summary>Change the design</summary><Designs k={k} setK={setK} brand={brand} still={first ? found[at(first).key]!.still : undefined} /></details>
       <details><summary>{k.rhythm ? `Rhythm: ${k.rhythm.name}` : 'Copy the rhythm of a video you like'}</summary><Rhythms on={k.rhythm} set={(rhythm) => setK({ ...k, rhythm })} free={k.free} setFree={(free) => setK({ ...k, free })} /></details>
       <Fits fits={fits} value={k.template} onPick={(t) => setK(wear(k, t))} onAgent={ai.paid && useIt ? () => setK({ ...k, template: AUTO, free: false }) : undefined} />
       <label className="check"><input type="checkbox" checked={k.shape} onChange={(e) => setK({ ...k, shape: e.target.checked })} />Change the captions with the script: numbers get big, steps get counted, questions stand out</label>

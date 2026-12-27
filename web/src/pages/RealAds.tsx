@@ -11,6 +11,7 @@ import { DESIGN_ADS, DesignPick, DesignWall, GraphicWords, NICHE_ADS, NicheWall 
 import { OWN } from '../../../src/core/voice.ts';
 import { type Asset, type Brand, call, type Film, file, go, type Reviewed, type Saved, useAction, useData } from '../api.ts';
 import { CLIPS, clipUrl, still } from '../Filmed.tsx';
+import { LETTERS } from '../Look.tsx';
 import { MEDIA, readable } from '../photo.ts';
 import { Pictures, Player } from '../Preview.tsx';
 import { type Stage, VoicePicker } from '../Voice.tsx';
@@ -69,7 +70,7 @@ function Maker({ brand, ready }: { brand: Brand; ready: boolean }) {
         <Pick label="Script" options={ad.scripts} value={id} onChange={(x) => choose(x)} />
         <p className="dim">{pick.use} {proof}</p>
         <DesignPick value={design} onPick={wear} />
-        <Pick label="Lettering" options={niche || worn ? [...LETTERING, { id: worn?.look ?? style, name: worn ? 'From the design' : 'From your look' }].filter((x, i, all) => all.findIndex((y) => y.id === x.id) === i) : LETTERING} value={style} onChange={(x) => { setStyle(x); setNiche(''); setTint(x === worn?.look ? worn.accent : ''); }} />
+        <Pick label="Lettering" options={niche || worn ? [...LETTERS, { id: worn?.look ?? style, name: worn ? 'From the design' : 'From your look' }].filter((x, i, all) => all.findIndex((y) => y.id === x.id) === i) : LETTERS} value={style} onChange={(x) => { setStyle(x); setNiche(''); setTint(x === worn?.look ? worn.accent : ''); }} />
         <Pictures.Provider value={(x) => clipOf(x).replace(/mp4$/, 'jpg')}><NicheLooks scene={{ ...(film.scenes.find((s) => s.visual === 'footage' && s.headline.includes('*')) ?? film.scenes[0]!), assets: [ad.shots[Math.max(0, lines.findIndex((l) => l.text.includes('*')))]!.id], seconds: 3 }} brand={brand} format={format('reel')} near={presetFor(brand).id} picked={niche} onPick={(p) => { setNiche(p.id); setStyle(p.look); setTint(p.accent); }} /></Pictures.Provider>
         <VoicePicker key={adId} film={film} at={at} value={narrator} onChange={(v, mine) => { setNarrator(v); setVoicing(!!v || mine); }} stage={setStage} />
         <fieldset className="shots"><legend>Your captions</legend><p className="dim">Put *stars* around the words to highlight. Leave a line empty to let the picture speak.{voicing && ' The line with the speaker mark is what the voice says. Write [pause] to keep it quiet.'}</p>
