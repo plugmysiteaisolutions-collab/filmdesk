@@ -11,6 +11,7 @@ import type { Look } from '../core/looks.ts';
 import type { Brand, Film, Scene } from '../core/schema.ts';
 import { blend, contrast, palette, pieces, sceneHtml, STAGE_CSS, windowBox, zones } from './stage.ts';
 import { flights } from './flights.ts';
+import { turnOf } from './music.ts';
 import { writeScore } from './score.ts';
 import { fitScenes, type Spoken as Line } from '../core/voice.ts';
 
@@ -116,7 +117,7 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
     }
 
     const score = join(tmp, 'score.wav');
-    if (job.music) writeScore(score, scenes, deep);
+    if (job.music) writeScore(score, scenes, deep, turnOf(film.style, scenes));
     if (job.sound) {
       const own = join(tmp, 'own.wav'); await clipSound(job, scenes, tmp, own, signal);
       if (!job.music) renameSync(own, score);
@@ -135,7 +136,7 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
         const mixed = join(tmp, 'spoken.wav'); await run('ffmpeg', ['-v', 'error', '-y', '-i', score, '-i', voice, '-filter_complex', `[0:a]volume='if(${spans.join('+')},0.32,1)':eval=frame[m];[m][1:a]amix=inputs=2:duration=first:normalize=0`, mixed], signal); renameSync(mixed, score);
       }
     }
-    const video = 'film.mp4', enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', ...(job.music || job.sound || speaking ? ['-i', score, '-c:a', 'aac', '-b:a', '256k', '-af', 'loudnorm=I=-14:TP=-1.5'] : []), '-c:v', 'libx264', '-crf', '17', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-shortest', '-movflags', '+faststart', join(dir, video)], { signal, stdio: ['pipe', 'ignore', 'pipe'] });
+    const video = 'film.mp4', enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', ...(job.music || job.sound || speaking ? ['-i', score, '-c:a', 'aac', '-b:a', '256k', '-af', `loudnorm=I=-14:TP=-1.5${turnOf(film.style, scenes) === undefined ? '' : ':LRA=16'}`] : []), '-c:v', 'libx264', '-crf', '17', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-shortest', '-movflags', '+faststart', join(dir, video)], { signal, stdio: ['pipe', 'ignore', 'pipe'] });
     ff = enc; let bad = '', gone: Error | null = null; enc.stderr.on('data', (d) => { bad += d; }); enc.stdin.on('error', () => {}); const finished = new Promise<void>((ok) => { enc.on('error', (e) => { gone = e; ok(); }); enc.on('close', (c) => { if (c) gone = new Error(`ffmpeg: ${bad}`); ok(); }); });
     for (const [i, s] of scenes.entries()) {
       await mount(i); const list = frames[i]!, n = Math.round(s.seconds * FPS);

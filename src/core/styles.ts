@@ -5,7 +5,7 @@ import type { Brand } from './schema.ts';
  * the story that suits it and how to use it. 'studio' is the original look in the brand's own colors.
  * These are our own designs. No code or artwork comes from other people's videos or templates.
  */
-export const STYLE_IDS = ['studio', 'editorial', 'terminal', 'bigtype', 'grid', 'glow', 'collage', 'retro', 'captions', 'receipt', 'typed', 'assemble', 'loop', 'loop-steps', 'loop-chapters'] as const;
+export const STYLE_IDS = ['studio', 'editorial', 'terminal', 'bigtype', 'grid', 'glow', 'collage', 'retro', 'captions', 'receipt', 'typed', 'assemble', 'loop', 'loop-steps', 'loop-chapters', 'cinema', 'cinema-clean', 'cinema-poster'] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 type Blueprint = { structure: string; length: string; hook: string; use: string };
 export type Style = { id: StyleId; name: string; about: string; font: Brand['font'] | null; colors: Brand['colors'] | null; anim: 'rise' | 'fade' | 'type' | 'punch' | 'slide' | 'blur' | 'pop' | 'build' | 'assemble'; blueprint: Blueprint };
@@ -29,6 +29,9 @@ export const STYLES: Style[] = [
   s('loop', 'Story loop', 'Big centered words on black, with nothing else on screen.', 'montserrat', c('#050506', '#f4f4f6', '#2a2f4a', '#ffd23f'), 'pop', 'problem-solution', '20 to 40 s', 'Stakes: one person, what they stand to lose, and a clock running.', 'Stakes, a big question, a head fake, then a re-hook that opens the next loop.'),
   s('loop-steps', 'Story loop: green', 'The same story in deep green, with words that rise into place.', 'outfit', c('#04120f', '#f2fbf7', '#0d3b30', '#6ef2b4'), 'rise', 'problem-solution', '20 to 40 s', 'Stakes first: who, what is at risk, and by when.', 'How-it-works stories and services with steps.'),
   s('loop-chapters', 'Story loop: highlight', 'The same story in plum, with the key words in a solid highlight.', 'bricolage', c('#170b12', '#fff6f8', '#4a1830', '#ff8a5c'), 'punch', 'problem-solution', '20 to 40 s', 'A moment with a deadline, in the first second.', 'Short, punchy posts watched with the sound off.'),
+  s('cinema', 'Film serif', 'Tall serif titles low on real footage, like the titles of a film.', 'instrument', null, 'fade', 'problem-solution', '15 to 30 s', 'A small moment going wrong, with the time on the clock.', 'Ads cut from real filmed clips.'),
+  s('cinema-clean', 'Film clean', 'Small, plain titles that leave the picture alone.', 'inter', null, 'fade', 'problem-solution', '15 to 30 s', 'Start on a close-up and say very little.', 'Ads where the footage does the talking.'),
+  s('cinema-poster', 'Film poster', 'Huge condensed capitals across the bottom of the picture.', 'anton', null, 'rise', 'pain-point', '10 to 25 s', 'Three words or fewer over a moving picture.', 'Bold ads watched with the sound off.'),
 ];
 export const style = (id: string | undefined) => STYLES.find((x) => x.id === id) ?? STYLES[0]!;
 /** The brand as this film wears it. Every drawing of a scene starts here. */

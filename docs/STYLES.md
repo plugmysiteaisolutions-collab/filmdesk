@@ -111,6 +111,18 @@ Scattered words fly together into one clean line on white.
 - **Opening:** Say what is not the problem, then what is.
 - **Story (Launch story):** Hook → Problem → Promise → How it works → Proof → Answer the doubt → Ending
 
+## Film serif, Film clean, Film poster
+
+Titles for real filmed footage. They sit low, inside the safe area, over a soft shadow, with an optional small line above, such as the time. Serif is tall and quiet, Clean leaves the picture alone, Poster is huge capitals. The page **Real footage ad** uses them on a ready-made cut.
+
+- **For:** Ads cut from real clips.
+- **Length:** 15 to 30 s
+- **Opening:** A close-up of a small moment going wrong. A deadline helps.
+- **Story:** Any of the X formats in `src/core/realads.ts`: against the clock, the old way is over, say what everyone hates, point of view, it is like this for that.
+- **Sound:** A clock and a low note until the shot where the trouble ends (the first scene with a light background), then piano. It is made from the timing, with no samples.
+
+The clips in `web/public/real` come from [Coverr](https://coverr.co/license), whose license lets video editors offer its footage to their users. They are cropped, graded and silent. Never add a clip whose license is for personal use, forbids use in a tool, or shows a brand or a child. List each one in `web/public/real/CREDITS.md`.
+
 ## Seen on X (December 2026)
 
 From frames of two launch posts. A new line lands about every second; words arrive one at a time or fly into place; one mark draws attention to the key words; a hard cut goes to a full-color title card whose pattern keeps moving. Nothing sits still.
