@@ -1,6 +1,6 @@
 import './zod.ts';
 import { startStudio } from './local/app.ts';
-import { arrive, unlock } from './trial.ts';
+import { arrive, peeking, unlock } from './trial.ts';
 import '@fontsource/outfit/600.css'; import '@fontsource/outfit/800.css'; import '@fontsource/inter/400.css'; import '@fontsource/inter/500.css'; import '@fontsource/inter/700.css'; import '@fontsource/anton/400.css'; import '@fontsource/montserrat/800.css'; import '@fontsource/caveat/700.css';
 import '@fontsource/instrument-serif/400.css'; import '@fontsource/instrument-serif/400-italic.css'; import '@fontsource/jetbrains-mono/700.css'; import '@fontsource/space-grotesk/700.css'; import '@fontsource/sora/800.css'; import '@fontsource/bricolage-grotesque/800.css'; import '@fontsource/space-mono/700.css';
 import './styles.css';
@@ -9,14 +9,18 @@ import './live.css';
 document.documentElement.classList.add('fd');
 const show = (title: string, text: string) => { document.getElementById('root')!.innerHTML = `<main class="only"><h1>${title}</h1><p>${text}</p></main>`; };
 const open = (take = false): Promise<void> => startStudio(take).then(async (ok) => {
-  if (ok) { await import('./main.tsx'); return; }
+  if (ok) {
+    // When the peek runs out the page reloads onto the sign-up. Their work stays saved.
+    const end = peeking(); if (end) setTimeout(() => location.reload(), end - Date.now() + 500);
+    await import('./main.tsx'); return;
+  }
   show('Your studio is open in another tab', 'Use it here, and the other tab will step aside. Your saved work comes with you.');
   const b = document.createElement('button'); b.type = 'button'; b.className = 'btn main'; b.textContent = 'Use it here'; b.onclick = () => { b.disabled = true; void open(true); }; document.querySelector('.only')!.append(b);
 }, (e) => { console.error(e); show('The studio could not start', 'Use a recent version of Chrome, Edge, Safari or Firefox, and reload this page.'); });
 /** Nothing in the studio loads until the person has left an email and phone and has time left. */
 function gate(g: { state: 'signup' | 'over' | 'offline'; payUrl: string }) {
   if (g.state === 'offline') return show('We could not check your access', 'Check your connection and reload this page.');
-  if (g.state === 'signup') show('Your first film, today', 'Seven free days. Sign in or create your account on PlugMySite, then your studio opens.');
+  if (g.state === 'signup') show('Like what you saw?', 'Seven free days. Sign in or create your account on PlugMySite, then your studio opens.');
   else show('Your free trial has ended', 'Your work is still saved in this browser. Once you have paid, sign in to get back in.');
   // The front door: a film playing on one side, one way in on the other.
   const box = document.querySelector('.only')!, stage = document.createElement('aside'), side = document.createElement('div');

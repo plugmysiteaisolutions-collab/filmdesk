@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { TRIAL_DAYS } from '../../../src/core/trial.ts';
-import { access, type Offer, offer, unlock } from '../trial.ts';
+import { access, type Offer, offer, unlock, peeking } from '../trial.ts';
 import { useAction } from '../api.ts';
 import { Button, Field, Problem } from '../ui.tsx';
 
 /** One line at the top of the public studio. */
 export function TrialLine() {
   const [a, set] = useState(access); useEffect(() => { const h = () => set(access()); addEventListener('access', h); return () => removeEventListener('access', h); }, []); if (a.paid || (a.email && a.open)) return null;
-  if (a.again) return <p className="trial over">Please sign in again. <a href="#account">Sign in</a></p>;
+  if (peeking()) return <p className="trial">Sneak peek. <a href="#account">Sign up free to download</a></p>; if (a.again) return <p className="trial over">Please sign in again. <a href="#account">Sign in</a></p>;
   return <p className={a.open ? 'trial' : 'trial over'}>{a.open ? `Free trial: ${a.left} ${a.left === 1 ? 'day' : 'days'} left.` : 'Your free trial has ended.'} <a href="#account">{a.open ? 'See plans' : 'Get access'}</a></p>;
 }
 export function PlanPanel() {
