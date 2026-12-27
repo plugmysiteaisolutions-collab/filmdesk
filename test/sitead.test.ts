@@ -4,9 +4,11 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { checkFilm } from '../src/core/checks.ts';
 import { format } from '../src/core/formats.ts';
+import { guessFrom, PRESETS, presetFor } from '../src/core/presets.ts';
 import { Brand } from '../src/core/schema.ts';
 import { draftFromSite, MOST, pictureKey, siteFilm, star } from '../src/core/sitead.ts';
 import { fetchPicture, pictureType, readSite } from '../src/core/sitecheck.ts';
+import { styled } from '../src/core/styles.ts';
 import { sceneHtml } from '../src/render/stage.ts';
 import { Store } from '../src/server/db.ts';
 import { Studio } from '../src/server/service.ts';
@@ -46,6 +48,17 @@ describe('the ad', () => {
   it('gives a longer line more time', () => { const [a, b] = siteFilm({ ...ask, shots: [shot('p1', 'Short'), shot('p2', 'A much longer line that somebody needs a moment to read')] }).scenes; expect(b!.seconds).toBeGreaterThan(a!.seconds); });
   it('needs a yes, a picture, and no more than six', () => { expect(() => siteFilm({ ...ask, confirmed: false as never })).toThrow(/Tick the box/); expect(() => siteFilm({ ...ask, shots: [] })).toThrow(); expect(() => siteFilm({ ...ask, shots: Array.from({ length: MOST + 1 }, () => shot('p')) })).toThrow(); });
   it('stars the end of a line', () => { expect(star('Fresh *bread* every single morning')).toBe('Fresh bread every *single morning*'); expect(star('Babka')).toBe('*Babka*'); expect(star('')).toBe(''); });
+});
+
+describe('a look for each kind of business', () => {
+  it('guesses from the clearest text first', () => { expect(draftFromSite(read()).niche).toBe('restaurant'); expect(guessFrom(['Gursha Ethiopian Kitchen']).id).toBe('restaurant'); expect(guessFrom(['Bay Kitchens and Baths']).id).toBe('construction'); expect(guessFrom(['Northwind', 'Software for clinics']).id).toBe('saas'); expect(guessFrom(['Essence Jiu-Jitsu', 'A school for all levels']).id).toBe('fitness'); expect(guessFrom(['Zed', 'Hello']).id).toBe('other'); });
+  it('sets lettering and music, and lets a person change the lettering', () => {
+    const f = siteFilm({ ...ask, niche: 'fitness', accent: '#c8ff4d' }); expect(f).toMatchObject({ style: 'captions-bold', accent: '#c8ff4d' }); expect(f.scenes[0]!.items).toEqual(['music: pulse']); expect(f.scenes[1]!.items).toEqual(['logo']);
+    expect(siteFilm({ ...ask, niche: 'fitness', style: 'cinema' }).style).toBe('cinema'); expect(siteFilm(ask)).toMatchObject({ style: 'cinema-clean', accent: '' }); expect(() => siteFilm({ ...ask, niche: 'nope' })).toThrow();
+  });
+  it('can wear every one of them', () => { for (const p of PRESETS) expect(siteFilm({ ...ask, niche: p.id }).style, p.id).toBe(p.look); });
+  it('keeps the logo on the last card in every lettering', () => { const b = Brand.parse({ name: 'x', logo: 'mark' }); for (const p of PRESETS) expect(sceneHtml(siteFilm({ ...ask, niche: p.id }).scenes.at(-1)!, styled(b, { style: p.look, ownColors: true }), format('reel'), (x) => x), p.id).toContain('src="mark"'); });
+  it('knows a saved business', () => { expect(presetFor({ name: 'A', what: 'We fix cars', industry: 'dental' }).id).toBe('dental'); expect(presetFor({ name: 'A', what: 'We fix cars', industry: 'other' }).id).toBe('auto'); });
 });
 
 describe('pictures from a website', () => {

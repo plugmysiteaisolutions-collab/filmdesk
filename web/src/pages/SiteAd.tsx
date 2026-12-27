@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { format } from '../../../src/core/formats.ts';
-import { LETTERING } from '../../../src/core/realads.ts';
+import { presetOf } from '../../../src/core/presets.ts';
+import { NicheLooks } from '../Niche.tsx';
 import { Brand as Shape } from '../../../src/core/schema.ts';
-import { MOST, type SiteAdAsk, type SiteDraft, siteFilm, star } from '../../../src/core/sitead.ts';
-import { styled } from '../../../src/core/styles.ts';
+import { MOST, type SiteAdAsk, type SiteDraft, siteFilm, star, WEAR } from '../../../src/core/sitead.ts';
+import { style as styleOf, styled } from '../../../src/core/styles.ts';
 import { type Asset, type Brand, call, type Film, file, go, type Saved, useAction, useData } from '../api.ts';
 import { readable } from '../photo.ts';
 import { Player } from '../Preview.tsx';
@@ -56,15 +57,15 @@ function Start({ brand }: { brand: Brand | null }) {
 }
 
 function Maker({ work, saved, onBack, drop }: { work: Work; saved: Brand | null; onBack: () => void; drop: (ids: string[]) => Promise<void> }) {
-  const [pics, setPics] = useState(work.pics), [added, setAdded] = useState(work.added), [name, setName] = useState(work.name), [style, setStyle] = useState<NonNullable<SiteAdAsk['style']>>('cinema-clean');
+  const [pics, setPics] = useState(work.pics), [added, setAdded] = useState(work.added), [name, setName] = useState(work.name), [style, setStyle] = useState<NonNullable<SiteAdAsk['style']>>(presetOf(work.niche).look as NonNullable<SiteAdAsk['style']>), [niche, setNiche] = useState(work.niche), [tint, setTint] = useState(work.colors.length ? '' : presetOf(work.niche).accent);
   // Only the page itself says what a picture shows. One without a name gets a general line or stays quiet, because the wrong product's name would be untrue.
   const [shots, setShots] = useState<Shot[]>(() => work.pics.filter((p, _, all) => !p.cut || all.every((x) => x.cut)).slice(0, 4).map((p, i) => ({ picture: p.asset.id, whole: p.wide, text: star((i ? p.near || (i === 1 ? work.openings.slice(1).find((o) => !o.startsWith('Meet ')) ?? work.lines[0] : '') : work.openings[0]) ?? '') })));
   const [offer, setOffer] = useState(() => { const o = work.offers.find((x) => /\bfree\b|% off/i.test(x)); return o ? star(o) : ''; }), [end, setEnd] = useState(() => star(work.ends[0]!)), [logo, setLogo] = useState(work.logo), [main, setMain] = useState(work.colors[0] ?? '#15181c'), [accent, setAccent] = useState(work.colors[1] ?? work.colors[0] ?? '#ffcf33');
   const [ok, setOk] = useState(false), [keep, setKeep] = useState(false), [at, setAt] = useState(0), { busy, error, run } = useAction();
   // A saved business keeps its own look until someone asks to replace it.
   const own = !saved || keep, brand = useMemo(() => { const base = Shape.parse(own ? { ...(saved ?? {}), name: name.trim() || 'Your business', logo } : saved); return own ? { ...base, colors: { ...base.colors, primary: main, accent } } : base; }, [saved, own, name, logo, main, accent]);
-  const ask = { name: name.trim() || 'Your business', website: work.website, shots, offer, end, style, logo: own ? logo : '', ending: own && logo && work.darkLogo ? 'light' as const : 'dark' as const, ...(own ? { colors: brand.colors } : {}), keep };
-  const film = useMemo<Film | null>(() => (shots.length ? siteFilm({ ...ask, confirmed: true }) : null), [name, shots, offer, end, style]);
+  const ask = { name: name.trim() || 'Your business', website: work.website, shots, offer, end, niche, style, accent: tint, logo: own ? logo : '', ending: own && logo && work.darkLogo ? 'light' as const : 'dark' as const, ...(own ? { colors: brand.colors } : {}), keep };
+  const film = useMemo<Film | null>(() => (shots.length ? siteFilm({ ...ask, confirmed: true }) : null), [name, shots, offer, end, niche, style, tint]);
   const put = (i: number, x: Partial<Shot>) => { setShots(shots.map((s, n) => (n === i ? { ...s, ...x } : s))); setAt(i); };
   const toggle = (p: Pic) => { const i = shots.findIndex((s) => s.picture === p.asset.id); if (i >= 0) { setShots(shots.filter((_, n) => n !== i)); setAt(0); return; } if (shots.length >= MOST) return; const said = new Set(shots.map((s) => s.text.replaceAll('*', ''))), line = p.near && !said.has(p.near) ? p.near : ''; setShots([...shots, { picture: p.asset.id, whole: p.wide, text: line && star(line) }]); setAt(shots.length); };
   const move = (i: number) => { const l = [...shots]; [l[i - 1], l[i]] = [l[i]!, l[i - 1]!]; setShots(l); setAt(i - 1); };
@@ -86,10 +87,11 @@ function Maker({ work, saved, onBack, drop }: { work: Work; saved: Brand | null;
             {i === shot && <Found list={i ? [...new Set([pics.find((p) => p.asset.id === s.picture)?.near ?? '', ...work.lines.slice(0, 7)])].filter(Boolean) : work.openings} on={s.text} set={(text) => put(i, { text })} />}
             <div className="acts"><label className="check"><input type="checkbox" checked={s.whole} onChange={(e) => put(i, { whole: e.target.checked })} /> Show the whole picture</label>{i > 0 && <Button kind="quiet" onClick={() => move(i)}>Move earlier</Button>}</div></div></li>)}</ol></fieldset>}
         <Field label="Offer" hint="Optional. Only use an offer or price that is right today."><input maxLength={100} value={offer} onFocus={() => setAt(shots.length)} onChange={(e) => setOffer(e.target.value)} /></Field><Found list={work.offers} on={offer} set={setOffer} />
-        <Field label="Last line" hint={`Your name and ${work.address} show under it.`}><input maxLength={80} value={end} onFocus={() => setAt(99)} onChange={(e) => setEnd(e.target.value)} /></Field><Found list={work.ends} on={end} set={setEnd} />
-        <Pick label="Lettering" options={LETTERING as { id: NonNullable<SiteAdAsk['style']>; name: string }[]} value={style} onChange={setStyle} />
+        <Field label="Last line" hint={`Your name and ${work.address} show under it.`}><input maxLength={80} value={end} onFocus={() => setAt(99)} onChange={(e) => setEnd(e.target.value)} /></Field><Found list={[...new Set([...work.ends, presetOf(niche).end.replaceAll('*', '')])]} on={end} set={setEnd} />
+        {film && <NicheLooks scene={film.scenes.find((s) => s.visual === 'footage' && s.headline) ?? film.scenes[0]!} brand={brand} format={format('reel')} assets={pics.map((p) => p.asset)} near={work.niche} picked={style === presetOf(niche).look ? niche : ''} onPick={(p) => { setNiche(p.id); setStyle(p.look as typeof style); setTint(p.accent); }} />}
+        <details><summary>Change the lettering</summary><Pick label="Lettering" options={WEAR.map((id) => ({ id, name: styleOf(id).name }))} value={style} onChange={setStyle} /></details>
         {saved && <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Replace my saved name, colors and logo with the ones from this website</label>}
-        {own && <fieldset className="colors"><legend>Colors</legend><label><input type="color" value={main} onChange={(e) => setMain(e.target.value)} />Main</label><label><input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} />Highlight</label>{logo && <span className="logo-pick"><img src={src(logo)} alt="The logo we found" /><Button kind="quiet" onClick={() => setLogo('')}>Leave out the logo</Button></span>}</fieldset>}
+        {own && <fieldset className="colors"><legend>Colors</legend><label><input type="color" value={main} onChange={(e) => setMain(e.target.value)} />Main</label><label><input type="color" value={tint || accent} onChange={(e) => { setAccent(e.target.value); setTint(''); }} />Highlight</label>{logo && <span className="logo-pick"><img src={src(logo)} alt="The logo we found" /><Button kind="quiet" onClick={() => setLogo('')}>Leave out the logo</Button></span>}</fieldset>}
         <label className="check"><input type="checkbox" required checked={ok} onChange={(e) => setOk(e.target.checked)} /> I may use these pictures, and the words are true today.</label>
         <Problem>{error}</Problem>
         <Button kind="main" type="submit" busy={!!busy} disabled={!shots.length}>{busy === 'make' ? 'Making it' : 'Make this ad'}</Button>

@@ -1,5 +1,6 @@
 import { CONCEPTS } from './concepts.ts';
 import { Brief, Film, type Brand } from './schema.ts';
+import { MARK } from './cuts.ts';
 import type { StyleId } from './styles.ts';
 import { PAUSE } from './voice.ts';
 
@@ -103,15 +104,15 @@ export function endLine(s: Script, brand: Pick<Brand, 'name' | 'action'>): Line 
 /** The customer's own screen, shown right after the turn. Startups sell a product people have to see. */
 export type Product = { asset: string; text: string; say?: string };
 /** Builds the film. `clips` gives the stored file for each shot. */
-export function realAd(ask: { ad: string; script: string; lines: Line[]; end: Line; style: StyleId; clips: Record<string, string>; product?: Product | undefined; /** One line for each shot, then the last card. */ say?: string[]; narrator?: string; /** Shots that show the customer's own picture or video. They lose the sound made for the clip they replace. */ own?: string[] }, brand: Pick<Brand, 'name'>): Film {
+export function realAd(ask: { ad: string; script: string; lines: Line[]; end: Line; style: StyleId; /** The color of the key words. Left out, it is the brand's. */ accent?: string; clips: Record<string, string>; product?: Product | undefined; /** One line for each shot, then the last card. */ say?: string[]; narrator?: string; /** Shots that show the customer's own picture or video. They lose the sound made for the clip they replace. */ own?: string[] }, brand: Pick<Brand, 'name'>): Film {
   const ad = adOf(ask.ad), s = scriptOf(ad, ask.script), turn = ad.shots.findIndex((x) => x.id === ad.turn);
   // A longer last line stays up long enough to read.
   const last = Math.max(END_SECONDS, Math.ceil((`${ask.end.text} ${ask.end.small}`.split(/\s+/).filter(Boolean).length / 2.7) * 2) / 2);
   const scenes = ad.shots.map((x, i) => ({ id: `real-${x.id}`, role: x.name, headline: ask.lines[i]?.text ?? '', sub: ask.lines[i]?.small ?? '', voice: ask.say?.[i] || PAUSE, visual: 'footage', assets: ask.clips[x.id] ? [ask.clips[x.id]!] : [], items: [...(x.sound && !ask.own?.includes(x.id) ? [`sound: ${x.sound}`] : []), ...(ad.mood && !i ? [`music: ${ad.mood}`] : []), ...(x.music ? [`music: ${x.music}`] : [])], seconds: x.seconds, tone: i < turn ? 'dark' : 'light' }));
   const shown = ask.product ? [{ id: 'real-product', role: 'Your product', headline: ask.product.text, voice: ask.product.say || spoken(ask.product.text), visual: 'demo', assets: [ask.product.asset], seconds: 4, tone: 'light' }] : [];
   return Film.parse({
-    title: `${brand.name}: ${ad.name}`.slice(0, 120), style: ask.style, ownColors: true, workflow: 'real-footage', narrator: ask.narrator ?? '',
+    title: `${brand.name}: ${ad.name}`.slice(0, 120), style: ask.style, accent: ask.accent ?? '', ownColors: true, workflow: 'real-footage', narrator: ask.narrator ?? '',
     brief: Brief.parse({ structure: s.tale, formats: ['reel'], seconds: Math.round(ad.shots.reduce((n, x) => n + x.seconds, last + (ask.product ? 4 : 0))) }),
-    scenes: [...scenes.slice(0, turn + 1), ...shown, ...scenes.slice(turn + 1), { id: 'real-end', role: 'Ending', headline: ask.end.text, sub: ask.end.small.trim(), voice: ask.say?.[ad.shots.length] || PAUSE, visual: 'words', seconds: last, tone: 'dark' }],
+    scenes: [...scenes.slice(0, turn + 1), ...shown, ...scenes.slice(turn + 1), { id: 'real-end', role: 'Ending', headline: ask.end.text, sub: ask.end.small.trim(), voice: ask.say?.[ad.shots.length] || PAUSE, visual: 'words', items: [MARK], seconds: last, tone: 'dark' }],
   });
 }

@@ -12,6 +12,8 @@ export type Word = { text: string; from: number; to: number };
 export const SAID = 'said: ';
 /** Marks a shot that does not slowly zoom, so a cut inside one clip does not jump. */
 export const HOLD = 'hold';
+/** Written on a card of words, it puts the logo above them and centers both, in any lettering. */
+export const MARK = 'logo';
 export const MIN = 1, MAX = 20, MOST = 23;
 const FPS = 24, snap = (t: number) => Math.round(t * FPS) / FPS, size = (p: Piece) => p.to - p.from;
 export const lasts = (pieces: Piece[]) => pieces.reduce((n, p) => n + size(p), 0);

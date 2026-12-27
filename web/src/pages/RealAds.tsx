@@ -4,6 +4,8 @@ import { ADS, adOf, endLine, lastSaid, type Line, LETTERING, lineSaid, linesFor,
 import { Brand as Shape } from '../../../src/core/schema.ts';
 import { structure } from '../../../src/core/structures.ts';
 import { styled } from '../../../src/core/styles.ts';
+import { presetFor } from '../../../src/core/presets.ts';
+import { NicheLooks } from '../Niche.tsx';
 import { OWN } from '../../../src/core/voice.ts';
 import { type Asset, type Brand, call, type Film, file, go, type Reviewed, type Saved, useAction, useData } from '../api.ts';
 import { CLIPS, clipUrl } from '../Filmed.tsx';
@@ -22,8 +24,8 @@ export function RealAdsPage() {
 }
 
 function Maker({ brand, ready }: { brand: Brand; ready: boolean }) {
-  const [adId, setAd] = useState(() => adOf(sessionStorage.getItem('ad') ?? '').id), ad = adOf(adId), first = ad.scripts[0]!, [id, setId] = useState(first.id), [lines, setLines] = useState<Line[]>(() => linesFor(first, brand)), [end, setEnd] = useState<Line>(() => endLine(first, brand)), [say, setSay] = useState<string[]>(() => sayFor(first, linesFor(first, brand), endLine(first, brand), brand)), [narrator, setNarrator] = useState(ad.narrator ?? ''), [voicing, setVoicing] = useState(!!ad.narrator), [stage, setStage] = useState<Stage>({ run: 0 }), [style, setStyle] = useState(LETTERING[0]!.id), [at, setAt] = useState(0), [product, setProduct] = useState<{ asset: Saved<Asset>; text: string }>(), [mine, setMine] = useState<Record<string, Saved<Asset>>>({}), { busy, error, run } = useAction();
-  const pick = scriptOf(ad, id), film = useMemo(() => realAd({ ad: adId, script: id, lines, end, style, clips: { ...STAND_IN, ...Object.fromEntries(Object.entries(mine).map(([k, a]) => [k, a.id])) }, own: Object.keys(mine), product: product && { asset: product.asset.id, text: product.text }, say, narrator }, brand), [adId, id, lines, end, style, mine, product, say, narrator, brand]), proof = structure(pick.tale).evidence;
+  const [adId, setAd] = useState(() => adOf(sessionStorage.getItem('ad') ?? '').id), ad = adOf(adId), first = ad.scripts[0]!, [id, setId] = useState(first.id), [lines, setLines] = useState<Line[]>(() => linesFor(first, brand)), [end, setEnd] = useState<Line>(() => endLine(first, brand)), [say, setSay] = useState<string[]>(() => sayFor(first, linesFor(first, brand), endLine(first, brand), brand)), [narrator, setNarrator] = useState(ad.narrator ?? ''), [voicing, setVoicing] = useState(!!ad.narrator), [stage, setStage] = useState<Stage>({ run: 0 }), [style, setStyle] = useState(LETTERING[0]!.id), [niche, setNiche] = useState(''), [tint, setTint] = useState(''), [at, setAt] = useState(0), [product, setProduct] = useState<{ asset: Saved<Asset>; text: string }>(), [mine, setMine] = useState<Record<string, Saved<Asset>>>({}), { busy, error, run } = useAction();
+  const pick = scriptOf(ad, id), film = useMemo(() => realAd({ ad: adId, script: id, lines, end, style, accent: tint, clips: { ...STAND_IN, ...Object.fromEntries(Object.entries(mine).map(([k, a]) => [k, a.id])) }, own: Object.keys(mine), product: product && { asset: product.asset.id, text: product.text }, say, narrator }, brand), [adId, id, lines, end, style, tint, mine, product, say, narrator, brand]), proof = structure(pick.tale).evidence;
   const choose = (next: string, from = ad) => { const s = scriptOf(from, next); setId(s.id); const l = linesFor(s, brand), e = endLine(s, brand); setLines(l); setEnd(e); setSay(sayFor(s, l, e, brand)); setAt(0); };
   /** Another edit keeps the kind of script, when it has one like it. */
   const swap = (next: string) => { const to = adOf(next); setAd(next); sessionStorage.setItem('ad', next); choose(id, to); if (!narrator.startsWith(OWN)) { setNarrator(to.narrator ?? ''); setVoicing(!!to.narrator); } };
@@ -46,7 +48,7 @@ function Maker({ brand, ready }: { brand: Brand; ready: boolean }) {
       clips[s.id] = (await call<Saved<Asset>>(`/assets?name=${name}`, 'POST', await r.blob())).id;
     }
     const { film: { id: made, updatedAt: _u, ...was } } = await call<Reviewed>('/films', 'POST', { structure: pick.tale, formats: ['reel'], ai: false });
-    await call(`/films/${made}`, 'PUT', { ...was, ...realAd({ ad: adId, script: id, lines, end, style, clips, own: Object.keys(mine), product: product && { asset: product.asset.id, text: product.text }, say, narrator }, brand) });
+    await call(`/films/${made}`, 'PUT', { ...was, ...realAd({ ad: adId, script: id, lines, end, style, accent: tint, clips, own: Object.keys(mine), product: product && { asset: product.asset.id, text: product.text }, say, narrator }, brand) });
     go(`films/${made}`);
   });
   return <Page title="Real footage ad" lead="Finished ads, cut from real filmed clips. Pick one, add your own words, pictures, videos and voice, then download it.">
@@ -56,7 +58,8 @@ function Maker({ brand, ready }: { brand: Brand; ready: boolean }) {
       <form className="right" onSubmit={(e) => { e.preventDefault(); void make(); }}>
         <Pick label="Script" options={ad.scripts} value={id} onChange={(x) => choose(x)} />
         <p className="dim">{pick.use} {proof}</p>
-        <Pick label="Lettering" options={LETTERING} value={style} onChange={setStyle} />
+        <Pick label="Lettering" options={niche ? [...LETTERING, { id: style, name: 'From your look' }].filter((x, i, all) => all.findIndex((y) => y.id === x.id) === i) : LETTERING} value={style} onChange={(x) => { setStyle(x); setNiche(''); setTint(''); }} />
+        <Pictures.Provider value={(x) => clipOf(x).replace(/mp4$/, 'jpg')}><NicheLooks scene={{ ...(film.scenes.find((s) => s.visual === 'footage' && s.headline.includes('*')) ?? film.scenes[0]!), assets: [ad.shots[Math.max(0, lines.findIndex((l) => l.text.includes('*')))]!.id], seconds: 3 }} brand={brand} format={format('reel')} near={presetFor(brand).id} picked={niche} onPick={(p) => { setNiche(p.id); setStyle(p.look); setTint(p.accent); }} /></Pictures.Provider>
         <VoicePicker key={adId} film={film} at={at} value={narrator} onChange={(v, mine) => { setNarrator(v); setVoicing(!!v || mine); }} stage={setStage} />
         <fieldset className="shots"><legend>Your captions</legend><p className="dim">Put *stars* around the words to highlight. Leave a line empty to let the picture speak.{voicing && ' The line with the speaker mark is what the voice says. Write [pause] to keep it quiet.'}</p>
           <div className="acts"><label className="btn plain">{busy === 'shot0' ? 'Adding them' : 'Use my own pictures and videos'}<input type="file" multiple className="hide" aria-label="Use my own pictures and videos" accept={MEDIA} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void swapIn(f, 0); }} /></label><span className="dim">Pick up to {ad.shots.length} at once, or change one shot at a time.</span></div>
