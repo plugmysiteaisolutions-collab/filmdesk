@@ -46,6 +46,23 @@ export function Quiet({ src, poster, label }: { src: string; poster: string; lab
 }
 export const Loop = ({ id, label }: { id: string; label?: string }) => <Quiet src={clipUrl(id)} poster={stillOf(clipUrl(id))} label={label} />;
 
+/** The finished film for an example, with its sound. The light copy next to it is silent. */
+const whole = (ad: string) => `/films/${ad.startsWith('design-') ? 'design' : 'niche'}/${ad.slice(ad.indexOf('-') + 1)}`;
+/** Only one film is heard at a time, wherever on the page the others are. */
+const hush = (me: HTMLVideoElement) => document.querySelectorAll('video').forEach((v) => { if (v !== me && !v.muted) v.pause(); });
+/** Plays an example from the start, with sound and controls. It is only shown after a press, so the browser lets it play. */
+export function Watch({ ad, name }: { ad: string; name: string }) {
+  const ref = useRef<HTMLVideoElement>(null), poster = `${whole(ad).replace('/films/', '/films/light/')}.webp`;
+  useEffect(() => { const v = ref.current!; v.focus({ preventScroll: true }); void v.play().catch(() => undefined); }, [ad]);
+  return <video key={ad} ref={ref} className="watching" controls playsInline preload="auto" src={`${whole(ad)}.mp4?v=2`} poster={poster} style={behindClip(poster)} aria-label={`${name}, example ad`} onPlay={(e) => hush(e.currentTarget)} />;
+}
+/** An example in a list. A press plays it where it is, and a link under it opens it in the studio. */
+export function PlayHere({ ad, name, note, href, onMake }: { ad: string; name: string; note: string; href: string; onMake: () => void }) {
+  const [on, setOn] = useState(false), light = whole(ad).replace('/films/', '/films/light/');
+  return <div className="playhere">{on ? <Watch ad={ad} name={name} /> : <button type="button" className="press" aria-label={`Play ${name}`} onClick={() => setOn(true)}><Quiet src={`${light}.mp4`} poster={`${light}.webp`} /><i aria-hidden="true" /></button>}
+    <b>{name}</b><span>{note}</span><a href={href} aria-label={`Make ${name} yours`} onClick={onMake}>Make it yours</a></div>;
+}
+
 /** Films we finished for PlugMySite. A new `v` replaces a film that browsers have kept. `ad` is the template each one can be made from. */
 export const FILMS: { file: string; name: string; use: string; ad?: string; v?: number }[] = [
   { file: 'natural-habitat', name: 'Natural habitat', use: 'A nature documentary about one small business owner.', ad: 'nature' },

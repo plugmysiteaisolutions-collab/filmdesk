@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FAQ } from '../src/core/faq.ts';
+import { UPDATED } from '../src/core/guides.ts';
 
 /** What search engines and shared links need, and the two pages a customer may want to read before writing to us. */
 export const SITE = 'https://getfilmdesk.com';
@@ -8,11 +9,16 @@ const about = 'Make video ads for your business: paste your website, bring a lon
 
 /** Tags for one page: its one true address, how it looks when shared, and what Google may show about it. */
 export function head(path: string, title: string, description = about) {
-  const url = `${SITE}${path}`, data = { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'GetFilmdesk', url: `${SITE}/`, description: about, applicationCategory: 'MultimediaApplication', operatingSystem: 'Web browser', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', description: '7-day free trial' }, publisher: { '@type': 'Organization', name: 'PlugMySite', url: 'https://plugmysite.com' } };
-  return [`<link rel="canonical" href="${url}">`, '<meta property="og:type" content="website">', '<meta property="og:site_name" content="GetFilmdesk">', `<meta property="og:url" content="${url}">`, `<meta property="og:image" content="${SITE}/og.jpg">`, '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">', '<meta name="twitter:card" content="summary_large_image">',
+  const url = `${SITE}${path}`, data = { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'GetFilmdesk', url: `${SITE}/`, description: about, applicationCategory: 'MultimediaApplication', operatingSystem: 'Web browser', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', description: '7-day free trial' }, publisher: { '@id': `${SITE}/#maker` } };
+  return [`<link rel="canonical" href="${url}">`, '<meta property="og:type" content="website">', '<meta property="og:site_name" content="GetFilmdesk">', `<meta property="og:url" content="${url}">`, `<meta property="og:image" content="${SITE}/og.jpg">`, '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">', '<meta property="og:image:alt" content="GetFilmdesk: video ads made in your browser">', '<meta property="og:locale" content="en_US">', '<meta name="robots" content="index, follow, max-image-preview:large, max-video-preview:-1, max-snippet:-1">', '<meta name="twitter:card" content="summary_large_image">',
     ...(process.env.GOOGLE_SITE_VERIFICATION && path === '/' ? [`<meta name="google-site-verification" content="${process.env.GOOGLE_SITE_VERIFICATION.replace(/[^\w-]/g, '')}">`] : []),
-    ...(path === '/' ? [{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'GetFilmdesk', url: `${SITE}/` }, data, { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) }].map((d) => `<script type="application/ld+json">${JSON.stringify(d)}</script>`) : [`<meta property="og:title" content="${title}">`, `<meta property="og:description" content="${description}">`])].join('');
+    ...(path === '/' ? [{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'GetFilmdesk', alternateName: ['Get Filmdesk', 'getfilmdesk.com'], url: `${SITE}/`, publisher: { '@id': `${SITE}/#maker` } }, { '@context': 'https://schema.org', '@type': 'Organization', '@id': `${SITE}/#maker`, name: 'PlugMySite', url: 'https://plugmysite.com', brand: { '@type': 'Brand', name: 'GetFilmdesk', logo: `${SITE}/favicon.png` } }, data, { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) }].map((d) => `<script type="application/ld+json">${JSON.stringify(d)}</script>`) : [`<meta property="og:title" content="${title}">`, `<meta property="og:description" content="${description}">`])].join('');
 }
+
+/** Shows Bing, and the search engines that share its list, that a request to look again comes from this site. It is public on purpose. */
+export const INDEXNOW = 'ea414253e0da209506de41dc67739089';
+const xml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export type SiteFilm = { name: string; about: string; picture: string; video: string; seconds: number };
 
 const PAGES = {
   privacy: { title: 'Privacy', body: `<p>GetFilmdesk is made by PlugMySite.</p>
@@ -42,10 +48,12 @@ const PAGES = {
 <h2>More</h2><p>PlugMySite's terms of service also apply to what you buy from us: <a href="https://plugmysite.com/terms">plugmysite.com/terms</a>. Questions: use the <a href="/#contact">contact form</a>.</p>` },
 };
 
-export function extraPages(dir: string, guides: { path: string; short: string; about: string }[] = []) {
+export function extraPages(dir: string, guides: { path: string; short: string; about: string; films?: SiteFilm[] }[] = []) {
   for (const [name, p] of Object.entries(PAGES)) writeFileSync(join(dir, `${name}.html`), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" sizes="96x96" href="/favicon.png"><title>${p.title} | GetFilmdesk</title><meta name="description" content="${p.title} for GetFilmdesk, by PlugMySite.">${head(`/${name}`, `${p.title} | GetFilmdesk`, `${p.title} for GetFilmdesk, by PlugMySite.`)}<style>body{font:17px/1.6 system-ui,sans-serif;background:#eceef2;color:#12131a;max-width:680px;margin:0 auto;padding:48px 24px}h1{font-size:40px;margin:24px 0 8px}h2{font-size:21px;margin:32px 0 4px}a{color:#b02510}</style></head><body><a href="/">GetFilmdesk</a><main><h1>${p.title}</h1>${p.body}</main></body></html>`);
   writeFileSync(join(dir, 'llms.txt'), `# GetFilmdesk\n\n> ${about}\n\n## Pages\n\n- [Front page](${SITE}/): what it does, stories, playbooks and prices for finished 3D films\n- [Studio](${SITE}/studio): make videos, memes and posts in the browser\n${guides.map((g) => `- [${g.short}](${SITE}${g.path}): ${g.about}\n`).join('')}- [Privacy](${SITE}/privacy)\n- [Terms](${SITE}/terms)\n\n## Questions\n\n${FAQ.map(([q, a]) => `### ${q}\n\n${a}`).join('\n\n')}\n`);
   writeFileSync(join(dir, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE}/sitemap.xml\n`);
   // Only pages worth finding. Privacy and terms stay open to read, but Google is not pointed at them.
-  const day = new Date().toISOString().slice(0, 10); writeFileSync(join(dir, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', ...guides.map((g) => g.path), '/studio'].map((p) => `<url><loc>${SITE}${p}</loc><lastmod>${day}</lastmod></url>`).join('')}</urlset>\n`);
+  const film = (f: SiteFilm) => `<video:video><video:thumbnail_loc>${SITE}${f.picture}</video:thumbnail_loc><video:title>${xml(f.name)}</video:title><video:description>${xml(f.about)}</video:description><video:content_loc>${SITE}${f.video}</video:content_loc>${f.seconds ? `<video:duration>${f.seconds}</video:duration>` : ''}<video:publication_date>${UPDATED}</video:publication_date></video:video>`;
+  writeFileSync(join(dir, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">\n${[{ path: '/' }, ...guides, { path: '/studio' }].map((g: { path: string; films?: SiteFilm[] }) => `<url><loc>${SITE}${g.path}</loc><lastmod>${UPDATED}</lastmod>${(g.films ?? []).map(film).join('')}</url>`).join('\n')}\n</urlset>\n`);
+  writeFileSync(join(dir, `${INDEXNOW}.txt`), INDEXNOW);
 }

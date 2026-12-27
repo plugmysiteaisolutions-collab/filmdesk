@@ -1,5 +1,5 @@
 import { type Graphic, type GraphicId, graphicOf, GRAPHICS } from '../../src/core/graphics.ts';
-import { Quiet } from './Filmed.tsx';
+import { PlayHere, Quiet } from './Filmed.tsx';
 import { ADS } from '../../src/core/realads.ts';
 import { templateOf, TEMPLATES } from '../../src/core/talk.ts';
 import { useState } from 'react';
@@ -12,9 +12,9 @@ export function GraphicWords({ value, onChange, shot, onFocus }: { value: Graphi
     {value && g && g.fields.map((f, i) => <input key={f} className="small" aria-label={`${f}, ${shot}`} placeholder={f} maxLength={Math.max(room, value.words[i]?.length ?? 0)} value={value.words[i] ?? ''} onFocus={onFocus} onChange={(e) => onChange({ ...value, words: g.fields.map((_, n) => (n === i ? e.target.value.replaceAll('|', '/') : value.words[n] ?? '')) })} />)}</div>;
 }
 
-type Wall = { picked?: string; onPick: (ad: string) => void; /** Makes each one a link, for pages outside the studio. */ href?: string };
+type Wall = { picked?: string; onPick: (ad: string) => void; /** Pages outside the studio play each one where it is, with this link under it. */ href?: string };
 function Tiles({ ads, from, picked, onPick, href }: Wall & { ads: { id: string; name: string; note: string }[]; from: string }) {
-  return <ul className="nwall">{ads.map((a) => { const file = `/films/light/${from}/${a.id.slice(a.id.indexOf('-') + 1)}`, inside = <><Quiet src={`${file}.mp4`} poster={`${file}.webp`} /><b>{a.name}</b><span>{a.note}</span></>; return <li key={a.id}>{href ? <a href={href} onClick={() => onPick(a.id)}>{inside}</a> : <button type="button" aria-pressed={a.id === picked} onClick={() => onPick(a.id)}>{inside}</button>}</li>; })}</ul>;
+  return <ul className="nwall">{ads.map((a) => { const file = `/films/light/${from}/${a.id.slice(a.id.indexOf('-') + 1)}`, inside = <><Quiet src={`${file}.mp4`} poster={`${file}.webp`} /><b>{a.name}</b><span>{a.note}</span></>; return <li key={a.id}>{href ? <PlayHere ad={a.id} name={a.name} note={a.note} href={href} onMake={() => onPick(a.id)} /> : <button type="button" aria-pressed={a.id === picked} onClick={() => onPick(a.id)}>{inside}</button>}</li>; })}</ul>;
 }
 export const NICHE_ADS = ADS.filter((a) => a.look), DESIGN_ADS = ADS.filter((a) => a.design);
 /** A finished example for each kind of business. They play silently while someone can see them. */

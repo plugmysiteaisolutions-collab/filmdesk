@@ -9,5 +9,6 @@ export const FAQ: [question: string, answer: string][] = [
   ['Can I be in the video myself?', 'Yes. Film yourself in the studio or bring a clip. You can cut out the pauses, put captions on it and cover any part with your product screen.'],
   ['Can my video have a voiceover?', 'Yes. Record your own voice, or pick a made voice. Both happen in your browser, so your words are not sent anywhere.'],
   ['Can ChatGPT or Claude help with the script?', 'Yes. Copy the request the studio writes, paste it into your assistant, and paste its answer back. Each line lands in the right scene.'],
+  ['How do I download or post my video?', 'Make the video, then press Download. On a phone you can send it straight to Instagram, TikTok or another app, with your caption copied. You check the post there before it goes out.'],
   ['Can you make the video for me?', 'Yes. Send us the draft. We draw a storyboard for free, and you pay only after you approve it.'],
 ];
