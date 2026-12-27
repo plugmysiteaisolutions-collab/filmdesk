@@ -34,6 +34,9 @@ async function fonts(html: string) {
   return out.join('');
 }
 
+/** Safari does not enlarge a page through the drawing's viewBox: the page stayed small in one corner. There, and in every browser on an iPhone, the page itself is zoomed. */
+const SAFARI = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium/.test(navigator.userAgent);
+
 /** Draws a page of plain HTML onto a canvas, frame by frame. The same page is on screen in the preview, so the picture matches it. */
 export class Painter {
   private host = document.createElement('div'); private start = ''; private img = new Image(); private first = true;
@@ -44,7 +47,7 @@ export class Painter {
   }
   async paint(c: CanvasRenderingContext2D) {
     const { w, h } = this, { width, height } = c.canvas, page = [...this.host.childNodes].map((n) => new XMLSerializer().serializeToString(n)).join('');
-    const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${w} ${h}"><foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w}px;height:${h}px">`)}${this.start}${encodeURIComponent(`${page}</div></foreignObject></svg>`)}`;
+    const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"${SAFARI ? '' : ` viewBox="0 0 ${w} ${h}"`}><foreignObject width="${SAFARI ? width : w}" height="${SAFARI ? height : h}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w}px;height:${h}px${SAFARI ? `;zoom:${width / w}` : ''}">`)}${this.start}${encodeURIComponent(`${page}</div></foreignObject></svg>`)}`;
     this.img.src = src; await this.img.decode(); 
     // Safari paints a new page before its fonts and pictures are ready, so the first one is drawn again.
     if (this.first) { this.first = false; const t = document.createElement('canvas'); t.width = t.height = 8; t.getContext('2d')!.drawImage(this.img, 0, 0, 8, 8); await new Promise((r) => setTimeout(r, 80)); }
