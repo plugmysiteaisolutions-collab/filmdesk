@@ -121,7 +121,7 @@ Titles for real filmed footage. They sit low, inside the safe area, over a soft 
 - **Story:** Any of the X formats in `src/core/realads.ts`: against the clock, the old way is over, say what everyone hates, point of view, it is like this for that.
 - **Sound:** A clock and a low note until the shot where the trouble ends (the first scene with a light background), then piano. It is made from the timing, with no samples.
 
-The clips in `web/public/real` come from [Coverr](https://coverr.co/license), whose license lets video editors offer its footage to their users. They are cropped, graded and silent. Never add a clip whose license is for personal use, forbids use in a tool, or shows a brand or a child. List each one in `web/public/real/CREDITS.md`.
+The clips in `web/public/real` come from [Coverr](https://coverr.co/license), whose license lets video editors offer its footage to their users. They are cropped, graded and silent. Never add a clip whose license is for personal use, forbids use in a tool, or shows a logo, a brand, a famous building or a child. Never give a person in a clip the words of a customer. List each one in `web/public/real/CREDITS.md`.
 
 ## Seen on X (December 2026)
 
