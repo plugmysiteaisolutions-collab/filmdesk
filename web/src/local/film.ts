@@ -4,7 +4,7 @@ import { format } from '../../../src/core/formats.ts';
 import { styled } from '../../../src/core/styles.ts';
 import type { Brand, Film, Scene } from '../../../src/core/schema.ts';
 import { filmScore, score, turnOf } from '../../../src/render/music.ts';
-import { addVoice, fitRecording, fitScenes, OWN, phrases, type Talk, talkOf } from '../../../src/core/voice.ts';
+import { addVoice, AI_VOICE, fitRecording, fitScenes, isMade, OWN, phrases, type Talk, talkOf } from '../../../src/core/voice.ts';
 import { fitText, pose, sceneHtml, STAGE_CSS } from '../../../src/render/stage.ts';
 import { inline, Painter, toBlob } from './raster.ts';
 
@@ -45,6 +45,8 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
       const video = await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1', 'vp8'], { width: W, height: H }); if (!video) throw new Error(job.quality === '4k' ? 'This browser cannot make a 4K video. Choose a smaller size.' : 'This browser cannot make videos. Use a recent Chrome, Edge or Safari.');
       out = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() }); picture = new CanvasSource(canvas, { codec: video, bitrate: QUALITY_HIGH, keyFrameInterval: 2 }); out.addVideoTrack(picture, { frameRate: FPS });
       const audio = job.music || speaking ? await getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: 48_000 }) : null, sound = audio && new AudioBufferSource({ codec: audio, bitrate: 192_000 }); if (sound) out.addAudioTrack(sound);
+      // Has to be set before the file is started.
+      if (speaking && isMade(job.voice)) out.setMetadataTags({ comment: AI_VOICE });
       await out.start();
       if (sound) { report(0, total, 'Writing the sound'); await new Promise((r) => setTimeout(r, 30)); const made = soundtrack(job.film.style, scenes, talk, job.music);
         const at48 = new OfflineAudioContext(2, Math.ceil(made.duration * 48_000), 48_000), node = at48.createBufferSource(); node.buffer = made; node.connect(at48.destination); node.start(); await sound.add(await at48.startRendering()); sound.close(); }

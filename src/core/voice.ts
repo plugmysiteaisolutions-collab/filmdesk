@@ -7,6 +7,12 @@ export type Spoken = { samples: Float32Array; rate: number };
 
 /** A recording of the customer's own voice, stored like any other file, is named by this and its id. */
 export const OWN = 'own:';
+/** Wording close to what California's SB 1050 gives as an example. It goes in the file and the caption, never on the picture: the owner does not want text there. */
+export const AI_VOICE = 'AI voice. No human performer is depicted in the narration.';
+/** A voice from the list, not somebody's own recording. */
+export const isMade = (voice: string | undefined) => !!voice && !voice.startsWith(OWN);
+/** The caption with the notice at the end, once, and short enough for Instagram. */
+export const captionFor = (caption: string, voice: string | undefined) => (!isMade(voice) || caption.includes(AI_VOICE) ? caption : [caption.trimEnd().slice(0, 2200 - AI_VOICE.length - 2), AI_VOICE].filter(Boolean).join('\n\n'));
 export const VoicePick = z.string().refine((v) => v === '' || (VOICE_IDS as string[]).includes(v) || /^own:[\w-]{1,80}$/.test(v), 'Choose one of the voices.');
 /** Written as a voice line, it keeps the voice quiet for that scene. */
 export const PAUSE = '[pause]';
