@@ -18,7 +18,7 @@ const open = (take = false): Promise<void> => startStudio(take).then(async (ok) 
 /** Nothing in the studio loads until the person has left an email and phone and has time left. */
 function gate(g: { state: 'signup' | 'over' | 'offline'; payUrl: string }) {
   if (g.state === 'offline') return show('We could not check your access', 'Check your connection and reload this page.');
-  if (g.state === 'signup') show('Your first film, today', `Seven free days. Sign in or create your account on PlugMySite, then ${sessionStorage.getItem('site') ? 'we start the ad from your website' : 'your studio opens'}.`);
+  if (g.state === 'signup') show('Your first film, today', `Seven free days. Sign in or create your account on PlugMySite, then ${sessionStorage.getItem('site') ? 'we start the ad from your website' : sessionStorage.getItem('ad-next') ? 'the film you picked opens' : 'your studio opens'}.`);
   else show('Your free trial has ended', 'Your work is still saved in this browser. Once you have paid, sign in to get back in.');
   // The front door: a film playing on one side, one way in on the other.
   const box = document.querySelector('.only')!, stage = document.createElement('aside'), side = document.createElement('div');
@@ -39,7 +39,8 @@ function gate(g: { state: 'signup' | 'over' | 'offline'; payUrl: string }) {
 arrivePaid();
 void arrive().then((g) => {
   if (g.state !== 'open') return gate(g);
-  // Signing in comes back to the start page. Someone who typed their website before that goes on to their ad.
+  // Signing in comes back to the start page. Someone who typed their website before that goes on to their ad, and someone who picked a film goes on to that film.
   if (sessionStorage.getItem('site') && /^#?(home)?$/.test(location.hash)) location.replace('#films/site');
+  else if (sessionStorage.getItem('ad-next') && /^#?(home)?$/.test(location.hash)) location.replace('#films/real');
   return open();
 });

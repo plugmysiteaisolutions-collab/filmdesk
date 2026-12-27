@@ -9,14 +9,14 @@ import { ROW } from '../moments.ts';
 import { DESIGN_ADS, GROUPS, NICHE_ADS } from '../Graphic.tsx';
 import { useInfo } from './api.ts';
 import { cost } from './Budget.tsx';
-import { startFrom } from './draft.ts';
+import { openNext, startFrom } from './draft.ts';
 import { Moving } from './Moving.tsx';
 import './landing.css';
 
 /** The front page, as drawn in Figma: nine sections, and each one has a single job. Everything else has its own page in Front.tsx. */
 const file = (ad: string) => `/films/light/${ad.startsWith('design-') ? 'design' : 'niche'}/${ad.slice(ad.indexOf('-') + 1)}`;
 const Tile = ({ ad }: { ad: string }) => <Quiet src={`${file(ad)}.mp4`} poster={`${file(ad)}.webp`} />;
-const MOVING = ROW.map((id) => ({ id, still: `${file(id)}.webp`, clip: `/films/light/row/${id}.mp4` }));
+const MOVING = ROW.map((id) => ({ id, still: `${file(id)}.webp`, whole: `${file(id)}.mp4`, clip: `/films/light/row/${id}.mp4` }));
 const BEST = ['for-security', 'design-grid-paper', 'for-food', 'design-yellow-tape', 'for-clinic', 'design-big-numbers', 'for-trades', 'design-orange-serif'];
 const EVERY = [...NICHE_ADS.map((a) => ({ id: a.id, name: a.name, note: a.look!.shows })), ...DESIGN_ADS.map((a) => ({ id: a.id, name: a.name, note: a.use }))];
 /** A web address has a dot and no spaces. Anything else is a name. */
@@ -33,21 +33,21 @@ function Pick({ onPick }: { onPick: (ad: string) => void }) {
   const [group, setGroup] = useState(''), shown = group ? EVERY.filter((a) => a.id.startsWith('design-') && templateOf(a.id.slice(7))?.group === group).slice(0, 8) : BEST.map((id) => EVERY.find((a) => a.id === id)!);
   return <section id="pick"><h2 className="large">Pick one. <em>Make it yours.</em></h2><p className="lead">{EVERY.length} finished edits, {NICHE_ADS.length} of them made for one kind of business. Each one ends on your brand, and works on your own footage too.</p>
     <div className="chips" role="group" aria-label="Kind of business">{['', ...GROUPS].map((g) => <button key={g} type="button" aria-pressed={g === group} onClick={() => setGroup(g)}>{g || 'Our picks'}</button>)}</div>
-    <ul className="films" key={group}>{shown.map((a) => <li key={a.id}><PlayHere ad={a.id} name={a.name} note={a.note} href="/studio#films/real" onMake={() => onPick(a.id)} /></li>)}</ul>
+    <ul className="films" key={group}>{shown.map((a) => <li key={a.id}><PlayHere ad={a.id} name={a.name} note={a.note} href={`/studio#films/real/${a.id}`} onMake={() => onPick(a.id)} /></li>)}</ul>
     <p className="mid"><a className="btn" href="#ads">See all {EVERY.length}</a></p></section>;
 }
 
 export function FrontPage() {
   const info = useInfo(), [typed, setTyped] = useState(''), [watch, setWatch] = useState(''), said = typed.trim(), site = isSite(said), name = site ? '' : said.slice(0, 60);
   const brand = useMemo(() => makeBrand(Make.parse({ story: 'local', name: name || 'Your brand', colors: THEMES[0]!.colors, font: 'outfit' })), [name]);
-  const keep = () => startFrom({ name, colors: THEMES[0]!.colors }, '', 500), pick = (ad: string) => { keep(); sessionStorage.setItem('ad', ad); };
+  const keep = () => startFrom({ name, colors: THEMES[0]!.colors }, '', 500), pick = (ad: string) => { keep(); openNext(ad); };
   const go = () => { if (site) { sessionStorage.setItem('site', said); location.href = '/studio#films/site'; } else { keep(); location.href = '/studio'; } };
   const toField = (id: string) => (e: { preventDefault: () => void }) => { e.preventDefault(); document.getElementById(id)?.focus(); };
   const cheapest = [...info.packages].sort((a, b) => a.price - b.price)[0];
   return <main id="main" tabIndex={-1} className="land">
     <section className="first"><h1>Your business, in <span>an ad that looks <em>filmed.</em></span></h1><p className="lead">Type your name or your website. An ad starts playing with your words in it.</p>
       <Ask id="website" value={typed} onChange={(x) => { setTyped(x); setWatch(''); }} onGo={go} /><p className="fine">Free for 7 days. Your films stay in your browser.</p>
-      <Moving films={MOVING} onPick={setWatch} hold={!!watch} under={watch && <><a className="btn main" href="/studio#films/real" onClick={() => pick(watch)}>Make this one yours</a><button type="button" className="btn" onClick={() => setWatch('')}>Back to my ad</button></>}>{watch ? <Watch ad={watch} name={EVERY.find((a) => a.id === watch)!.name} /> : <div className="stage" style={{ '--still': `url("${OPENING}")` } as CSSProperties}><RealAd brand={brand} /></div>}</Moving></section>
+      <Moving films={MOVING} onPick={setWatch} onTurn={(by) => setWatch((id) => MOVING[(MOVING.findIndex((f) => f.id === id) + by + MOVING.length) % MOVING.length]!.id)} hold={!!watch} under={watch && <><a className="btn main" href={`/studio#films/real/${watch}`} onClick={() => pick(watch)}>Make this one yours</a><button type="button" className="btn" onClick={() => setWatch('')}>Back to my ad</button></>}>{watch ? <Watch ad={watch} name={EVERY.find((a) => a.id === watch)!.name} /> : <div className="stage" style={{ '--still': `url("${OPENING}")` } as CSSProperties}><RealAd brand={brand} /></div>}</Moving></section>
 
     <section id="start"><h2>Three ways <em>to start</em></h2><ul className="ways">
       <li><a href="#website" onClick={toField('website')}><Quiet src="/real/light/team.mp4" poster="/real/light/team.webp" /><h3>From your website</h3><p>Paste the address. We write a first ad from your own pictures and words.</p><b>Paste my website</b></a></li>
