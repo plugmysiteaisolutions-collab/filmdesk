@@ -21,7 +21,7 @@ export const proof = () => { const k = read(); return { pass: k.pass ?? '', code
 /** Stops anything that needs a plan. */
 export function needAccess() { if (!access().open) throw new Error(TRIAL_OVER); }
 
-export type Offer = { price: string; payUrl: string; signin?: string };
+export type Offer = { price: string; payUrl: string; signin?: string; /** One AI website ad. Only our own site sells them. */ ad?: { price: string; url: string } };
 export const offer = (): Promise<Offer> => fetch('/api/plan').then((r) => (r.ok ? (r.json() as Promise<Offer>) : Promise.reject(new Error()))).catch(() => ({ price: '', payUrl: '' }));
 async function check(body: { code: string } | { pass: string }) {
   const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error('We could not reach the site. Check your connection and try again.'); });

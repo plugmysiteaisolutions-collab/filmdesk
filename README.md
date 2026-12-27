@@ -27,7 +27,7 @@ It works with Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Grok, Groq,
 | **Calendar** | A posting plan for 18 trades, with busy seasons. Each post can have a short link that counts clicks. |
 | **Results** | Record numbers or import a CSV. It compares you with your own past posts, and says so when there is too little data. |
 | **Company** | Reads a website to suggest your details, and checks 11 marketing basics on it. |
-| **Website to ad** | Type a website and get a first ad from its own pictures, headings and offers. A person checks every line before it is made. |
+| **Website to ad** | Type a website. It reads up to four pages, and AI works out who buys and why, then writes three ads with a voiceover from what the site really says. Numbers, quotes and offers that are not on the site are thrown out. Without an AI key you get simpler drafts. A person checks every line before it is made. |
 | **Connect** | An MCP server with 46 tools, so Claude or another assistant can run the studio. |
 
 ## Start
@@ -186,6 +186,8 @@ It answers only on `localhost`, only to the first workspace, and the web can sta
 The voice is [Kokoro](https://github.com/hexgrad/kokoro) (model and voices, Apache 2.0), run with Transformers.js (Apache 2.0). Pronunciation comes from the CMU Pronouncing Dictionary (BSD). eSpeak (GPL) is deliberately not used. The model, about 90 MB, is downloaded from Hugging Face the first time.
 
 ## Research desk (`/desk`)
+
+**Selling the AI website ad.** One payment makes one website's ad ($49 unless `STUDIO_AD_PRICE` says otherwise). Set `STUDIO_AD_PAY_URL` to a Stripe payment link that returns to `/studio?ad={CHECKOUT_SESSION_ID}`, `STRIPE_AD_LINK` to that link's id, `STRIPE_KEY` to a restricted key that can only read checkout sessions, and connect Vercel Blob. `npm run code -- ad` makes a one-time code for someone who paid another way.
 
 Paid plans and the team research TikTok, YouTube and Reddit on demand and get a week of videos: hooks, shot lists, captions, a calendar file and a link into the film maker. Set on the site's server:
 

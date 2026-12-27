@@ -85,8 +85,18 @@ function forAd(root: HTMLElement, at: URL, schema: string, meta: (n: string) => 
   const offers = root.querySelectorAll('h1,h2,h3,h4,p,li,a,button,span,strong').filter((e) => !e.closest('footer') && e.querySelectorAll('p,li,div').length === 0).map(joined).filter((t) => t.length >= 6 && t.length <= 80 && /[a-z]{4}|[a-z]{2,} [a-z]{2,}/i.test(t.replace(/\b(from|only|usd)\b/gi, '')) && (t.match(/\$/g)?.length ?? 0) < 2 && /\$\s?\d[\d.,]*(?![\d.,]*\s?(?:[mbk]\b|million|billion))|\b\d{1,2}% off\b|\bfree (\w+ )?(quote|estimate|trial|consultation|delivery|shipping|check|visit|class|demo)\b/i.test(t));
   const asks = root.querySelectorAll('a,button').map(joined).filter((t) => t.length >= 4 && t.length <= 32 && /^(book|call|order|buy|start|schedule|reserve|shop|try|request|get (a|your|started)|join|visit|see)\b/i.test(t) && !/\b(roles?|jobs?|careers?|policy|cookies?|terms)\b/i.test(t));
   const town = /"addressLocality"\s*:\s*"([^"]{2,60})"/.exec(schema)?.[1] ?? '';
+  // Facts an ad can lean on: figures that count something, how long they have been going, ratings.
+  const PROOF = /\b\d[\d,.]*\s?(?:k|m|million|thousand)?\+?\s+(?:[\w-]+\s+){0,2}(?:years?|customers?|clients?|reviews?|projects?|homes?|teams?|compan(?:y|ies)|business(?:es)?|users?|downloads?|stars?|famil(?:y|ies)|patients?|students?|members?|jobs?|orders?|countries|cities|locations?|restaurants?|stores?|hours?|minutes?|days?)\b|\bsince (?:19|20)\d\d\b|\b\d\.\d\s?(?:\/|out of|stars?)|\b\d{1,3}(?:\.\d+)?%(?! off)|\b\d+x\b/i;
+  const proof = root.querySelectorAll('h1,h2,h3,h4,p,li,span,strong,div,dd').filter((e) => !e.closest('footer') && !e.closest('nav') && !e.closest('blockquote') && e.childNodes.length <= 7 && e.querySelectorAll('p,li,div,h2,h3,h4').length <= 2).map(joined).filter((t) => t.length >= 6 && t.length <= 110 && /[a-z]{3}/i.test(t) && PROOF.test(t) && !/©|copyright|cookie|\$\s?\d|days? ago|min(?:ute)?s? read|terms|\b(?:business )?days?\b.*\b(?:return|refund|shipping)\b/i.test(t) && !DULL.test(t));
+  // Only words the page itself marks as someone's review.
+  const quotes = [...root.querySelectorAll('blockquote,q'), ...root.querySelectorAll('[class*="testimonial"],[class*="Testimonial"],[class*="review"],[class*="Review"],[itemprop="reviewBody"]')].flatMap((e) => {
+    const inner = e.rawTagName?.toLowerCase() === 'blockquote' || e.getAttribute('itemprop') ? (e.querySelector('p') ?? e) : e.querySelector('blockquote,q,p'), text = inner ? joined(inner).replace(/^["“”']+|["“”']+$/g, '').trim() : ''; if (text.length < 20 || text.length > 260 || text.split(' ').length < 5) return [];
+    const box = e.rawTagName?.toLowerCase() === 'blockquote' ? (e.parentNode as HTMLElement) : e, who = [box?.querySelector?.('cite,figcaption,[class*="author"],[class*="Author"],[class*="name"],[itemprop="author"]')].map((x) => (x ? joined(x) : '')).find((x) => x && x.length <= 60 && !text.includes(x)) ?? ''; return [{ text, who }];
+  });
+  // Pages of the same site that say more about the business.
+  const more = [...new Set(root.querySelectorAll('a').flatMap((a) => { const href = abs(a.getAttribute('href') ?? ''), said = joined(a); if (!href) return []; const u = new URL(href); u.hash = ''; u.search = ''; return u.origin === at.origin && u.pathname !== at.pathname && u.pathname !== '/' && u.pathname.length < 80 && /\b(about|services?|pricing|prices|menu|reviews?|testimonials?|customers|features?|how it works|products?|why)\b/i.test(`${said} ${u.pathname.replace(/[-_/]/g, ' ')}`) && !/blog|news|login|sign|cart|careers|jobs|privacy|terms|policy/i.test(u.pathname) ? [u.href] : []; }))].slice(0, 3);
   const one = (l: string[], n: number) => [...new Map(l.map((x) => [x.toLowerCase(), x])).values()].slice(0, n);
-  return { pictures, logos, points: one(main, 12), offers: one(offers, 5), asks: one(asks, 4), town: flat(town) };
+  return { pictures, logos, points: one(main, 12), offers: one(offers, 5), asks: one(asks, 4), town: flat(town), proof: one(proof, 24).filter((t, _, all) => !all.some((o) => o !== t && t.includes(o))).slice(0, 8), quotes: [...new Map(quotes.map((q) => [q.text.toLowerCase(), q])).values()].slice(0, 6), more };
 }
 export function readSite(html: string, address: string) {
   const root = parse(html, { blockTextElements: { script: true, style: true } }), at = new URL(address);
@@ -128,3 +138,10 @@ export function readSite(html: string, address: string) {
 }
 export type SiteReport = ReturnType<typeof readSite>;
 export const checkSite = async (url: string) => { const page = await fetchPublic(/^https?:\/\//i.test(url) ? url : `https://${url}`); return readSite(page.html, page.url); };
+/** The first page, and up to three more that say what the business does, what it costs or what people think of it. */
+export async function studySite(url: string): Promise<SiteReport & { words: string }> {
+  const first = await checkSite(url), rest = (await Promise.all(first.more.map((u) => fetchPublic(u).then((p) => readSite(p.html, p.url)).catch(() => null)))).filter((x) => x !== null), all = [first, ...rest];
+  const join = (f: (r: SiteReport) => string[], n: number) => [...new Map(all.flatMap(f).map((x) => [x.toLowerCase(), x])).values()].slice(0, n), pics = new Map(all.flatMap((r) => r.pictures).map((p) => [p.url, p]));
+  return { ...first, points: join((r) => r.points, 16), offers: join((r) => r.offers, 6), asks: join((r) => r.asks, 4), proof: join((r) => r.proof, 8), quotes: [...new Map(all.flatMap((r) => r.quotes).map((q) => [q.text, q])).values()].slice(0, 6), pictures: [...pics.values()].slice(0, 14),
+    words: all.map((r, i) => `${i ? `\n\nPage ${new URL(r.url).pathname}` : ''}\n${r.title}. ${r.description}\n${r.text.slice(0, i ? 5000 : 8000)}`).join('').trim().slice(0, 24_000) };
+}
