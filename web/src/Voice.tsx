@@ -20,15 +20,15 @@ export type Stage = { scenes?: Film['scenes']; run: number; sound?: Sound; /** W
  * Who speaks in the film: nobody, a made voice, or the customer. `stage` plays the preview while the sound plays or is recorded,
  * with the scenes as long as the voice needs them.
  */
-export function VoicePicker({ film, at, value, onChange, stage }: { film: Film; at: number; value: string; onChange: (voice: string, /** They chose to speak themselves, even before there is a recording. */ mine: boolean) => void; stage: (s: Stage) => void }) {
+export function VoicePicker({ film, at, value, onChange, stage, ownSound = false }: { /** The film keeps its clips' own sound, so it is heard here too. */ ownSound?: boolean; film: Film; at: number; value: string; onChange: (voice: string, /** They chose to speak themselves, even before there is a recording. */ mine: boolean) => void; stage: (s: Stage) => void }) {
   const own = value.startsWith(OWN) ? value.slice(OWN.length) : '', [mine, setMine] = useState(!!own), [left, setLeft] = useState(0), [state, setState] = useState<'' | 'count' | 'rec' | 'play'>(''), [note, setNote] = useState(''), { busy, error, run } = useAction(), stop = useRef<() => void>(() => {}), runs = useRef(0);
   useEffect(() => () => stop.current(), []);
   const start = (more: Omit<Stage, 'run'>) => stage({ ...more, run: ++runs.current }), finish = () => { stop.current(); stop.current = () => {}; setState(''); setNote(''); stage({ run: 0 }); };
   const hear = () => run('hear', async () => {
     const audio = new AudioContext(), quit = new AbortController(); stop.current = () => { quit.abort(); void audio.close().catch(() => {}); };
     try {
-      const { soundtrack, voiced } = await import('./local/film.ts'), { scenes, talk } = await voiced(film.scenes, value, async (id) => (await fetch(file(`/assets/${id}`))).blob(), (done, total, what) => setNote(total === 100 ? `${what}, ${done}%` : what), quit.signal);
-      setNote('Mixing the sound'); await new Promise((r) => setTimeout(r, 30)); const track = soundtrack(film.style, scenes, talk, true); await audio.resume(); quit.signal.throwIfAborted();
+      const { clipSounds, soundtrack, voiced } = await import('./local/film.ts'), get = async (id: string) => (await fetch(file(`/assets/${id}`))).blob(), { scenes, talk } = await voiced(film.scenes, value, ownSound, get, (done, total, what) => setNote(total === 100 ? `${what}, ${done}%` : what), quit.signal);
+      setNote('Mixing the sound'); await new Promise((r) => setTimeout(r, 30)); const track = soundtrack(film.style, scenes, talk, true, ownSound ? await clipSounds(scenes, get, quit.signal) : []); await audio.resume(); quit.signal.throwIfAborted();
       // A sound can only be started once, so every pause or move ends this one and makes the next.
       let node: AudioBufferSourceNode | undefined; const hold = () => { if (node) { node.onended = null; node.stop(); node = undefined; } };
       const from = (second: number) => { hold(); node = audio.createBufferSource(); node.buffer = track; node.connect(audio.destination); node.onended = finish; node.start(0, Math.min(second, track.duration - 0.01)); };

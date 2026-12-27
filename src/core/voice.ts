@@ -62,7 +62,28 @@ export function addVoice(left: Float32Array, right: Float32Array, rate: number, 
       left[j] = left[j]! * duck + v; right[j] = right[j]! * duck + v;
     }
   }
-  // Everything is turned down together when it gets too loud, so phones and apps have room and nothing is cut off.
+  if (talk.length) settle(left, right);
+}
+/** Everything is turned down together when it gets too loud, so phones and apps have room and nothing is cut off. */
+function settle(left: Float32Array, right: Float32Array) {
   let top = 0; for (const side of [left, right]) for (const v of side) top = Math.max(top, Math.abs(v));
-  if (talk.length && top > PEAK) for (const side of [left, right]) for (let i = 0; i < side.length; i++) side[i] = side[i]! * (PEAK / top);
+  if (top > PEAK) for (const side of [left, right]) for (let i = 0; i < side.length; i++) side[i] = side[i]! * (PEAK / top);
+}
+
+/** Adds the clips' own sound, evened out, and drops the music low while each one plays. A clip without any sound leaves the music alone. */
+export function addClips(left: Float32Array, right: Float32Array, rate: number, clips: Talk[]) {
+  for (const { at, spoken: { samples, rate: own } } of clips) {
+    const w = Math.max(1, Math.round(own * 0.05)), loud: number[] = []; let peak = 0;
+    for (let i = 0; i + w <= samples.length; i += w) { let e = 0; for (let k = i; k < i + w; k++) { e += samples[k]! ** 2; peak = Math.max(peak, Math.abs(samples[k]!)); } loud.push(Math.sqrt(e / w)); }
+    const top = loud.sort((a, b) => b - a)[Math.floor(loud.length * 0.05)] ?? 0; if (peak < 0.004) continue;
+    // Never more than four times louder, or the hiss of a quiet room becomes the soundtrack.
+    const gain = Math.min(4, 0.18 / Math.max(top, 0.001), PEAK / peak), start = Math.round(at * rate), n = Math.min(Math.round((samples.length * rate) / own), left.length - start), ramp = Math.round(0.15 * rate), edge = Math.round(0.02 * rate);
+    for (let k = -ramp; k < n + ramp; k++) {
+      const j = start + k; if (j < 0 || j >= left.length) continue;
+      const duck = 1 - 0.85 * Math.max(0, Math.min(1, (ramp + k) / ramp, (n + ramp - k) / ramp)), p = (k * own) / rate, a = Math.floor(p);
+      const v = k >= 0 && k < n ? ((samples[a] ?? 0) + ((samples[a + 1] ?? 0) - (samples[a] ?? 0)) * (p - a)) * gain * Math.min(1, k / edge, (n - k) / edge) : 0;
+      left[j] = left[j]! * duck + v; right[j] = right[j]! * duck + v;
+    }
+  }
+  if (clips.length) settle(left, right);
 }

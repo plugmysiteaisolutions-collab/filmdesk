@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { captioned, cutAt, cutFilm, even, HOLD, joined, lasts, MOST, settle, tidy, withoutPauses, type Word } from '../src/core/cuts.ts';
 import { Brand } from '../src/core/schema.ts';
+import { addClips, PEAK } from '../src/core/voice.ts';
 
 const brand = Brand.parse({ name: 'Northwind' });
 const say = (text: string, from: number, each = 0.3): Word[] => text.split(' ').map((t, i) => ({ text: t, from: from + i * each, to: from + (i + 1) * each - 0.02 }));
@@ -39,4 +40,15 @@ test('the voice is exactly as long as its pictures, also under a cover', () => {
   const pieces = tidy([{ from: 1, to: 3.13, text: 'One' }, { from: 5, to: 7.5, text: 'Two', cover: 'shot' }], 10), voice = joined({ samples: new Float32Array(10_000).fill(0.5), rate: 1000 }, pieces), film = cutFilm({ clip: 'me', pieces, style: 'captions', title: '', voice: 'v1', end: { text: 'Try it', small: 'Northwind' } }, brand);
   expect(voice.samples.length / 1000).toBeCloseTo(lasts(pieces), 2); expect(film.narrator).toBe('own:v1'); expect(film.scenes.slice(0, 2).reduce((n, s) => n + Math.round(s.seconds * 24), 0) / 24).toBeCloseTo(lasts(pieces), 5);
   expect(film.scenes.map((s) => s.assets[0])).toEqual(['me', 'shot', undefined]); expect(cutFilm({ clip: 'me', pieces: [{ from: 0, to: 3, text: '', cover: 'screen', wide: true }], style: 'captions', title: '', voice: '', end: null }, brand).scenes[0]!.visual).toBe('demo'); expect(film.scenes[0]!.items).toEqual([HOLD]); expect(film.scenes[0]!.from).toBe(1);
+});
+
+test('a clip keeps its own sound, and the music makes room for it', () => {
+  const rate = 1000, music = () => new Float32Array(6000).fill(0.4);
+  const tone = (level: number) => ({ rate: 500, samples: Float32Array.from({ length: 1000 }, (_, i) => level * Math.sin(i / 3)) });
+  const l = music(), r = music(); addClips(l, r, rate, [{ at: 2, spoken: tone(0.05) }]);
+  expect(Math.abs(l[500]! - 0.4) < 1e-6 && Math.abs(l[5500]! - 0.4) < 1e-6, 'the music is untouched away from the clip').toBe(true);
+  const mid = [...l.slice(2500, 3500)], mean = mid.reduce((n, x) => n + x, 0) / mid.length; expect(mean > 0.04 && mean < 0.08, 'the music is low under the clip').toBe(true);
+  expect(Math.max(...mid) - mean > 0.12, 'the quiet clip is made easier to hear').toBe(true); expect(l).toEqual(r);
+  const quiet = music(); addClips(quiet, music(), rate, [{ at: 2, spoken: tone(0.001) }]); expect(quiet.every((x) => Math.abs(x - 0.4) < 1e-6), 'a silent clip leaves the music alone').toBe(true);
+  const loud = new Float32Array(6000).fill(0.9); addClips(loud, new Float32Array(6000), rate, [{ at: 2, spoken: tone(1) }]); expect(loud.every((x) => Math.abs(x) <= PEAK + 1e-6)).toBe(true);
 });
