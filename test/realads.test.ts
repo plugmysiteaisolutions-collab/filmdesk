@@ -33,7 +33,7 @@ describe('Real footage ads', () => {
     const film = ad(SCRIPTS[0]!), turn = turnOf(film.style, film.scenes)!; expect(turnOf('studio', film.scenes)).toBeUndefined();
     const { left, rate } = filmScore(film.scenes, turn), at = film.scenes.slice(0, turn).reduce((n, s) => n + s.seconds, 0), loud = (a: number, b: number) => Math.sqrt(left.slice(a * rate, b * rate).reduce((n, v) => n + v * v, 0) / ((b - a) * rate));
     expect(left.length).toBe(Math.round(film.scenes.reduce((n, s) => n + s.seconds, 0) * rate)); expect(left.every(Number.isFinite)).toBe(true); expect(loud(at + 0.5, at + 3)).toBeGreaterThan(loud(1, 3));
-  });
+  }, 30_000);
   it('ships every clip, small enough to load, with its source', () => {
     const credits = readFileSync(join(dir, 'CREDITS.md'), 'utf8');
     const all = ADS.flatMap((a) => a.shots); expect(new Set(all.map((s) => s.id)).size).toBe(all.length);

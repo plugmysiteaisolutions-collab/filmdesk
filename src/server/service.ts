@@ -13,7 +13,8 @@ import { draftFilm, draftPlan, formatFor } from '../core/draft.ts';
 import { INDUSTRIES } from '../core/industries.ts';
 import { FORMATS } from '../core/formats.ts';
 import { Brand, Brief, Film, Post, Result, type Saved } from '../core/schema.ts';
-import { checkSite, readSite, type SiteReport } from '../core/sitecheck.ts';
+import { draftFromSite, pictureKey, SiteAdAsk, siteFilm } from '../core/sitead.ts';
+import { checkSite, fetchPicture, readSite, type SiteReport } from '../core/sitecheck.ts';
 import { STRUCTURES, structure } from '../core/structures.ts';
 import { shotFor } from '../core/filming.ts';
 import { workflow } from '../core/workflows.ts';
@@ -102,6 +103,23 @@ export class Studio {
     const g = await brandFromSite(this.model(ws), site, INDUSTRIES.map((i) => i.id));
     const pick = (v: string, n: number, fall = '') => (v.trim() || fall).slice(0, n);
     return { by: 'ai' as const, site, brand: Brand.partial().parse({ ...base, name: pick(g.name, 80, base.name), what: pick(g.what, 400, base.what), audience: pick(g.audience, 300), location: pick(g.location, 120), offer: pick(g.offer, 300), action: pick(g.action, 120), industry: INDUSTRIES.some((i) => i.id === g.industry) ? g.industry : 'other', proof: g.facts.slice(0, 12).map((f) => f.slice(0, 240)) }) };
+  }
+
+  // An ad from a website
+  /** Reads the page and drafts the ad from its own words. Nothing is saved until the owner has checked it. */
+  async readForAd(ws: string, url: string) { return draftFromSite(await this.checkWebsite(ws, url)); }
+  /** Saves one picture from a website. The same picture is only saved once. */
+  async addSitePicture(ws: string, url: string) {
+    const name = `site-${pictureKey(url)}`, old = this.assets(ws).find((a) => a.name === name); if (old) return old;
+    this.limit(ws, 'site-picture', 300, 'You reached the daily limit for pictures from websites.');
+    const body = await fetchPicture(url).catch((e) => { throw new UserError(e instanceof Error ? e.message : 'We could not load that picture.'); });
+    return this.addAsset(ws, name, body);
+  }
+  makeSiteAd(ws: string, data: unknown) {
+    const ask = SiteAdAsk.parse(data), pics = [...ask.shots.map((s) => s.picture), ...(ask.logo ? [ask.logo] : [])]; for (const p of pics) this.asset(ws, p);
+    const film = siteFilm(ask), old = this.brand(ws);
+    if (!old || ask.keep) { this.saveBrand(ws, { ...old, name: ask.name, website: ask.website, ...(ask.colors ? { colors: ask.colors } : {}), ...(ask.logo ? { logo: ask.logo } : {}), ...(ask.end ? { action: ask.end.replaceAll('*', '') } : {}) }); }
+    return this.store.put(ws, 'film', randomUUID(), film);
   }
 
   // Films

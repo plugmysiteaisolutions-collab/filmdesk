@@ -12,6 +12,10 @@ export async function checkSite(url: string): Promise<SiteReport> {
   if (!r?.ok || !d) throw new Error(d?.error ?? 'We could not read that site. You can fill in the details yourself.'); return d;
 }
 export const readSite = off;
+export async function fetchPicture(url: string): Promise<Uint8Array> {
+  const r = await fetch(`/api/site-picture?url=${encodeURIComponent(url)}`).catch(() => null); if (r?.ok) return new Uint8Array(await r.arrayBuffer());
+  throw new Error(((await r?.json().catch(() => null)) as { error?: string } | null)?.error ?? 'We could not load that picture.');
+}
 export class Hooks { get() { return null; } save() { return null; } link() { return ''; } opens() { return false; } async send() {} }
 
 /** Customers' clips are only taken where there is a server. */
