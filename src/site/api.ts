@@ -109,10 +109,13 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if (req.method !== 'POST') return say(no(405, 'Use the form on the site.')); if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.lead.over(who)) return say(no(429, 'Please wait a minute and try again.'));
     let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); } return say(await lead(data));
   }
-  if ((at.pathname === '/api/checkout' || at.pathname === '/api/paid') && req.method === 'POST') {
-    const paying = at.pathname === '/api/checkout'; if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if ((paying ? slow.lead : slow.unlock).over(who)) return say(no(429, 'Please wait a minute and try again.'));
-    let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); } if (paying) return say(await buy(data));
-    const r = await receipt((data as { session?: unknown } | null)?.session); return say(r ? { status: 200, body: r } : no(502, 'We could not check the payment just now.'));
+  // One address for paying and for checking a payment, because the hosting plan allows 12 functions.
+  if (at.pathname === '/api/checkout' && req.method === 'POST') {
+    if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.'));
+    let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); }
+    const session = (data as { session?: unknown } | null)?.session; if ((session === undefined ? slow.lead : slow.unlock).over(who)) return say(no(429, 'Please wait a minute and try again.'));
+    if (session === undefined) return say(await buy(data));
+    const r = await receipt(session); return say(r ? { status: 200, body: r } : no(502, 'We could not check the payment just now.'));
   }
   if (at.pathname === '/api/start' && req.method === 'POST') {
     if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.start.over(who)) return say(no(429, 'Please wait a minute and try again.'));

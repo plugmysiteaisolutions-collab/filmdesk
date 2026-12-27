@@ -69,7 +69,7 @@ function Files({ uploads, make, onPick, onDrop }: { uploads: Uploads; make: Make
 /** Back from the payment page with a finished payment. */
 export function PaidPage({ session, onLeave }: { session: string; onLeave: () => void }) {
   const info = useInfo(), [r, setR] = useState<{ paid: boolean; item: string; code: string; amount: number } | null>(), [bad, setBad] = useState('');
-  const check = () => { setBad(''); setR(undefined); fetch('/api/paid', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ session }) }).then(async (x) => { const d = await x.json(); if (!x.ok) throw new Error(d.error); setR(d); if (d.paid) dropDraft(); }).catch(() => setBad('We could not check your payment just now. If you got a receipt by email, it went through.')); };
+  const check = () => { setBad(''); setR(undefined); fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ session }) }).then(async (x) => { const d = await x.json(); if (!x.ok) throw new Error(d.error); setR(d); if (d.paid) dropDraft(); }).catch(() => setBad('We could not check your payment just now. If you got a receipt by email, it went through.')); };
   useEffect(check, []); const p = info.packages.find((x) => x.id === r?.item);
   if (bad) return <main id="main" className="alone"><h1>One moment</h1><p role="alert">{bad}</p><div className="acts"><button type="button" className="btn main" onClick={check}>Check again</button><a className="btn" href="#contact" onClick={onLeave}>Write to us</a></div></main>;
   if (!r) return <main id="main" className="alone"><p role="status">Checking your payment</p></main>;
