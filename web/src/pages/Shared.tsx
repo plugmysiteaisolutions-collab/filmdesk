@@ -1,3 +1,4 @@
+import { APP, SITE } from '../where.ts';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { pack, unpack } from '../../../src/core/pack.ts';
@@ -10,7 +11,7 @@ const Shared = z.object({ film: Film, brand: Brand });
 /** A link that carries a whole film in its address. Photos and logos stay behind. */
 export async function filmLink(film: FilmType, brand: Brand) {
   const { id: _i, version: _v, updatedAt: _u, ...f } = film as Saved<FilmType>, { id: _j, version: _w, updatedAt: _x, ...b } = brand as Saved<Brand>;
-  return `${location.origin}${location.pathname}#shared/${await pack({ film: { ...f, scenes: f.scenes.map((s) => ({ ...s, assets: [], photo: undefined })) }, brand: { name: b.name, website: b.website, what: b.what, colors: b.colors, font: b.font } })}`;
+  return `${APP ? `${SITE}/studio` : `${location.origin}${location.pathname}`}#shared/${await pack({ film: { ...f, scenes: f.scenes.map((s) => ({ ...s, assets: [], photo: undefined })) }, brand: { name: b.name, website: b.website, what: b.what, colors: b.colors, font: b.font } })}`;
 }
 export function ShareLink({ id, before }: { id: string; before: () => Promise<void> }) {
   const [said, setSaid] = useState('Copy share link'); if (!backend.live) return null;

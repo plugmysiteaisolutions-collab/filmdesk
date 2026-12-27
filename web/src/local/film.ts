@@ -1,4 +1,5 @@
-import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSink, CanvasSource, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output, QUALITY_HIGH } from 'mediabunny';
+import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSink, CanvasSource, Input, Mp4OutputFormat, Output } from 'mediabunny';
+import { firstThatWorks, PICTURE, SOUND, tryPicture, trySound } from './codecs.ts';
 import { depthOf, rushes } from '../../../src/core/depth.ts';
 import { HOLD } from '../../../src/core/cuts.ts';
 import { format, seat } from '../../../src/core/formats.ts';
@@ -86,9 +87,9 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
     let picture: CanvasSource | null = null;
     const clips = !still && job.sound ? await clipSounds(scenes, async (id) => { const a = job.asset(id); return a.type.startsWith('video/') ? a.blob.slice(0, a.blob.size, a.type) : null; }, stop) : [];
     if (!still) {
-      const video = await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1', 'vp8'], { width: W, height: H }); if (!video) throw new Error(job.quality === '4k' ? 'This browser cannot make a 4K video. Choose a smaller size.' : 'This browser cannot make videos. Use a recent Chrome, Edge or Safari.');
-      out = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() }); picture = new CanvasSource(canvas, { codec: video, bitrate: QUALITY_HIGH, keyFrameInterval: 2 }); out.addVideoTrack(picture, { frameRate: FPS });
-      const audio = job.music || speaking || clips.length ? await getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: 48_000 }) : null, sound = audio && new AudioBufferSource({ codec: audio, bitrate: 192_000 }); if (sound) out.addAudioTrack(sound);
+      const { setup: video, problems } = await firstThatWorks(PICTURE, tryPicture(W, H, FPS)); if (problems.length) console.warn('Picture settings that failed:', problems.join(' / ')); if (!video) throw new Error(job.quality === '4k' ? 'This browser cannot make a 4K video. Choose a smaller size.' : 'This browser cannot make videos. Use a recent Chrome, Edge or Safari.');
+      out = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() }); picture = new CanvasSource(canvas, video); out.addVideoTrack(picture, { frameRate: FPS });
+      const audio = job.music || speaking || clips.length ? (await firstThatWorks(SOUND, trySound)).setup : null, sound = audio && new AudioBufferSource(audio); if (sound) out.addAudioTrack(sound);
       // Has to be set before the file is started.
       if (speaking && madeIn(job.film, job.voice)) out.setMetadataTags({ comment: AI_VOICE });
       await out.start();

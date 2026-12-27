@@ -4,6 +4,7 @@ import { backend, call, type RenderRow, useAction } from './api.ts';
 import { Button, Dialog, Field, PickMany, Problem } from './ui.tsx';
 import { needMark } from './local/mark.ts';
 import { proof } from './trial.ts';
+import { APP } from './where.ts';
 
 const NAMES: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', facebook: 'Facebook', linkedin: 'LinkedIn', x: 'X', threads: 'Threads' };
 const PAGES = { Instagram: 'https://www.instagram.com/', TikTok: 'https://www.tiktok.com/upload', YouTube: 'https://www.youtube.com/upload', Facebook: 'https://www.facebook.com/', X: 'https://x.com/compose/post', LinkedIn: 'https://www.linkedin.com/feed/', Threads: 'https://www.threads.com/' };
@@ -43,7 +44,7 @@ export function useMark(film?: { site?: string | undefined }) {
 function Marked({ made, onAgain }: { made: RenderRow; onAgain?: (() => void) | undefined }) {
   const still = useMark(), { busy, error, run } = useAction();
   if (still === undefined) return null;
-  if (still) return <p className="note">This free version says “Made with GetFilmdesk”. Paid access downloads it without. <a href="#account">Get it without the mark</a></p>;
+  if (still) return <p className="note">This free version says “Made with GetFilmdesk”.{!APP && <> Paid access downloads it without. <a href="#account">Get it without the mark</a></>}</p>;
   return <div className="acts"><Button busy={!!busy} onClick={() => void run('again', async () => { const { filmId, format, look, quality, music, sound, voice } = made; await call('/renders', 'POST', { filmId, format, look, quality, music, sound, voice }); onAgain?.(); })}>Make it again without the mark</Button><Problem>{error}</Problem></div>;
 }
 

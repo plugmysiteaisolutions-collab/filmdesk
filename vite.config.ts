@@ -9,11 +9,11 @@ const inBrowser = (): Plugin => {
   const swap: Record<string, string> = { 'node:crypto': 'node/crypto.ts', 'node:fs': 'node/fs.ts', 'node:path': 'node/path.ts' }, server = ['src/ai/write.ts', 'src/ai/provider.ts', 'src/core/sitecheck.ts', 'src/server/hooks.ts', 'src/server/probe.ts'].map((f) => resolve(here, f));
   return { name: 'in-browser', enforce: 'pre', resolveId(id, from) { if (swap[id]) return join(local, swap[id]); if (id.startsWith('.') && from && server.includes(resolve(from, '..', id))) return join(local, 'ai.ts'); return id.startsWith('node:') ? this.error(`${from} brings ${id} into the browser`) : null; } };
 };
-// `npm run site` builds getfilmdesk.com: the front page and the studio, with no server. `npm run show` builds one page for showing it to someone.
+// `npm run site` builds getfilmdesk.com: the front page and the studio, with no server. `npm run app` builds the same studio for the phone apps. `npm run show` builds one page for showing it to someone.
 export default defineConfig(({ mode }) => {
-  const live = mode === 'live', show = mode === 'show', page = (n: string) => join(here, 'web', n);
+  const live = mode === 'live', app = live && process.env.VITE_APP === '1', show = mode === 'show', page = (n: string) => join(here, 'web', n);
   return {
-    worker: { format: 'es' }, root: 'web', plugins: [react(), ...(live ? [inBrowser()] : [])], base: show ? './' : '/', build: { outDir: live ? 'live' : show ? 'show' : 'dist', emptyOutDir: true, rolldownOptions: { input: live ? { index: page('live.html'), studio: page('studio.html'), desk: page('desk.html') } : show ? [page('make.html')] : [page('index.html'), page('make.html')] } },
+    worker: { format: 'es' }, root: 'web', plugins: [react(), ...(live ? [inBrowser()] : [])], base: show ? './' : '/', build: { outDir: live ? (app ? 'app' : 'live') : show ? 'show' : 'dist', emptyOutDir: true, rolldownOptions: { input: app ? { studio: page('studio.html') } : live ? { index: page('live.html'), studio: page('studio.html'), desk: page('desk.html') } : show ? [page('make.html')] : [page('index.html'), page('make.html')] } },
     server: { port: 5173, ...(live ? {} : { proxy: { '/api': api, '/shop': api, '/l': api, '/mcp': api, '/oauth': api } }) },
     test: { root: '.', include: ['test/**/*.test.ts'] },
   };

@@ -1,0 +1,62 @@
+name: Phone apps
+# Builds the iPhone and Android apps and tries each on a simulated phone. Nothing here can publish to a store.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/mobile-apps]
+    paths: ['.github/workflows/apps.yml', 'android/**', 'ios/**', 'capacitor.config.ts', 'web/src/phone.ts', 'web/src/where.ts', 'scripts/app.ts', 'test/phone/**']
+permissions:
+  contents: read
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # The simulated phones talk to a stand-in for the website on the same computer.
+  VITE_SITE: http://localhost:4330
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - name: Build the store file, not signed yet
+        run: |
+          env -u VITE_SITE npm run app && npx cap sync android
+          grep -q 'https://getfilmdesk.com' web/app/index.html
+          cd android && ./gradlew --no-daemon -q bundleRelease && cd .. && mkdir -p out && cp android/app/build/outputs/bundle/release/app-release.aab out/GetFilmdesk-not-signed.aab
+      - name: Build the app to try
+        run: |
+          env -u VITE_SITE npm run app && npx cap sync android && (cd android && ./gradlew --no-daemon -q assembleDebug) && cp android/app/build/outputs/apk/debug/app-debug.apk out/GetFilmdesk-try.apk
+          TRY=1 npm run app && npx cap sync android && (cd android && ./gradlew --no-daemon -q assembleDebug)
+      - name: Let the simulated phone use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: sudo apt-get install -y -qq ffmpeg > /dev/null
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 36, arch: x86_64, target: google_apis, profile: pixel_7, cores: 4, ram-size: 4096M, emulator-options: '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -feature -HardwareDecoder', script: bash test/phone/android.sh }
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: android, path: out }
+  iphone:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      # Its first start takes about ten minutes, so it starts while the app is being built.
+      - run: xcrun simctl boot "$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')"
+      - run: npm ci
+      - run: TRY=1 npm run app && npx cap sync ios
+      - name: Build
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO -quiet
+      - run: bash test/phone/iphone.sh
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: iphone, path: out }

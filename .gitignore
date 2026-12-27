@@ -6,4 +6,5 @@ data
 *.log
 web/show
 web/live
+web/app
 .vercel

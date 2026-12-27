@@ -1,3 +1,4 @@
+import { APP } from './where.ts';
 import { daysLeft, TRIAL_DAYS, TRIAL_OVER } from '../../src/core/trial.ts';
 
 /**
@@ -71,7 +72,7 @@ export async function arrive(): Promise<{ state: 'open' } | { state: 'signup' | 
   // No answer from the site: trust a pass that has not run out, and otherwise wait.
   const signin = o.signin ?? kept.signin ?? '';
   if (o.signin !== undefined) write({ ...read(), signin: o.signin || undefined });
-  if (!signin) return { state: 'open' };
+  if (!signin) return APP && o.signin === undefined ? { state: 'offline', payUrl: '' } : { state: 'open' }; // The app opens without the site being there, so it waits for an answer.
   if (kept.pass) {
     const d = await check({ pass: kept.pass }).catch(() => null);
     if (d?.until) write({ ...read(), until: d.until, email: d.email, kind: d.kind });
