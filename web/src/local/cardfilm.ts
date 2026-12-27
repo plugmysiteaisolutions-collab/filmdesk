@@ -2,7 +2,7 @@ import { AudioBufferSource, BufferTarget, CanvasSource, getFirstEncodableAudioCo
 import { type Card, SIZES, template } from '../../../src/core/cards.ts';
 import { type Brand, Scene } from '../../../src/core/schema.ts';
 import { CARD_CSS, cardHtml, fitCard } from '../../../src/render/card.ts';
-import { MOVE, mover } from '../../../src/render/cardmove.ts';
+import { MOVE, type Move, moveOf, mover } from '../../../src/render/cardmove.ts';
 import { prepared } from '../picture.ts';
 import { soundtrack } from './film.ts';
 import { marker, needMark } from './mark.ts';
@@ -10,7 +10,7 @@ import { Painter } from './raster.ts';
 
 const FPS = 30;
 /** The picture as a six-second video with music, made in this browser. */
-export async function cardFilm(card: Card, brand: Brand, url: (id: string) => string, told: (part: number) => void, stop: AbortSignal): Promise<Blob> {
+export async function cardFilm(card: Card, brand: Brand, how: Move, url: (id: string) => string, told: (part: number) => void, stop: AbortSignal): Promise<Blob> {
   const { w, h } = SIZES[card.size], pictures = new Map(await Promise.all([card.asset, card.asset2].filter(Boolean).map(async (id) => [id, await prepared(url(id), card.photo, 1400)] as const))), n = MOVE * FPS;
   const video = await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1', 'vp8'], { width: w, height: h }); if (!video) throw new Error('This browser cannot make videos. Use a recent Chrome, Edge or Safari.');
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { alpha: false })!, p = new Painter(w, h), mark = import.meta.env.MODE === 'live' && (await needMark()) ? await marker(w, h, 0, template(card.template).kind === 'ad') : null;
@@ -20,7 +20,7 @@ export async function cardFilm(card: Card, brand: Brand, url: (id: string) => st
     const codec = await getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: 48_000 }), sound = codec && new AudioBufferSource({ codec, bitrate: 192_000 }); if (sound) out.addAudioTrack(sound);
     await out.start();
     if (sound) { const made = soundtrack('studio', [1.75, MOVE - 1.75].map((seconds, i) => Scene.parse({ id: `p${i}`, role: 'hook', visual: 'words', headline: 'Picture', seconds })), [], true), at48 = new OfflineAudioContext(2, MOVE * 48_000, 48_000), node = at48.createBufferSource(); node.buffer = made; node.connect(at48.destination); node.start(); await sound.add(await at48.startRendering()); sound.close(); }
-    const move = mover(await p.show(cardHtml(card, brand, (id) => pictures.get(id) ?? ''), CARD_CSS, fitCard), template(card.template).kind === 'ad');
+    const move = mover(await p.show(cardHtml(card, brand, (id) => pictures.get(id) ?? ''), CARD_CSS, fitCard), moveOf(card, brand, how));
     for (let i = 0; i < n; i++) { stop.throwIfAborted(); move(i / FPS); await p.paint(x); mark?.(x); await picture.add(i / FPS, 1 / FPS); told((i + 1) / n); }
     await out.finalize(); const b = new Blob([out.target.buffer!], { type: 'video/mp4' }); out = null; return b;
   } finally { p.close(); if (out) await out.cancel().catch(() => {}); }
