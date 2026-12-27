@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { captioned, cutFilm, joined, type Piece, type Word } from '../../../src/core/cuts.ts';
-import { AUTO } from '../../../src/core/direct.ts';
+import { AUTO, check } from '../../../src/core/direct.ts';
 import { type Fit, ROLE_NAMES, rolesOf, suits } from '../../../src/core/dna.ts';
 import { type Seen, type Template, templateOf } from '../../../src/core/talk.ts';
+import { type Refined, refine } from '../../../src/core/rhythm.ts';
 import { format } from '../../../src/core/formats.ts';
 import { checkPicks, findMoments, LENGTHS, type LengthId, lengthOf, type Moment, type Sentence, sentences, titleOf, wordsBetween } from '../../../src/core/moments.ts';
 import { guessPreset, lit, LOOKS, MOODS, type MoodId, PRESETS, type Preset, presetOf } from '../../../src/core/presets.ts';
@@ -14,6 +15,7 @@ import { agent, fitting, scenesOf } from '../agent.ts';
 import { Designs, Fits } from '../Designs.tsx';
 import { clipUrl } from '../Filmed.tsx';
 import { Frame, Pictures } from '../Preview.tsx';
+import { type Chosen, type Changed, Rhythms, Said } from '../Rhythm.tsx';
 import { PostIt } from '../Share.tsx';
 import { useAi } from '../Suggest.tsx';
 import { proof } from '../trial.ts';
@@ -27,10 +29,10 @@ const wait = (s: number) => (s < 75 ? 'about a minute' : `about ${Math.round(s /
 const add = (name: string, b: Blob) => call<Saved<Asset>>(`/assets?name=${encodeURIComponent(name)}`, 'POST', b);
 
 /** What someone chose for all their clips. A preset fills it in, and each part can be changed. */
-type Look = { preset: string; /** A designed template, or empty for captions only. */ template: string; look: StyleId; accent: string; music: MoodId; length: LengthId; end: string; /** Captions change with what each sentence does. */ shape: boolean; /** Key words stand behind the person. */ stand: boolean };
-const from = (p: Preset): Look => ({ preset: p.id, template: '', look: p.look, accent: p.accent, music: p.music, length: p.length, end: p.end, shape: true, stand: true });
-const wear = (k: Look, t: Template): Look => ({ ...k, template: t.id, look: t.look, accent: t.accent, music: t.music, end: t.end });
-const filmOf = (k: Look, brand: Brand, x: { clip: string; pieces: Piece[]; title: string; voice: string; cards?: unknown[] | undefined; faces?: Seen[] | undefined }) => { const worn = scenesOf(x.pieces, { ...k, cards: x.cards, faces: x.faces }); return cutFilm({ clip: x.clip, title: x.title, voice: x.voice, ...worn, pieces: k.shape ? worn.pieces : worn.pieces.map((p) => ({ ...p, text: lit(p.text) })), style: k.look, accent: k.accent, mood: k.music, end: k.end.trim() ? { text: k.end, small: brand.website || brand.name } : null }, brand); };
+type Look = { preset: string; /** A designed template, or empty for captions only. */ template: string; look: StyleId; accent: string; music: MoodId; length: LengthId; end: string; /** Captions change with what each sentence does. */ shape: boolean; /** Key words stand behind the person. */ stand: boolean; /** The rhythm the agent works towards, or none. */ rhythm?: Chosen | undefined; /** The rhythm agent picks the design too. */ free: boolean };
+const from = (p: Preset): Look => ({ preset: p.id, template: '', look: p.look, accent: p.accent, music: p.music, length: p.length, end: p.end, shape: true, stand: true, free: true });
+const wear = (k: Look, t: Template): Look => ({ ...k, free: false, template: t.id, look: t.look, accent: t.accent, music: t.music, end: t.end });
+const filmOf = (k: Look, brand: Brand, x: { clip: string; pieces: Piece[]; title: string; voice: string; cards?: unknown[] | undefined; faces?: Seen[] | undefined; /** What the rhythm agent already placed on each piece. */ items?: string[][] | undefined }) => { const worn = scenesOf(x.pieces, { ...k, cards: x.cards, faces: x.faces, items: x.items }); return cutFilm({ clip: x.clip, title: x.title, voice: x.voice, ...worn, pieces: k.shape ? worn.pieces : worn.pieces.map((p) => ({ ...p, text: lit(p.text) })), style: k.look, accent: k.accent, mood: k.music, end: k.end.trim() ? { text: k.end, small: brand.website || brand.name } : null }, brand); };
 
 export function ClipsPage() {
   const { data: brand, error } = useData<Brand | null>('/brand'), [heard, setHeard] = useState<{ long: Long; words: Word[]; moments: Moment[]; note: string }>(), [k, setK] = useState<Look>(), [made, setMade] = useState<Made[]>();
@@ -38,7 +40,7 @@ export function ClipsPage() {
   if (brand === undefined || (brand && !k)) return <Page title={TITLE}><Waiting error={error} /></Page>;
   const lead = 'Bring a talk, a podcast, a webinar or a demo. Get short videos with captions, in a look made for what you do.';
   if (!brand || !k) return <Page title={TITLE} lead={lead}><div className="empty"><h2>Set up your business first</h2><p>The clips then carry your name.</p><a className="btn main" href="#brand">Set it up</a></div></Page>;
-  if (made) return <Page title="Your clips" lead="Nothing is posted until you post it."><Ready made={made} again={() => { setMade(undefined); setHeard(undefined); }} back={heard ? () => setMade(undefined) : undefined} /></Page>;
+  if (made) return <Page title="Your clips" lead="Nothing is posted until you post it."><Ready made={made} k={k} setK={setK} again={() => { setMade(undefined); setHeard(undefined); }} back={heard ? () => setMade(undefined) : undefined} /></Page>;
   if (heard) return <Choose key={heard.long.file.name} heard={heard} brand={brand} k={k} setK={setK} again={() => setHeard(undefined)} done={setMade} />;
   return <Page title={TITLE} lead={lead}><Bring brand={brand} k={k} setK={setK} done={setHeard} /></Page>;
 }
@@ -47,7 +49,7 @@ export function ClipsPage() {
 function Looks({ k, setK, brand, still, line = 'We shipped it in *14 days*' }: { k: Look; setK: (k: Look) => void; brand: Brand; still?: string; line?: string }) {
   const film = useMemo(() => cutFilm({ clip: 'look', pieces: [{ from: 0, to: 2, text: line }], style: k.look, accent: k.accent, title: '', voice: '', end: k.end.trim() ? { text: k.end, small: brand.website || brand.name } : null }, brand), [k.look, k.accent, k.end, line, brand]), worn = styled(brand, film), groups = [...new Set(PRESETS.map((p) => p.group))];
   return <div className="lookpick"><div className="pairs2" aria-hidden="true"><Pictures.Provider value={() => still ?? clipUrl('solo').replace(/mp4$/, 'jpg')}>{film.scenes.map((s) => <Frame key={s.id} scene={s} brand={worn} format={reel} />)}</Pictures.Provider></div>
-    <div className="flow tight"><Field label="Made for" hint={presetOf(k.preset).why}><select value={k.preset} onChange={(e) => setK({ ...from(presetOf(e.target.value)) })}>{groups.map((g) => <optgroup key={g} label={g}>{PRESETS.filter((p) => p.group === g).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>)}</select></Field>
+    <div className="flow tight"><Field label="Made for" hint={presetOf(k.preset).why}><select value={k.preset} onChange={(e) => setK({ ...from(presetOf(e.target.value)), rhythm: k.rhythm })}>{groups.map((g) => <optgroup key={g} label={g}>{PRESETS.filter((p) => p.group === g).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>)}</select></Field>
       <details><summary>Change the look</summary><div className="flow tight"><Pick label="Captions" options={LOOKS} value={k.look} onChange={(look) => setK({ ...k, look })} />
         <Pick label="Music" options={[...MOODS]} value={k.music} onChange={(music) => setK({ ...k, music })} />
         <div className="grid"><Field label="Key words"><input type="color" value={k.accent} onChange={(e) => setK({ ...k, accent: e.target.value })} /></Field><Field label="Last card" hint="Leave it empty for no last card."><input maxLength={80} value={k.end} onChange={(e) => setK({ ...k, end: e.target.value })} /></Field></div></div></details></div></div>;
@@ -77,7 +79,8 @@ function Bring({ brand, k, setK, done }: { brand: Brand; k: Look; setK: (k: Look
   if (busy) return <div className="flow narrow"><p className="note" role="status">{now?.note ?? 'Opening it'}{now && now.done > 0 && now.done < now.total ? `, ${clock(now.done)} of ${clock(now.total)}` : ''}{now?.left ? `. Ready in ${wait(now.left)}.` : ''}</p><progress max={now?.total ?? 1} value={now?.done ?? 0} aria-label="How much is done" /><p className="dim">This runs on your computer, so a long video takes a while. Keep this page open.</p><div><Button onClick={() => quit.current?.abort()}>Cancel</Button></div></div>;
   return <div className="flow"><Looks k={k} setK={setK} brand={brand} />
     <Pick label="Length of each clip" options={LENGTHS.map(({ id, name }) => ({ id, name }))} value={k.length} onChange={(length) => setK({ ...k, length })} />
-    <Designs value={k.template} onPick={(t) => setK(t ? wear(k, t) : from(presetOf(k.preset)))} brand={brand} />
+    <Rhythms on={k.rhythm} set={(rhythm) => setK({ ...k, rhythm })} free={k.free} setFree={(free) => setK({ ...k, free })} />
+    <Designs value={k.template} onPick={(t) => setK(t ? wear(k, t) : { ...from(presetOf(k.preset)), rhythm: k.rhythm })} brand={brand} />
     <div className="inline"><Field label="Spoken in"><select value={language} onChange={(e) => setLanguage(e.target.value)}>{LANGUAGES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Field></div>
     {ai.paid && <label className="check"><input type="checkbox" checked={useIt} onChange={(e) => setUse(e.target.checked)} />Let AI choose the parts. Only the words are sent, not the video.</label>}
     <div className="acts"><label className="btn main">Choose a video<input type="file" className="hide" aria-label="Choose a video" accept={VIDEO} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void start(f); }} /></label></div>
@@ -101,25 +104,32 @@ function Choose({ heard, brand, k, setK, again, done }: { heard: { long: Long; w
     void (async () => { const { findSpeaker, stillOf } = await import('../local/long.ts'), who = await findSpeaker(long, todo.from, todo.to, stop.signal).catch(() => ({ steps: [], faces: [] })), steps = wide ? who.steps : [], still = await stillOf(long, todo.from + 0.5).catch(() => ''); if (!stop.signal.aborted) setFound((now) => ({ ...now, [todo.key]: { steps, still, faces: who.faces } })); })();
     return () => stop.abort();
   }, [todo?.key, busy]); // eslint-disable-line react-hooks/exhaustive-deps
-  const chosen = parts.filter((m) => m.keep), waiting = (kind === 'follow' || !!k.template) && chosen.some((m) => !found[at(m).key]);
+  const chosen = parts.filter((m) => m.keep), waiting = (kind === 'follow' || !!k.template || !!k.rhythm) && chosen.some((m) => !found[at(m).key]);
+  const first = parts.find((m) => found[at(m).key]?.still), fits = useMemo<Fit[]>(() => suits(parts.filter((m) => m.keep).flatMap((m) => s.slice(m.first, m.last + 1)).map((y) => ({ from: y.from, to: y.to, text: y.text })), `${brand.what} ${brand.industry}`), [parts, s, brand]);
   const make = () => run('make', async () => {
     const stop = (quit.current = new AbortController()).signal, { clipSound, cutOut } = await import('../local/long.ts'), out: Made[] = [];
     try {
       for (const [i, m] of chosen.entries()) {
         const { from: a, to: b, key } = at(m), told = (t: string) => setNote(`Clip ${i + 1} of ${chosen.length}: ${t}`); told('cutting it out');
-        const blob = await cutOut(long, a, b, framing(key), (p) => told(`cutting it out, ${Math.round(p * 100)}%`), stop), sound = await clipSound(long.file, a, b, stop), pieces = captioned(wordsBetween(words, a, b), b - a); stop.throwIfAborted(); if (!pieces.length) continue;
-        told(k.template ? 'designing the scenes' : 'adding the captions'); const plan = k.template && ai.paid && useIt ? await agent(pieces, k.template, brand, told, stop) : null, worn = k.template === AUTO ? wear(k, templateOf(plan?.template ?? fitting(pieces, brand))!) : k, faces = kind === 'whole' ? undefined : found[key]?.faces; const name = m.title.replace(/[^\w]+/g, '-').toLowerCase().slice(0, 40) || 'clip', clip = await add(`${name}.mp4`, blob), voice = await add('voiceover.wav', wav(joined(sound, pieces))), film = filmOf(worn, brand, { clip: clip.id, pieces, title: m.title, voice: voice.id, cards: plan?.cards, faces });
+        const blob = await cutOut(long, a, b, framing(key), (p) => told(`cutting it out, ${Math.round(p * 100)}%`), stop), sound = await clipSound(long.file, a, b, stop), heardHere = wordsBetween(words, a, b), first = captioned(heardHere, b - a); stop.throwIfAborted(); if (!first.length) continue;
+        // The agent settles the cards on the first cut. A rhythm tries many cuts of the same words, and the cards are checked again for each.
+        const design = k.template || (k.rhythm ? fits[0]?.id ?? 'pop-windows' : ''), faces = kind === 'whole' ? undefined : found[key]?.faces; told(design ? 'designing the scenes' : 'adding the captions');
+        const plan = design && ai.paid && useIt ? await agent(first, design, brand, told, stop) : null, settled = design === AUTO ? plan?.template ?? fitting(first, brand) : design; if (k.rhythm) told('matching the rhythm');
+        const best = k.rhythm ? refine({ words: heardHere, total: b - a, faces, ...(plan ? { cues: (p) => check(plan.cards, p).cues } : {}) }, k.rhythm, k.free ? '' : settled, fits.map((f) => f.id)) : null, pieces = best?.pieces ?? first;
+        // Colors and captions someone set by hand stay, unless an agent chose the design.
+        const worn = best && k.free ? wear(k, templateOf(best.plan.template)!) : k.template === AUTO ? wear(k, templateOf(best?.plan.template ?? settled)!) : best ? { ...k, template: best.plan.template } : k;
+        const name = m.title.replace(/[^\w]+/g, '-').toLowerCase().slice(0, 40) || 'clip', clip = await add(`${name}.mp4`, blob), voice = await add('voiceover.wav', wav(joined(sound, pieces))), film = filmOf(worn, brand, { clip: clip.id, pieces, title: m.title, voice: voice.id, cards: plan?.cards, faces, items: best?.items });
         const { film: { id, updatedAt: _u, ...was } } = await call<Reviewed>('/films', 'POST', { structure: 'founder-launch', formats: ['reel'], ai: false }), caption = [m.title.replace(/…$/, ''), brand.website].filter(Boolean).join('\n\n');
-        await call(`/films/${id}`, 'PUT', { ...was, ...film, caption }); const job = { filmId: id, format: 'reel', look: 'motion', quality: 'final', music: !!worn.music, voice: film.narrator }; await call('/renders', 'POST', job); out.push({ title: m.title, name, caption, job });
+        await call(`/films/${id}`, 'PUT', { ...was, ...film, caption }); const job = { filmId: id, format: 'reel', look: 'motion', quality: 'final', music: !!worn.music, voice: film.narrator }; await call('/renders', 'POST', job); out.push({ title: m.title, name, caption, job, ...(best ? { best: changed(best) } : {}) });
       }
       if (!out.length) throw new Error('There were no words in those parts.'); done(out);
     } catch (e) { if (stop.aborted) { if (out.length) done(out); return; } throw e; } finally { setNote(''); }
   });
-  const first = parts.find((m) => found[at(m).key]?.still), fits = useMemo<Fit[]>(() => suits(parts.filter((m) => m.keep).flatMap((m) => s.slice(m.first, m.last + 1)).map((y) => ({ from: y.from, to: y.to, text: y.text })), `${brand.what} ${brand.industry}`), [parts, s, brand]);
   return <Page title="Choose your clips" lead={`${heard.note ? `${heard.note} ` : ''}${parts.length === 1 ? 'We found one part that works on its own.' : `We found ${parts.length} parts that work on their own, best first.`}`} action={<Button disabled={!!busy} onClick={again}>Use another video</Button>}>
     <div className="flow"><Looks k={k} setK={setK} brand={brand} {...(first ? { still: found[at(first).key]!.still } : {})} />
-      <details><summary>Change the design</summary><Designs value={k.template} onPick={(t) => setK(t ? wear(k, t) : from(presetOf(k.preset)))} brand={brand} still={first ? found[at(first).key]!.still : undefined} /></details>
-      <Fits fits={fits} value={k.template} onPick={(t) => setK(wear(k, t))} onAgent={ai.paid && useIt ? () => setK({ ...k, template: AUTO }) : undefined} />
+      <details><summary>Change the design</summary><Designs value={k.template} onPick={(t) => setK(t ? wear(k, t) : { ...from(presetOf(k.preset)), rhythm: k.rhythm })} brand={brand} still={first ? found[at(first).key]!.still : undefined} /></details>
+      <details><summary>{k.rhythm ? `Rhythm: ${k.rhythm.name}` : 'Copy the rhythm of a video you like'}</summary><Rhythms on={k.rhythm} set={(rhythm) => setK({ ...k, rhythm })} free={k.free} setFree={(free) => setK({ ...k, free })} /></details>
+      <Fits fits={fits} value={k.template} onPick={(t) => setK(wear(k, t))} onAgent={ai.paid && useIt ? () => setK({ ...k, template: AUTO, free: false }) : undefined} />
       <label className="check"><input type="checkbox" checked={k.shape} onChange={(e) => setK({ ...k, shape: e.target.checked })} />Change the captions with the script: numbers get big, steps get counted, questions stand out</label>
       <label className="check"><input type="checkbox" checked={k.shape && k.stand} disabled={!k.shape} onChange={(e) => setK({ ...k, stand: e.target.checked })} />Put big words behind the person, where there is room above their head</label>
       {wide && <><Pick label="Picture" options={[{ id: 'follow', name: 'Follow who is talking' }, { id: 'fixed', name: 'Stay in one place' }, { id: 'whole', name: 'Show the whole picture' }]} value={kind} onChange={setKind} />{kind === 'fixed' && <Field label="Where to look"><input type="range" min={0} max={1} step={0.01} value={x} onChange={(e) => setX(Number(e.target.value))} /></Field>}</>}
@@ -150,13 +160,14 @@ function Tall({ long, url, from, to, framing, on, still, toggle, title }: { long
   return <button type="button" className="tall" aria-label={on ? `Pause ${title}` : `Watch ${title}`} onClick={toggle}>{on ? <video ref={v} src={`${url}#t=${from}`} autoPlay playsInline onLoadedMetadata={(e) => { e.currentTarget.currentTime = from; }} /> : still ? <img ref={img} src={still} alt="" /> : <span />}{!on && <b aria-hidden="true">Watch</b>}</button>;
 }
 
-type Made = { title: string; name: string; caption: string; job: { filmId: string } & Record<string, unknown> };
-function Ready({ made, again, back }: { made: Made[]; again: () => void; back?: (() => void) | undefined }) {
+const changed = (r: Refined): Changed => ({ design: r.plan.template, designName: templateOf(r.plan.template)!.name, like: r.like, start: r.start, steps: r.steps, rounds: r.rounds, short: r.short, rhythm: r.rhythm });
+type Made = { title: string; name: string; caption: string; /** What the agent did, when it worked towards a rhythm. */ best?: Changed; job: { filmId: string } & Record<string, unknown> };
+function Ready({ made, k, setK, again, back }: { made: Made[]; k: Look; setK: (k: Look) => void; again: () => void; back?: (() => void) | undefined }) {
   const { data, load } = useData<RenderRow[]>('/renders'), { error, run } = useAction(), of = (id: string) => data?.find((r) => r.filmId === id), moving = made.filter((m) => { const r = of(m.job.filmId); return !r || r.status === 'running' || r.status === 'waiting'; }).length;
   useEffect(() => { if (!moving) return; const t = setInterval(() => void load(), 1500); return () => clearInterval(t); }, [load, moving]);
   return <div className="flow"><p className="note" role="status">{moving ? `${made.length - moving} of ${made.length} ready. Keep this page open.` : made.some((m) => of(m.job.filmId)?.status === 'failed') ? 'One of the clips could not be made. You can try it again.' : 'Your clips are ready.'}</p><Problem>{error}</Problem>
     <div className="pairs">{made.map((m) => { const r = of(m.job.filmId), video = r?.files.find((f) => f.endsWith('.mp4')), url = video && file(`/renders/${r!.id}/${video}`); return <figure key={m.job.filmId}><b>{m.title}</b>
       {url ? <video src={url} poster={file(`/renders/${r!.id}/cover.jpg`)} controls playsInline /> : <p className="wait">{r?.status === 'failed' ? r.note : r?.status === 'running' ? `Making it now${r.total ? `, ${Math.round((r.done / r.total) * 100)}%` : ''}` : 'Next in line'}</p>}
-      <figcaption className="acts">{url && <><PostIt name={`${m.name}.mp4`} caption={m.caption} get={() => fetch(url).then((y) => y.blob())} /><a className="btn plain" href={url} download={`${m.name}.mp4`}>Download</a></>}{r?.status === 'failed' && <Button onClick={() => void run('again', async () => { await call('/renders', 'POST', m.job); await load(); })}>Try again</Button>}<a className="btn quiet" href={`#films/${m.job.filmId}`}>Edit</a></figcaption></figure>; })}</div>
+      <figcaption className="acts">{url && <><PostIt name={`${m.name}.mp4`} caption={m.caption} get={() => fetch(url).then((y) => y.blob())} /><a className="btn plain" href={url} download={`${m.name}.mp4`}>Download</a></>}{r?.status === 'failed' && <Button onClick={() => void run('again', async () => { await call('/renders', 'POST', m.job); await load(); })}>Try again</Button>}<a className="btn quiet" href={`#films/${m.job.filmId}`}>Edit</a></figcaption>{m.best && k.rhythm && <Said on={k.rhythm} best={m.best} set={(rhythm) => setK({ ...k, rhythm })} />}</figure>; })}</div>
     <div className="acts">{back && <Button onClick={back}>Back to the parts</Button>}<Button onClick={again}>Use another video</Button></div></div>;
 }

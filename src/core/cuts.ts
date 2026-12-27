@@ -78,8 +78,8 @@ export function sentenced(words: Word[]): Word[] {
   }
   return out;
 }
-/** Short captions from what was said, each with the piece of video it belongs to. Longer silences are left out. */
-export function captioned(words: Word[], total: number): Piece[] {
+/** Short captions from what was said, each with the piece of video it belongs to. Longer silences are left out. `pace` is how many words a caption holds, how long it stays, and how many pieces there may be. */
+export function captioned(words: Word[], total: number, pace: { words: number; hold: number; most: number } = { words: 6, hold: 2.4, most: MOST }): Piece[] {
   const said = words.filter((w) => w.text.trim()), long = said.length ? said.at(-1)!.to - said[0]!.from : 0, sentences: Word[][] = [];
   for (const w of said) { const last = sentences.at(-1), end = last?.at(-1); if (!last || !end || w.from - end.to > 0.7 || /[.!?]$/.test(end.text.trim())) sentences.push([w]); else last.push(w); }
   // One sentence is one caption when it is short. A longer one is shared out evenly, after a comma where there is one nearby.
@@ -88,11 +88,11 @@ export function captioned(words: Word[], total: number): Piece[] {
     for (let i = 1; i < parts; i++) { const near = Math.round((s.length * i) / parts), at = [near, near - 1, near + 1].find((k) => k > cuts.at(-1)! && k < s.length && /[,;:]$/.test(s[k - 1]!.text.trim())) ?? near; if (at > cuts.at(-1)! && at < s.length) cuts.push(at); }
     return cuts.map((c, i) => s.slice(c, cuts[i + 1]));
   });
-  let groups = share(6, 2.4); for (let k = 1; groups.length > MOST && k < 12; k++) groups = share(6 + k * 2, Math.max(2.4, long / 18) + k * 0.5);
+  let groups = share(pace.words, pace.hold); for (let k = 1; groups.length > pace.most && k < 12; k++) groups = share(pace.words + k * 2, Math.max(pace.hold, long / (pace.most - 5)) + k * 0.5);
   const out: Piece[] = groups.map((g) => ({ from: Math.max(0, g[0]!.from - 0.08), to: Math.min(total, g.at(-1)!.to + 0.12), text: g.map((w) => w.text.trim()).join(' ').slice(0, 140), said: g.map((w) => w.from) }));
   // Pieces that follow on directly meet in the middle, so no word is said twice.
   for (let i = 1; i < out.length; i++) { const a = out[i - 1]!, b = out[i]!; if (b.from - a.to < 0.45) { const m = Math.max(a.from, (a.to + b.from) / 2); a.to = m; b.from = m; } }
-  return tidy(out, total).slice(0, MOST);
+  return tidy(out, total).slice(0, pace.most);
 }
 /** The sound of the kept pieces, one after another. A very short fade on each cut keeps it from clicking. */
 export function joined({ samples, rate }: Spoken, pieces: Piece[]): Spoken {
