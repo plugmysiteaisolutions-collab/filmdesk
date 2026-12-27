@@ -40,7 +40,7 @@ test('the prices search engines read are the prices people pay', () => {
   expect(said).toContain(`${PRICE}, paid once`); for (const p of sold) expect(said).toContain(`$${p.toLocaleString('en-US')}`); for (const p of [PRICE.slice(1), 149]) expect(tags).toContain(`"price":"${p}"`);
 });
 test('every page has its own picture for shared links, and it exists', () => {
-  for (const p of ['/', '/studio', ...GUIDES.map((g) => g.path)]) { const url = /og:image" content="https:\/\/getfilmdesk\.com(\/share\/[\w-]+\.jpg)"/.exec(head(p, 'x'))?.[1]; expect(url, p).toBeTruthy(); expect(existsSync(join(import.meta.dirname, '../web/public', url!)), url).toBe(true); }
+  for (const p of ['/', '/studio', ...GUIDES.map((g) => g.path)]) { const url = /og:image" content="https:\/\/getfilmdesk\.com(\/share\/[\w-]+\.jpg)\?v=[0-9a-f]{8}"/.exec(head(p, 'x'))?.[1]; expect(url, p).toBeTruthy(); expect(existsSync(join(import.meta.dirname, '../web/public', url!)), url).toBe(true); }
 });
 test('every search page shows its films, plays them in place and carries the same bottom links', () => {
   for (const g of GUIDES) { const html = guideHtml(g); for (const f of g.films ?? []) expect(html, g.path).toContain(`href="/films/${f.file}.mp4`); expect(html, g.path).toContain('src="/pages.js"'); for (const [p] of [...GUIDE_LINKS, ...TRADE_LINKS]) expect(html.slice(html.indexOf('<footer')), `${g.path} -> ${p}`).toContain(`href="${p}"`); }

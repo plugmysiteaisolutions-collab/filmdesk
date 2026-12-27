@@ -3,7 +3,9 @@ import { FAQ } from '../../../src/core/faq.ts';
 import { TRADE_LINKS } from '../../../src/core/guides.ts';
 import { PLAYBOOKS } from '../../../src/core/playbooks.ts';
 import { Make, makeBrand, studioTime, THEMES } from '../../../src/core/shop.ts';
-import { templateOf } from '../../../src/core/talk.ts';
+import { TEMPLATES as CARDS } from '../../../src/core/cards.ts';
+import { STYLE_IDS } from '../../../src/core/styles.ts';
+import { TEMPLATES, templateOf } from '../../../src/core/talk.ts';
 import { CutDemo, OPENING, PlayHere, Quiet, RealAd, Watch } from '../Filmed.tsx';
 import { ROW } from '../moments.ts';
 import { DESIGN_ADS, GROUPS, NICHE_ADS, WAY_ADS } from '../Graphic.tsx';
@@ -68,6 +70,7 @@ export function FrontPage() {
     <section id="prices"><h2>Free to try. <em>Clear after that.</em></h2><ul className="price">
       <li><h3>The studio</h3><strong>$0</strong><small>for 7 days</small><p>Every design, captions, voice and downloads. Videos and pictures say “Made with GetFilmdesk” in small letters.</p><a className="btn" href="/studio" onClick={keep}>Open the studio</a></li>
 {sold.filter((p) => p.ads).map((p) => <li key={p.id} className={p.ads > 1 ? 'on' : ''}><h3>{p.name}</h3><strong>{cost(p)}</strong><small>one price, paid once</small><p>{p.about} {p.studio > 60 ? `The studio stays open for ${studioTime(p.studio).toLowerCase()}, without our mark.` : `Comes with ${studioTime(p.studio).toLowerCase()} in the studio, without our mark.`}</p><a className={`btn ${p.ads > 1 ? 'main' : ''}`} href={`#create-${p.id}`}>{p.ads > 1 ? 'Get two videos' : 'Get one video'}</a></li>)}</ul>
+      <div className="all"><p><b>One video and the Business pack both open everything in the studio.</b> Nothing is held back for a bigger plan.</p><ul>{([[EVERY.length, 'finished ads', '#ads'], [TEMPLATES.length, 'video templates', '/video-templates'], [CARDS.length, 'slides, posts and memes', '#memes'], [WAY_ADS.length, 'effects', '/video-effects'], [STYLE_IDS.length, 'caption styles', '/video-captions']] as const).map(([n, what, to]) => <li key={what}><a href={to}><strong>{n}</strong>{what}</a></li>)}</ul></div>
       <p className="fine">Want a film with its own story? {sold.filter((p) => !p.ads).map((p) => `${p.name} is ${cost(p)}`).join(', ')}.{' '}<a href="#create">See every film</a></p></section>
 
     <section id="more"><h2 className="small">Also in the studio</h2><ul className="more"><li><a href="#memes"><b>Memes</b><span>Pick a layout, change the words</span></a></li><li><a href="#playbooks"><b>Playbooks</b><span>{words(PLAYBOOKS.length)} plans for what to post, and when</span></a></li><li><a href="#openings"><b>Openings</b><span>Seven first lines borrowed from X</span></a></li><li><a href="/studio#films/clips" onClick={keep}><b>Clips</b><span>One long video into many short ones</span></a></li></ul>
