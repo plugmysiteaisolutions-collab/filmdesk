@@ -25,6 +25,7 @@ import { ShopDesk } from './shop.ts';
 import { Card } from '../core/cards.ts';
 import { reviewCard, reviewFilm, reviewPosts, ReviewsAsk, WORKFLOW as REVIEW } from '../core/reviews.ts';
 import { Play, playbook, playPosts } from '../core/playbooks.ts';
+import { Finder, Spot } from '../core/reach.ts';
 import type { Store } from './db.ts';
 
 /** What the studio needs from its storage. A server keeps it in a database, the live site in the visitor's browser. */
@@ -199,6 +200,19 @@ export class Studio {
   /** Puts the playbook's posts on the calendar once. Nothing is published. */
   planPlay(ws: string, id: string) { const p = this.play(ws, id); if (p.planned) throw new UserError('These posts are already on your calendar.', 409); const posts = playPosts(p, this.brand(ws)?.website ?? '').map((x) => this.savePost(ws, x)); this.store.put<Play>(ws, 'play', id, { ...p, planned: true }); return { added: posts.length }; }
   removePlay(ws: string, id: string) { if (!this.store.remove(ws, 'play', id)) this.must(null, 'playbook'); }
+
+  // Get seen: posts worth answering. Nothing here sends a reply.
+  reach(ws: string) {
+    const kept = this.store.get<Finder>(ws, 'settings', 'finder'), b = this.brand(ws);
+    return { finder: kept ? Finder.parse(kept) : Finder.parse({ town: (b?.location ?? '').split(',')[0]!.slice(0, 60), link: b?.website ?? '' }), spots: this.store.list<Spot>(ws, 'spot') };
+  }
+  saveFinder(ws: string, data: unknown) { return Finder.parse(this.store.put(ws, 'settings', 'finder', Finder.parse(data))); }
+  saveSpot(ws: string, data: unknown, id?: string) {
+    const s = Spot.parse(data); if (id) this.must(this.store.get(ws, 'spot', id), 'post');
+    if (this.store.list<Spot>(ws, 'spot').some((x) => x.url === s.url && x.id !== id)) throw new UserError('You already saved this post.', 409);
+    return this.store.put(ws, 'spot', id ?? randomUUID(), s);
+  }
+  removeSpot(ws: string, id: string) { if (!this.store.remove(ws, 'spot', id)) this.must(null, 'post'); }
 
   // Results
   results(ws: string) { return this.store.list<Result>(ws, 'result'); }
