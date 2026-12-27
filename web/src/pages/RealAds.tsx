@@ -5,13 +5,12 @@ import { Brand as Shape } from '../../../src/core/schema.ts';
 import { structure } from '../../../src/core/structures.ts';
 import { styled } from '../../../src/core/styles.ts';
 import { type Asset, type Brand, call, type Film, file, go, type Reviewed, type Saved, useAction, useData } from '../api.ts';
+import { CLIPS, clipUrl } from '../Filmed.tsx';
 import { Pictures, Player } from '../Preview.tsx';
 import { VoicePicker } from '../Voice.tsx';
 import { Button, Page, Pick, Problem, Waiting } from '../ui.tsx';
 
-const SHOTS = ADS.flatMap((a) => a.shots), clipOf = (id: string) => { const s = SHOTS.find((x) => x.id === id); return s ? `/real/${s.file}` : file(`/assets/${encodeURIComponent(id)}`); }, STAND_IN = Object.fromEntries(SHOTS.map((s) => [s.id, s.id]));
-/** The clips as the preview knows them, before anything is saved. */
-const SHOWN = SHOTS.map((s) => ({ id: s.id, name: s.name, type: 'video/mp4', ext: 'mp4', size: 0 })) as (Asset & { id: string })[];
+const clipOf = (id: string) => clipUrl(id) || file(`/assets/${encodeURIComponent(id)}`), STAND_IN = Object.fromEntries(CLIPS.map((s) => [s.id, s.id]));
 
 /** Finished ads cut from real footage. Pick one, pick a script and a typeface, change the words, and it becomes a film in the studio. */
 export function RealAdsPage() {
@@ -46,7 +45,7 @@ function Maker({ brand, ready }: { brand: Brand; ready: boolean }) {
   return <Page title="Real footage ad" lead="Finished ads, cut from real filmed clips. Pick one, put your own words on it, then download the video.">
     <ul className="ads" aria-label="Pick an ad">{ADS.map((a) => <li key={a.id}><button type="button" aria-pressed={a.id === adId} onClick={() => swap(a.id)}><video src={`${clipOf(a.shots.at(-1)!.id)}#t=1`} muted playsInline preload="metadata" /><span><b>{a.name}</b><small>{a.use}</small></span></button></li>)}</ul>
     <div className="editor real">
-      <section className="left"><Pictures.Provider value={clipOf}><Player key={adId} run={stage.run} film={stage.scenes ? { ...film, scenes: stage.scenes } : film} brand={styled(brand, film)} format={format('reel')} assets={product ? [...SHOWN, product.asset] : SHOWN} scene={at} onScene={setAt} /></Pictures.Provider></section>
+      <section className="left"><Pictures.Provider value={clipOf}><Player key={adId} run={stage.run} film={stage.scenes ? { ...film, scenes: stage.scenes } : film} brand={styled(brand, film)} format={format('reel')} assets={product ? [...CLIPS, product.asset] : CLIPS} scene={at} onScene={setAt} /></Pictures.Provider></section>
       <form className="right" onSubmit={(e) => { e.preventDefault(); void make(); }}>
         <Pick label="Script" options={ad.scripts} value={id} onChange={(x) => choose(x)} />
         <p className="dim">{pick.use} {proof}</p>
