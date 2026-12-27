@@ -13,7 +13,12 @@ const outside = (url: string) => void Browser.open({ url }).catch((e) => console
 
 // The studio's pages are in the app. Its few server functions are on the website.
 const ask = window.fetch.bind(window);
-window.fetch = (to, init) => ask(typeof to === 'string' && to.startsWith('/api/') ? SITE + to : to, init);
+window.fetch = async (to, init) => {
+  const r = await ask(typeof to === 'string' && to.startsWith('/api/') ? SITE + to : to, init);
+  // On an iPhone the app hands over its own films and sounds without a status, which reads as a failure. The file itself is there.
+  if (r.status || r.type === 'opaque' || r.type === 'error') return r;
+  const file = await r.blob(); return file.size ? new Response(file, { status: 200, headers: { 'content-type': file.type } }) : r;
+};
 
 /** Files cross to the phone as text, a piece at a time, so a long video does not fill the memory. The size divides by 3, so pieces join cleanly. */
 const PIECE = 3 * 256 * 1024;
