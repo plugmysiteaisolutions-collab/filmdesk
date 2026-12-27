@@ -17,7 +17,7 @@ const open = (take = false): Promise<void> => startStudio(take).then(async (ok) 
 /** Nothing in the studio loads until the person has left an email and phone and has time left. */
 function gate(g: { state: 'signup' | 'over' | 'offline'; payUrl: string }) {
   if (g.state === 'offline') return show('We could not check your access', 'Check your connection and reload this page.');
-  if (g.state === 'signup') show('Your first film, today', 'Seven free days. Sign in or create your account on PlugMySite, then your studio opens.');
+  if (g.state === 'signup') show('Your first film, today', `Seven free days. Sign in or create your account on PlugMySite, then ${sessionStorage.getItem('site') ? 'we start the ad from your website' : 'your studio opens'}.`);
   else show('Your free trial has ended', 'Your work is still saved in this browser. Once you have paid, sign in to get back in.');
   // The front door: a film playing on one side, one way in on the other.
   const box = document.querySelector('.only')!, stage = document.createElement('aside'), side = document.createElement('div');
@@ -35,4 +35,9 @@ function gate(g: { state: 'signup' | 'over' | 'offline'; payUrl: string }) {
   side.insertAdjacentHTML('beforeend', `<a class="btn ${g.state === 'over' ? 'plain' : 'main door-go'}" href="https://plugmysite.com/filmdesk">Sign in or create account</a>`);
   if (g.state === 'over') add('<label class="field"><span class="lab">Have a code?</span><input name="code" maxlength="60" placeholder="FD-" autocomplete="off"></label><button class="btn plain" type="submit">Use this code</button>', (f, say) => void unlock(value(f, 'code').value).then(() => location.reload(), (x: Error) => say(x.message)));
 }
-void arrive().then((g) => (g.state === 'open' ? open() : gate(g)));
+void arrive().then((g) => {
+  if (g.state !== 'open') return gate(g);
+  // Signing in comes back to the start page. Someone who typed their website before that goes on to their ad.
+  if (sessionStorage.getItem('site') && /^#?(home)?$/.test(location.hash)) location.replace('#films/site');
+  return open();
+});
