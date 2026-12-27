@@ -1,4 +1,4 @@
-import { daysLeft, TRIAL_OVER } from '../../src/core/trial.ts';
+import { daysLeft, TRIAL_DAYS, TRIAL_OVER } from '../../src/core/trial.ts';
 
 /**
  * Who may use the public studio, kept in this browser. With sign-up on, a pass from their email and phone, or a code, opens it.
@@ -11,10 +11,10 @@ function read(): Kept { try { const k = JSON.parse(localStorage.getItem(KEY) ?? 
 function write(k: Kept) { held = k; try { localStorage.setItem(KEY, JSON.stringify(k)); } catch { /* Kept for this visit only. */ } return k; }
 export function access() {
   const k = read(), live = !!k.until && k.until > Date.now();
-  if (!k.signin) { const paid = live, left = daysLeft(k.started); return { paid, until: k.until ?? 0, left, open: paid || left > 0, email: '', phone: '', again: false }; }
+  if (!k.signin) { const paid = live, left = daysLeft(k.started); return { paid, until: k.until ?? 0, ends: paid ? k.until! : k.started + TRIAL_DAYS * 864e5, left, open: paid || left > 0, email: '', phone: '', again: false }; }
   const paid = live && k.kind !== 'trial', left = live ? Math.ceil((k.until! - Date.now()) / 864e5) : 0;
   // No pass at all says nothing about the trial: this browser has to sign in again.
-  return { paid, until: k.until ?? 0, left, open: live, email: k.email ?? '', phone: k.phone ?? '', again: !live && !k.pass };
+  return { paid, until: k.until ?? 0, ends: k.until ?? 0, left, open: live, email: k.email ?? '', phone: k.phone ?? '', again: !live && !k.pass };
 }
 /** What this browser can show the server to prove who it is. */
 export const proof = () => { const k = read(); return { pass: k.pass ?? '', code: k.code ?? '' }; };
