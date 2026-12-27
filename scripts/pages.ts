@@ -29,7 +29,7 @@ const PAGES = {
   terms: { title: 'Terms', body: `<p>Filmdesk is made by PlugMySite.</p>
 <h2>The studio</h2><p>You give your email and phone number, agree that we may contact you about Filmdesk by email, call or text, and can use it free for 7 days. After that, making videos and downloading pictures needs paid access. The price is shown before you pay. It is offered as it is, and it may change. Keep your own copies of anything you need.</p>
 <h2>Your content</h2><p>What you make is yours to use. You are responsible for having the right to every picture, video, name and logo you add, and for the truth of every claim in your films and posts.</p>
-<h2>One AI ad</h2><p>One payment covers one website: three ads to choose from, your changes, and the finished video in every size. The price is shown before you pay. The AI can be wrong, so check every line before you publish.</p>
+<h2>One AI ad</h2><p>One payment covers one website: three ads to choose from, your changes, and the finished video in every size. The studio stays open for 14 days so you can finish it, even if your free trial ends. The price is shown before you pay. The AI can be wrong, so check every line before you publish.</p>
 <h2>Films we make for you</h2><p>Nothing is charged when you send a request. You see a storyboard first and pay only after you approve it. The price and payment terms are confirmed with you before you pay.</p>
 <h2>More</h2><p>PlugMySite's terms of service also apply to what you buy from us: <a href="https://plugmysite.com/terms">plugmysite.com/terms</a>. Questions: use the <a href="/#contact">contact form</a>.</p>` },
 };

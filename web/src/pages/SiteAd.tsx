@@ -11,7 +11,7 @@ import { NicheLooks } from '../Niche.tsx';
 import { readable } from '../photo.ts';
 import { Player } from '../Preview.tsx';
 import { covered, keepTicket, spent, ticketFor } from '../ticket.ts';
-import { offer as prices, proof } from '../trial.ts';
+import { adBought, offer as prices, proof } from '../trial.ts';
 import { Button, Field, Page, Pick, Problem, Waiting } from '../ui.tsx';
 
 type Pic = { asset: Saved<Asset>; /** Where on the website it was. */ url?: string; /** A screenshot, shown whole. */ wide: boolean; /** Wider than it is tall. */ flat?: boolean; alt: string; /** What the page calls this picture. */ near?: string; /** Has nothing behind it, so it is not picked for you. */ cut?: boolean };
@@ -98,7 +98,7 @@ function Maker({ work, saved, onBack, drop }: { work: Work; saved: Brand | null;
   const add = (files: File[]) => run('add', async () => { for (const f of files.slice(0, 8)) { const r = await readable(f), asset = await call<Saved<Asset>>(`/assets?name=${encodeURIComponent(r.name)}`, 'POST', r as Blob), l = await look(asset.id), p: Pic = { asset, wide: false, flat: l.w / l.h > 1.05, alt: '' }; setPics((x) => [...x, p]); setAdded((x) => [...x, asset.id]); setShots((x) => (x.length < MOST ? [...x, shot(withPic(p))] : x)); } });
   const write = () => run('write', async () => {
     const list = pics.slice(0, 8), images = await Promise.all(list.map((p) => small(p.asset.id).catch(() => ''))), d = await call<AdPlan>('/site/ideas', 'POST', { name: name.trim() || work.name, website: work.website, words: work.words.slice(0, 26_000), wish, pictures: list.map((p, i) => ({ about: (p.near || p.alt).slice(0, 160), image: images[i] })) });
-    spent(work.website); setPaid(true); sent.current = list; setPlan(d); pick(0, d.ideas, (n) => list[n]); scrollTo({ top: 0, behavior: 'smooth' });
+    if (ticketFor(work.website)) adBought(); spent(work.website); setPaid(true); sent.current = list; setPlan(d); pick(0, d.ideas, (n) => list[n]); scrollTo({ top: 0, behavior: 'smooth' });
   });
   const make = () => run('make', async () => { if (locked) throw new Error('Get this ad first, then make it.'); const f = await call<Saved<Film>>('/site/ad', 'POST', { ...ask, name: name.trim(), confirmed: ok }), used = new Set([logo, ...shots.map((s) => s.picture)]); await drop(added.filter((id) => !used.has(id) || (id === logo && !own))); go(`films/${f.id}`); });
   /** Words found on the page, one tap away. The stars go in by themselves. */
