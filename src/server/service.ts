@@ -11,7 +11,7 @@ import { analyse, latest, parseResultsCsv } from '../core/analysis.ts';
 import { checkFilm, score } from '../core/checks.ts';
 import { draftFilm, draftPlan, formatFor } from '../core/draft.ts';
 import { INDUSTRIES } from '../core/industries.ts';
-import { FORMATS } from '../core/formats.ts';
+import { everySize, FORMATS } from '../core/formats.ts';
 import { Brand, Brief, Film, Post, Result, type Saved } from '../core/schema.ts';
 import { draftFromSite, pictureKey, SiteAdAsk, siteFilm } from '../core/sitead.ts';
 import { checkSite, fetchPicture, readSite, type SiteReport } from '../core/sitecheck.ts';
@@ -38,6 +38,7 @@ export class UserError extends Error { constructor(message: string, readonly sta
 export type Asset = { name: string; type: string; ext: string; size: number };
 export const RenderAsk = z.object({ filmId: z.string(), format: z.string(), look: z.enum(LOOKS).default('3d'), quality: z.enum(['storyboard', 'draft', 'final', '4k']).default('draft'), music: z.boolean().default(true), sound: z.boolean().default(false), voice: VoicePick.default('') });
 export type RenderAsk = z.infer<typeof RenderAsk>;
+export const EveryAsk = RenderAsk.extend({ /** The format on screen. The others are added to it. */ format: z.string().default('') });
 export type Render = RenderAsk & { title: string; status: 'waiting' | 'running' | 'done' | 'failed' | 'stopped'; done: number; total: number; note: string; left?: number; tries?: number; files: string[]; created: string; film: Film; brand: Brand };
 export type Renderer = { start(ws: string, id: string): void; stop(ws: string, id: string): void; close(): Promise<void>; has3d: boolean };
 type Settings = { provider: string; model: string; key: string };
@@ -271,8 +272,10 @@ export class Studio {
   // Rendering
   rendersFor(ws: string, filmId?: string) { return this.store.list<Render>(ws, 'render').filter((r) => !filmId || r.filmId === filmId).sort((a, b) => b.created.localeCompare(a.created)).map(({ film: _f, brand: _b, ...r }) => r); }
   render(ws: string, data: unknown) { const ask = RenderAsk.parse(data); return this.queue(ws, ask, this.film(ws, ask.filmId), this.needBrand(ws)); }
+  /** The same film in every size: tall, 4:5, square and wide. They are made one after another. */
+  renderEvery(ws: string, data: unknown) { const ask = EveryAsk.parse(data), film = this.film(ws, ask.filmId), brand = this.needBrand(ws); return everySize(ask.format || film.brief.formats[0]!).map((format, n) => this.queue(ws, { ...ask, format }, film, brand, n)); }
   /** Starts a render of any film with any brand. Customer orders use it too, because each one has its own brand. */
-  queue(ws: string, ask: RenderAsk, film: Film, brand: Brand) {
+  queue(ws: string, ask: RenderAsk, film: Film, brand: Brand, /** Its place in a set, so the set is listed in that order. */ nth = 0) {
     if (!this.renderer) throw new UserError('Video rendering is not running on this server.');
     if (!FORMATS.some((f) => f.id === ask.format)) throw new UserError(`There is no format called "${ask.format}".`);
     if (ask.look !== 'motion' && !this.renderer.has3d) throw new UserError('3D needs Blender on this server. Use the motion look, or see the setup guide.');
@@ -280,7 +283,7 @@ export class Studio {
     if (stop >= 0) throw new UserError(`Scene ${stop + 1} needs your photo or video first.`);
     this.limit(ws, 'render', Number(process.env.RENDER_DAILY_LIMIT || 40), 'You reached the daily limit for renders.');
     const id = randomUUID();
-    this.store.put<Render>(ws, 'render', id, { ...ask, title: film.title, status: 'waiting', done: 0, total: film.scenes.length, note: 'Waiting to start', files: [], created: new Date().toISOString(), film: Film.parse(film), brand: Brand.parse(brand) });
+    this.store.put<Render>(ws, 'render', id, { ...ask, title: film.title, status: 'waiting', done: 0, total: film.scenes.length, note: 'Waiting to start', files: [], created: new Date(Date.now() - nth * 1000).toISOString(), film: Film.parse(film), brand: Brand.parse(brand) });
     this.renderer.start(ws, id); return this.rendersFor(ws).find((r) => r.id === id)!;
   }
   renderStatus(ws: string, id: string) { return this.must(this.rendersFor(ws).find((r) => r.id === id) ?? null, 'render'); }

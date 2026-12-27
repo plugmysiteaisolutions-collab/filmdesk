@@ -1,5 +1,5 @@
 import { HOLD, SAID } from '../core/cuts.ts';
-import type { Format } from '../core/formats.ts';
+import { type Format, seat } from '../core/formats.ts';
 import type { Brand, Scene } from '../core/schema.ts';
 import { style as styleOf } from '../core/styles.ts';
 
@@ -202,12 +202,25 @@ export function sceneHtml(scene: Scene, brand: Brand, f: Pick<Format, 'w' | 'h' 
   const veil = photo && !only ? '<div style="background:rgba(0,0,0,.55)"></div>' : photo && only ? '<div style="background:rgba(0,0,0,.5)"></div>' : low && (cinema || x.id === 'captions-clean' || x.id === 'captions-serif' || x.id === 'captions-glow') ? (scene.headline || scene.sub ? '<div style="background:linear-gradient(transparent 42%,rgba(0,0,0,.34) 62%,rgba(0,0,0,.58))"></div>' : '') : film && !low ? `<div style="background:${z.wide ? 'linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.5) 42%,transparent 66%)' : 'linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.5) 34%,transparent 52%)'}"></div>` : '';
   const tint = back?.tint && !demo ? `<div style="background:${z.wide ? `linear-gradient(90deg,${back.tint}f2 26%,${back.tint}99 42%,${back.tint}00 50%)` : `linear-gradient(${back.tint}f2 ${(z.text.y + z.text.h * 0.6) / f.h * 100}%,${back.tint}00 ${(z.text.y + z.text.h * 1.35) / f.h * 100}%)`}"></div>` : '';
   const base = Math.min(f.w, f.h) / 1080;
-  return `<div class="st s-${x.id}${x.id.startsWith('loop-') ? ' s-loop' : ''}${cinema ? ` s-film v-${scene.visual}` : ''}${caps && low ? ' on-clip' : ''} t-${scene.tone}" data-anim="${x.anim}" style="width:${f.w}px;height:${f.h}px;background:${pal.bg}${caps ? `;--a:${mark}` : ''}"><div class="bg"${scene.items[0] === HOLD && media ? '' : ' data-push'}>${demo ? '' : back?.html ?? (behind || own)}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${art}
+  return `<div class="st s-${x.id}${x.id.startsWith('loop-') ? ' s-loop' : ''}${cinema ? ` s-film v-${scene.visual}` : ''}${caps && low ? ' on-clip' : ''} t-${scene.tone}" data-anim="${x.anim}"${scene.visual === 'footage' ? ' data-clip' : ''} style="width:${f.w}px;height:${f.h}px;background:${pal.bg}${caps ? `;--a:${mark}` : ''}"><div class="bg"${scene.items[0] === HOLD && media ? '' : ' data-push'}>${demo ? '' : back?.html ?? (behind || own)}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${art}
 <div class="tx" data-fit style="left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;justify-content:${low ? 'flex-end' : z.wide || only ? 'center' : 'flex-start'};color:${text}">${cinema && only && brand.logo ? `<img class="mk" style="height:${150 * base}px" src="${esc(src(brand.logo))}" alt="">` : ''}<h2 class="hl" data-size="${(only ? 150 : z.wide ? 104 : 112) * base * (x.id === 'bigtype' ? 1.5 : x.id === 'editorial' ? 1.16 : x.id === 'typed' || x.id === 'assemble' ? 1.3 : x.id === 'cinema' ? 1.3 : x.id === 'cinema-clean' ? 0.75 : x.id === 'cinema-poster' ? 1.45 : caps && low ? CLIP_SIZE[x.id] ?? 1 : 1)}" style="font:${FONT[brand.font]};font-size:${(only ? 150 : 104) * base}px;line-height:1.02">${headline(scene.headline, mark, scene.items.find((i) => i.startsWith(SAID))?.slice(SAID.length).split(' '))}</h2>${scene.sub ? `<p class="sb" data-sub style="font-size:${(cinema && film ? 36 : 44) * base}px;${only && scene.role === 'Review' ? `margin-top:${44 * base}px;` : ''}color:${film ? '#fff' : pal.soft}">${esc(clean(scene.sub))}</p>` : ''}</div></div>`;
 }
 
+/** Shows a tall picture whole in a wide frame, over a soft copy of itself, and keeps the words beside it. `data-clip="w,h"` is a clip whose frames are already placed. */
+function place(st: HTMLElement) {
+  const m = st.querySelector<HTMLImageElement & HTMLVideoElement>('.bg>img:not([data-soft]),.bg>video:not([data-soft])'), placed = st.dataset.clip, [w, h] = placed ? placed.split(',').map(Number) : [m?.naturalWidth || m?.videoWidth || 0, m?.naturalHeight || m?.videoHeight || 0];
+  const W = st.offsetWidth, H = st.offsetHeight, at = seat(W, H, w!, h!); if (!at) return;
+  if (!placed && m && !st.querySelector('[data-soft]')) {
+    const soft = m.cloneNode() as HTMLElement; soft.dataset.soft = ''; soft.style.cssText = 'filter:blur(40px) brightness(.55);transform:scale(1.12)'; m.before(soft);
+    m.style.cssText = `inset:auto;left:${at.x}px;top:0;width:${at.width}px;height:${H}px`;
+  }
+  const tx = st.querySelector<HTMLElement>('.tx'); if (!tx || W <= H * 1.2) return;
+  const left = parseFloat(tx.style.left), room = at.x - left - W * 0.04; if (parseFloat(tx.style.width) <= room) return;
+  Object.assign(tx.style, { width: `${room}px`, top: `${H * 0.1}px`, height: `${H * 0.8}px`, justifyContent: 'center' });
+}
 /** Shrinks the words until they fit the safe area. Runs in the page after the fonts load. */
 export function fitText(root: ParentNode) {
+  root.querySelectorAll<HTMLElement>('[data-clip]').forEach(place);
   for (const box of root.querySelectorAll<HTMLElement>('[data-fit]')) {
     const h = box.querySelector<HTMLElement>('.hl'), sub = box.querySelector<HTMLElement>('.sb'), logo = box.querySelector<HTMLElement>('.mk'); if (!h) continue;
     let px = Number(h.dataset.size); const least = px * 0.42;

@@ -28,7 +28,7 @@ It works with Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Grok, Groq,
 | **Results** | Record numbers or import a CSV. It compares you with your own past posts, and says so when there is too little data. |
 | **Company** | Reads a website to suggest your details, and checks 11 marketing basics on it. |
 | **Website to ad** | Type a website and get a first ad from its own pictures, headings and offers. A person checks every line before it is made. |
-| **Connect** | An MCP server with 45 tools, so Claude or another assistant can run the studio. |
+| **Connect** | An MCP server with 46 tools, so Claude or another assistant can run the studio. |
 
 ## Start
 

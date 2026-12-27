@@ -92,6 +92,7 @@ export function studioRoutes(a: Hono<Env>, studio: Studio, sendFile: SendFile, b
   a.delete('/assets/:id', (c) => { studio.removeAsset(c.get('ws'), c.req.param('id')); return c.json({ ok: true }); });
   a.get('/renders', (c) => c.json(studio.rendersFor(c.get('ws'), c.req.query('film'))));
   a.post('/renders', async (c) => c.json(studio.render(c.get('ws'), await body(c))));
+  a.post('/renders/every', async (c) => c.json(studio.renderEvery(c.get('ws'), await body(c))));
   a.post('/renders/:id/stop', (c) => { studio.stopRender(c.get('ws'), c.req.param('id')); return c.json({ ok: true }); });
   a.get('/renders/:id/:file', (c) => sendFile(c, studio.renderFile(c.get('ws'), c.req.param('id'), c.req.param('file')), c.req.query('save') ? { 'content-disposition': `attachment; filename="${c.req.param('file')}"` } : {}));
   a.get('/ai', (c) => c.json(studio.ai(c.get('ws'))));
