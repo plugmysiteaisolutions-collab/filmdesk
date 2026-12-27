@@ -14,7 +14,7 @@ export function GraphicWords({ value, onChange, shot, onFocus }: { value: Graphi
 
 type Wall = { picked?: string; onPick: (ad: string) => void; /** Makes each one a link, for pages outside the studio. */ href?: string };
 function Tiles({ ads, from, picked, onPick, href }: Wall & { ads: { id: string; name: string; note: string }[]; from: string }) {
-  return <ul className="nwall">{ads.map((a) => { const file = `/films/${from}/${a.id.slice(a.id.indexOf('-') + 1)}`, inside = <><Quiet src={`${file}.mp4?v=2`} poster={`${file}.jpg`} /><b>{a.name}</b><span>{a.note}</span></>; return <li key={a.id}>{href ? <a href={href} onClick={() => onPick(a.id)}>{inside}</a> : <button type="button" aria-pressed={a.id === picked} onClick={() => onPick(a.id)}>{inside}</button>}</li>; })}</ul>;
+  return <ul className="nwall">{ads.map((a) => { const file = `/films/light/${from}/${a.id.slice(a.id.indexOf('-') + 1)}`, inside = <><Quiet src={`${file}.mp4`} poster={`${file}.webp`} /><b>{a.name}</b><span>{a.note}</span></>; return <li key={a.id}>{href ? <a href={href} onClick={() => onPick(a.id)}>{inside}</a> : <button type="button" aria-pressed={a.id === picked} onClick={() => onPick(a.id)}>{inside}</button>}</li>; })}</ul>;
 }
 export const NICHE_ADS = ADS.filter((a) => a.look), DESIGN_ADS = ADS.filter((a) => a.design);
 /** A finished example for each kind of business. They play silently while someone can see them. */

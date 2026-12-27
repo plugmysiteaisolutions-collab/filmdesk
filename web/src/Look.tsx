@@ -11,7 +11,7 @@ import { type Seen, sentencesOf, type Template, templateOf, TEMPLATES } from '..
 import { agent, fitting, type Plan, scenesOf, thoughts } from './agent.ts';
 import type { Brand } from './api.ts';
 import { clipUrl } from './Filmed.tsx';
-import { Frame, Pictures } from './Preview.tsx';
+import { Frame, Pictures, stillOf } from './Preview.tsx';
 import type { Chosen } from './Rhythm.tsx';
 import { useAi } from './Suggest.tsx';
 import { Field, Pick } from './ui.tsx';
@@ -35,11 +35,11 @@ export function Designs({ k, setK, brand, still }: { k: Look; setK: (k: Look) =>
   const [group, setGroup] = useState(templateOf(k.template)?.group ?? PARTS[0]!.id), on = templateOf(k.template);
   return <div className="niches"><Pick label="Designed scenes" options={PARTS} value={group} onChange={setGroup} />
     <ul><li><button type="button" aria-pressed={!on} onClick={() => setK({ ...from(presetOf(k.preset)), rhythm: k.rhythm })}><span className="plain-look">Captions only</span><b>Captions only</b><span>No cards</span></button></li>
-      {TEMPLATES.filter((t) => t.group === group).map((t) => { const film = filmOf({ ...wear(k, t), shape: false }, brand, { clip: 'look', pieces: SAMPLE, title: '', voice: '', cards: [{ first: 0, last: 0, show: 'stat', words: ['9', 'minutes'], layout: t.lays[0] }] }); return <li key={t.id}><button type="button" aria-pressed={k.template === t.id} onClick={() => setK(wear(k, t))}><Pictures.Provider value={() => still ?? clipUrl('solo').replace(/mp4$/, 'jpg')}><Frame scene={film.scenes[0]!} brand={styled(brand, film)} format={reel} label={`${t.name} design`} /></Pictures.Provider><b>{t.name}</b><span>{t.about}</span></button></li>; })}</ul></div>;
+      {TEMPLATES.filter((t) => t.group === group).map((t) => { const film = filmOf({ ...wear(k, t), shape: false }, brand, { clip: 'look', pieces: SAMPLE, title: '', voice: '', cards: [{ first: 0, last: 0, show: 'stat', words: ['9', 'minutes'], layout: t.lays[0] }] }); return <li key={t.id}><button type="button" aria-pressed={k.template === t.id} onClick={() => setK(wear(k, t))}><Pictures.Provider value={() => still ?? stillOf(clipUrl('solo'))}><Frame scene={film.scenes[0]!} brand={styled(brand, film)} format={reel} label={`${t.name} design`} /></Pictures.Provider><b>{t.name}</b><span>{t.about}</span></button></li>; })}</ul></div>;
 }
 export function Looks({ k, setK, brand, still, line = 'We shipped it in *14 days*', ending = true, music = !ending }: { /** Music is switched off on the next page, so only the kinds of music are listed. */ music?: boolean; /** The page has its own fields for the last card. */ ending?: boolean; k: Look; setK: (k: Look) => void; brand: Brand; still?: string; line?: string }) {
   const film = useMemo(() => cutFilm({ clip: 'look', pieces: [{ from: 0, to: 2, text: line }], style: k.look, accent: k.accent, title: '', voice: '', end: k.end.trim() ? { text: k.end, small: brand.website || brand.name } : null }, brand), [k.look, k.accent, k.end, line, brand]), worn = styled(brand, film), groups = [...new Set(PRESETS.map((p) => p.group))];
-  return <div className="lookpick"><div className="pairs2" aria-hidden="true"><Pictures.Provider value={() => still ?? clipUrl('solo').replace(/mp4$/, 'jpg')}>{film.scenes.map((s) => <Frame key={s.id} scene={s} brand={worn} format={reel} />)}</Pictures.Provider></div>
+  return <div className="lookpick"><div className="pairs2" aria-hidden="true"><Pictures.Provider value={() => still ?? stillOf(clipUrl('solo'))}>{film.scenes.map((s) => <Frame key={s.id} scene={s} brand={worn} format={reel} />)}</Pictures.Provider></div>
     <div className="flow tight"><Field label="Made for" hint={presetOf(k.preset).why}><select value={k.preset} onChange={(e) => setK({ ...from(presetOf(e.target.value)), rhythm: k.rhythm })}>{groups.map((g) => <optgroup key={g} label={g}>{PRESETS.filter((p) => p.group === g).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>)}</select></Field>
       <details><summary>Change the look</summary><div className="flow tight"><Pick label="Captions" options={LETTERS} value={k.look} onChange={(look) => setK({ ...k, look })} />
         <Pick label="Music" options={MOODS.filter((m) => !music || m.id)} value={k.music} onChange={(music) => setK({ ...k, music })} />
