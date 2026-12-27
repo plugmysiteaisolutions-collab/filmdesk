@@ -218,7 +218,7 @@ export function makeFilm(m: Make, opening = m.opening): Film {
     clips();
     add('question', 'Big question', 'words', fill(question), 3.5);
     add('fake', 'Head fake', 'words', fill(fake), 2.5);
-    add('turn', 'Head fake', demos[0]![0], fill(turn), 4, '', items(demos[0]![2], demos[0]![0]));
+    add('turn', 'Head fake', demos[0]![0], m.claim ? mark(m.claim) : fill(turn), 4, '', items(demos[0]![2], demos[0]![0]));
     add('rehook', 'Re-hook', 'words', fill(rehook), 3);
     if (demos[1]) add('payoff', 'Re-hook', demos[1][0], demos[1][1], 4, demos[1][3] ?? '', items(demos[1][2], demos[1][0]));
     add('end', 'Outro', 'logo', m.closing ? mark(m.closing) : mark(`${action}.`), 4, [m.name, host(m.website)].filter(Boolean).join(', ')); scenes.at(-1)!.tone = 'bold';
@@ -289,10 +289,10 @@ export type Member = Join & { code: string; status: 'asked' | 'on' | 'off'; pric
 /** Why each part of the film is there, in plain words. */
 export const WHY: Record<string, string> = { Hype: 'A moment they know, so they stop scrolling.', Credibility: 'One fact you can prove.', 'Bold claim': 'Your promise, in one line.', Premise: 'How it works, in three steps.', Problem: 'What their day is like without you.', Demo: 'What you do, shown at work.', Objections: 'The doubt they would not say out loud.', Outro: 'Your name and one thing to do.' };
 /** The same scene-by-scene story, told about your own company. */
-export type Version = { opening?: number; length?: 'full' | 'short' | 'loop'; /** Each scene only as long as it takes to read. */ quick?: boolean };
+export type Version = { opening?: number; length?: 'full' | 'short' | 'loop'; /** Each scene only as long as it takes to read. */ quick?: boolean; /** Their own words, put on whichever design they pick. */ name?: string; claim?: string; closing?: string };
 export function storyFilm(storyId: string, b: Brand, v: Version = {}): Film {
   const cut = (x: string | undefined, n: number) => (x ?? '').slice(0, n);
-  const film = makeFilm(Make.parse({ story: storyId, opening: v.opening ?? 0, length: v.length ?? 'full', name: cut(b.name, 60), what: cut(b.what, 300), website: /^https?:/.test(b.website) ? b.website : '', colors: b.colors, font: b.font, action: cut(b.action, 60), closing: cut(b.tagline, 80), facts: b.proof.slice(0, 5).map((x) => cut(x, 120)), logo: b.logo, picture: b.screens.site }));
+  const film = makeFilm(Make.parse({ story: storyId, opening: v.opening ?? 0, length: v.length ?? 'full', name: cut(v.name || b.name, 60), claim: cut(v.claim, 80), what: cut(b.what, 300), website: /^https?:/.test(b.website) ? b.website : '', colors: b.colors, font: b.font, action: cut(b.action, 60), closing: cut(v.closing || b.tagline, 80), facts: b.proof.slice(0, 5).map((x) => cut(x, 120)), logo: b.logo, picture: b.screens.site }));
   return v.quick ? { ...film, scenes: tighten(film.scenes) } : film;
 }
 
