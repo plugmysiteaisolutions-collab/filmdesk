@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { format } from '../../../src/core/formats.ts';
 import { ADS, adOf, endLine, lastSaid, type Line, LETTERING, lineSaid, linesFor, realAd, sayFor, scriptOf } from '../../../src/core/realads.ts';
 import { Brand as Shape } from '../../../src/core/schema.ts';
@@ -23,13 +23,17 @@ const clipOf = (id: string) => clipUrl(id) || file(`/assets/${encodeURIComponent
 const DESIGN_FOR: Record<string, string> = { 'Startups and tech': 'Tech and SaaS', 'Homes and cars': 'Local business', 'Care and advice': 'Coaches and experts', 'Food, shops and leisure': 'Local business', 'shop-online': 'Online shops', retail: 'Online shops', creator: 'Creators and podcasts', 'real-estate': 'Real estate', fitness: 'Health and fitness' };
 
 /** Finished ads cut from real footage. Pick one, pick a script and a typeface, change the words, and it becomes a film in the studio. */
-export function RealAdsPage() {
+export function RealAdsPage({ start = '' }: { /** The ad in the address, from a page outside the studio. */ start?: string }) {
+  // Kept for this visit, and taken out of the address, so a reload after picking another one does not bring this one back.
+  useState(() => { if (start) sessionStorage.setItem('ad', start); }); useEffect(() => { sessionStorage.removeItem('ad-next'); if (start) history.replaceState(null, '', '#films/real'); }, [start]);
   const { data: brand, error: bad } = useData<Brand | null>('/brand');
   if (brand === undefined) return <Page title="Real footage ad"><Waiting error={bad} /></Page>;
   return <Maker key={brand?.name ?? ''} brand={brand ?? Shape.parse({ name: 'Your business' })} ready={!!brand} />;
 }
 
 function Maker({ brand, ready }: { brand: Brand; ready: boolean }) {
+  /** Someone who picked an ad sees that one first, and the others under it. */
+  const [chosen] = useState(() => !!sessionStorage.getItem('ad'));
   const [adId, setAd] = useState(() => adOf(sessionStorage.getItem('ad') ?? NICHE_ADS.find((a) => a.look!.niche === presetFor(brand).id)?.id ?? NICHE_ADS[0]!.id).id), ad = adOf(adId), first = ad.scripts[0]!, [id, setId] = useState(first.id), [lines, setLines] = useState<Line[]>(() => linesFor(first, brand)), [end, setEnd] = useState<Line>(() => endLine(first, brand)), [say, setSay] = useState<string[]>(() => sayFor(first, linesFor(first, brand), endLine(first, brand), brand)), [narrator, setNarrator] = useState(ad.narrator ?? ''), [voicing, setVoicing] = useState(!!ad.narrator), [stage, setStage] = useState<Stage>({ run: 0 }), [design, setDesign] = useState(ad.design ?? ''), worn = templateOf(design), [style, setStyle] = useState(ad.look?.style ?? worn?.look ?? LETTERING[0]!.id), [niche, setNiche] = useState(ad.look?.niche ?? ''), [tint, setTint] = useState(ad.look?.accent ?? worn?.accent ?? ''), [at, setAt] = useState(0), [product, setProduct] = useState<{ asset: Saved<Asset>; text: string }>(), [mine, setMine] = useState<Record<string, Saved<Asset>>>({}), { busy, error, run } = useAction();
   const pick = scriptOf(ad, id), film = useMemo(() => realAd({ ad: adId, design, script: id, lines, end, style, accent: tint, clips: { ...STAND_IN, ...Object.fromEntries(Object.entries(mine).map(([k, a]) => [k, a.id])) }, own: Object.keys(mine), product: product && { asset: product.asset.id, text: product.text }, say, narrator }, brand), [adId, design, id, lines, end, style, tint, mine, product, say, narrator, brand]), proof = structure(pick.tale).evidence;
   const choose = (next: string, from = ad) => { const s = scriptOf(from, next); setId(s.id); const l = linesFor(s, brand), e = endLine(s, brand); setLines(l); setEnd(e); setSay(sayFor(s, l, e, brand)); setAt(0); };
@@ -60,10 +64,13 @@ function Maker({ brand, ready }: { brand: Brand; ready: boolean }) {
     await call(`/films/${made}`, 'PUT', { ...was, ...realAd({ ad: adId, design, script: id, lines, end, style, accent: tint, clips, own: Object.keys(mine), product: product && { asset: product.asset.id, text: product.text }, say, narrator }, brand) });
     go(`films/${made}`);
   });
-  return <Page title="Real footage ad" lead="Finished ads, cut from real filmed clips. Pick one, add your own words, pictures, videos and voice, then download it.">
+  const walls = <>
     <h2>For your kind of business</h2><p className="dim">Pick one and change the words, pictures and colors. They end on “Your Brand”, and the prices and times are samples.</p><NicheWall picked={adId} onPick={pickAd} />
     <h2>{DESIGN_ADS.length} designs</h2><p className="dim">Paper, cards and lettering for the whole video. Pick a finished example here, or put any design on your own edit below.</p><DesignWall picked={adId} start={DESIGN_FOR[presetFor(brand).id] ?? DESIGN_FOR[presetFor(brand).group]} onPick={pickAd} />
     <h2>Ads that tell a story</h2><ul className="ads" aria-label="Pick a story">{ADS.filter((a) => !a.look && !a.design).map((a) => <li key={a.id}><button type="button" aria-pressed={a.id === adId} onClick={() => swap(a.id)}><img src={stillOf(clipOf(a.shots.at(-1)!.id))} alt="" /><span><b>{a.name}</b><small>{a.use}</small></span></button></li>)}</ul>
+  </>;
+  return <Page title={chosen ? ad.name : 'Real footage ad'} lead={chosen ? 'Change the words, pictures, videos and voice, then download it or post it. The other ads are further down.' : 'Finished ads, cut from real filmed clips. Pick one, add your own words, pictures, videos and voice, then download it.'}>
+    {!chosen && walls}
     <div className="editor real">
       <section className="left"><Pictures.Provider value={clipOf}><Player key={adId} run={stage.run} sound={stage.sound} locked={stage.locked} film={stage.scenes ? { ...film, scenes: stage.scenes } : film} brand={styled(brand, film)} format={format('reel')} assets={[...CLIPS, ...Object.values(mine), ...(product ? [product.asset] : [])]} scene={at} onScene={setAt} /></Pictures.Provider></section>
       <form className="right" onSubmit={(e) => { e.preventDefault(); void make(); }}>
@@ -89,5 +96,6 @@ function Maker({ brand, ready }: { brand: Brand; ready: boolean }) {
         <p className="dim">Next you can change the timing and download it. Only use pictures and videos you have the right to use. The people in our clips are actors. Do not present them as your customers. Clips from <a href="https://coverr.co/license" target="_blank" rel="noreferrer">Coverr</a>, for use inside your ad only.</p>
       </form>
     </div>
+    {chosen && walls}
   </Page>;
 }

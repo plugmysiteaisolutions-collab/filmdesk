@@ -85,5 +85,5 @@ function Film({ f, only }: { f: (typeof FILMS)[number]; only: (v: HTMLVideoEleme
 export function Films({ onMake }: { onMake: (ad: string) => void }) {
   const list = useRef<HTMLUListElement>(null), only = (v: HTMLVideoElement) => list.current?.querySelectorAll('video').forEach((x) => { if (x !== v) x.pause(); });
   return <ul ref={list}>{FILMS.map((f) => <li key={f.file}><Film f={f} only={only} />
-    <b>{f.name}</b><span>{f.use}</span>{f.ad && <a href="/studio#films/real" onClick={() => onMake(f.ad!)}>Make yours from this one</a>}</li>)}</ul>;
+    <b>{f.name}</b><span>{f.use}</span>{f.ad && <a href={`/studio#films/real/${f.ad}`} onClick={() => onMake(f.ad!)}>Make yours from this one</a>}</li>)}</ul>;
 }
