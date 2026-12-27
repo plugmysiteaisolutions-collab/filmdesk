@@ -27,13 +27,16 @@ export const Frame = memo(function Frame({ scene, brand, format, at, assets, lab
 
 export function Player({ film, brand, format, assets, scene, onScene, auto = false, run = 0 }: { /** A new number plays it from the start, and 0 stops it. */ run?: number; /** Starts by itself and keeps looping. */ auto?: boolean; film: Film; brand: Brand; format: Format; assets: (Asset & { id: string })[]; scene: number; onScene: (n: number) => void }) {
   const [on, setOn] = useState(auto), [t, setT] = useState<number>(), i = Math.min(scene, film.scenes.length - 1), s = film.scenes[i]!;
+  // One that starts by itself rests off screen, so its clips don't slow down what someone is looking at.
+  const box = useRef<HTMLDivElement>(null), [seen, setSeen] = useState(true);
+  useEffect(() => { if (!auto || !box.current) return; const o = new IntersectionObserver(([e]) => setSeen(e!.isIntersecting), { threshold: 0.25 }); o.observe(box.current); return () => o.disconnect(); }, [auto]);
   useEffect(() => {
-    if (!on) return; const start = performance.now(); let id = 0;
+    if (!on || (auto && !seen)) return; const start = performance.now(); let id = 0;
     const tick = (now: number) => { const at = (now - start) / 1000; if (at < s.seconds) { setT(at); id = requestAnimationFrame(tick); } else if (i + 1 < film.scenes.length) { setT(0); onScene(i + 1); } else if (auto) { setT(0); onScene(0); } else { setT(undefined); setOn(false); } };
     id = requestAnimationFrame(tick); return () => cancelAnimationFrame(id);
-  }, [on, i, s.seconds, film.scenes.length, onScene, auto]);
+  }, [on, i, s.seconds, film.scenes.length, onScene, auto, seen]);
   useEffect(() => { if (run) { onScene(0); setT(0); setOn(true); } else if (!auto) { setT(undefined); setOn(false); } }, [run, auto]); // eslint-disable-line react-hooks/exhaustive-deps
   const before = film.scenes.slice(0, i).reduce((n, x) => n + x.seconds, 0), total = before + film.scenes.slice(i).reduce((n, x) => n + x.seconds, 0);
-  return <div className="player"><Frame scene={s} brand={brand} format={format} assets={assets} at={on ? t : undefined} />
+  return <div className="player" ref={box}><Frame scene={s} brand={brand} format={format} assets={assets} at={on ? t : undefined} />
     <div className="bar"><Button kind="main" onClick={() => { if (on) { setOn(false); setT(undefined); } else { if (i === film.scenes.length - 1) onScene(0); setT(0); setOn(true); } }}>{on ? 'Stop' : 'Play preview'}</Button><progress max={total} value={before + (on ? t ?? 0 : 0)} aria-label="Preview progress" /><span className="n">{Math.round(total * 10) / 10} s</span></div></div>;
 }
