@@ -12,7 +12,7 @@ import { STRUCTURES } from '../../../src/core/structures.ts';
 import { sendLead } from '../lead.ts';
 import { CardStyles, CardView, cardPng, saveAs } from '../pages/Cards.tsx';
 import { ADS } from '../../../src/core/realads.ts';
-import { still, CutDemo, Films, Loop, Quiet, RealAd } from '../Filmed.tsx';
+import { still, CutDemo, Films, Loop, OPENING, Quiet, RealAd } from '../Filmed.tsx';
 import { Frame } from '../Preview.tsx';
 import { DESIGN_ADS, DesignWall, NICHE_ADS, NicheWall } from '../Graphic.tsx';
 import { calm, demo, useInfo } from './api.ts';
@@ -51,7 +51,7 @@ export function FrontPage() {
   return <main id="main" tabIndex={-1} className="front"><CardStyles />
     <section className="open"><div className="say"><Headline /><p>Type your name and watch it land in the film. Then change the words, add your voice and download it.</p>
       <form onSubmit={open}><label>Company name<input value={name} maxLength={60} autoComplete="organization" placeholder="Your company" onChange={(e) => setName(e.target.value)} /></label><button className="btn main big">Make my ad</button></form><p className="fine">Free for 7 days. Your films stay in your browser.</p></div>
-      <div className="screen"><RealAd brand={brand} /></div></section>
+      <div className="screen" style={{ '--still': `url("${OPENING}")` } as CSSProperties}><RealAd brand={brand} /></div></section>
     <section className="paste" id="website"><div><h2>Have a website? <em>That is enough.</em></h2><p>We build a first ad from your own pictures and words. You check every line. Watching it is free, and you pay once for the finished video.</p></div>
       <form onSubmit={(e) => { e.preventDefault(); sessionStorage.setItem('site', String(new FormData(e.currentTarget).get('site')).trim()); location.href = '/studio#films/site'; }}><label>Your website<input name="site" required maxLength={500} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="yourbusiness.com" /></label><button className="btn main big">Get my ad</button></form></section>
 

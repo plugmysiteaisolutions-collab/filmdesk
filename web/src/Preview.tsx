@@ -19,8 +19,14 @@ export const StageStyles = () => <style>{STAGE_CSS}</style>;
 /** Where pictures come from. The customer site swaps this for files that have not been sent yet. */
 export const Pictures = createContext((id: string) => file(`/assets/${encodeURIComponent(id)}`));
 
+/** The still that belongs to one of our own clips. Both are light copies made by scripts/light.ts. */
+export const stillOf = (url: string) => url.replace(/mp4(?:\?.*)?$/, 'webp');
+/** Safari drops a video's poster the moment it starts, and shows an empty box until enough has arrived. The same still behind the video covers that. */
+export const behindClip = (url: string) => ({ backgroundImage: `url("${url}")`, backgroundSize: 'cover', backgroundPosition: 'center' });
+// The same for every other video on the page that has a poster, such as a finished film.
+if (typeof document !== 'undefined') document.addEventListener('play', (e) => { const v = e.target; if (v instanceof HTMLVideoElement && v.poster && !v.style.backgroundImage) Object.assign(v.style, behindClip(v.poster), getComputedStyle(v).objectFit === 'cover' ? {} : { backgroundSize: 'contain', backgroundRepeat: 'no-repeat' }); }, true);
 /** Our own clips come with a still, so a slow connection shows a picture and not an empty box. */
-const posterOf = (url: string) => (url.startsWith('/real/') ? ` poster="${url.replace(/mp4$/, 'jpg')}"` : '');
+const posterOf = (url: string) => (url.startsWith('/real/') ? ` poster="${stillOf(url)}" style="background:url(${stillOf(url)}) center/cover"` : '');
 /** One scene, drawn by the same code that renders the video. `at` is the time shown, in seconds. */
 export const Frame = memo(function Frame({ scene, brand, format, at, assets, label, playing, jump = 0 }: { /** False holds a clip still. Left out, a clip simply loops. */ playing?: boolean; /** A new number moves the clip to `at`. */ jump?: number; scene: Film['scenes'][number]; brand: Brand; format: Format; at?: number; assets?: Asset[] | (Asset & { id: string })[]; label?: string }) {
   const box = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), [w, setW] = useState(0), src = useContext(Pictures);
@@ -29,7 +35,7 @@ export const Frame = memo(function Frame({ scene, brand, format, at, assets, lab
   useLayoutEffect(() => { const el = box.current!; const o = new ResizeObserver(() => setW(el.clientWidth)); o.observe(el); setW(el.clientWidth); return () => o.disconnect(); }, []);
   useLayoutEffect(() => { const el = inner.current!; el.innerHTML = html;
     // A print on the picture shows a still. Our own clips have one, and someone's own video shows its first frame.
-    el.querySelectorAll<HTMLImageElement>('img[data-pic]').forEach((m) => { const id = m.dataset.pic!, url = src(id); if (url.startsWith('/real/')) m.src = url.replace(/mp4$/, 'jpg'); else if ((assets as (Asset & { id: string })[] | undefined)?.find((a) => a.id === id)?.type.startsWith('video/')) { const v = document.createElement('video'); v.src = `${url}#t=0.5`; v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.style.cssText = m.style.cssText; m.replaceWith(v); } });
+    el.querySelectorAll<HTMLImageElement>('img[data-pic]').forEach((m) => { const id = m.dataset.pic!, url = src(id); if (url.startsWith('/real/')) m.src = stillOf(url); else if ((assets as (Asset & { id: string })[] | undefined)?.find((a) => a.id === id)?.type.startsWith('video/')) { const v = document.createElement('video'); v.src = `${url}#t=0.5`; v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.style.cssText = m.style.cssText; m.replaceWith(v); } });
     fitText(el); let live = true; void document.fonts.ready.then(() => { if (live) fitText(el); }); return () => { live = false; }; }, [html]);
   useLayoutEffect(() => {
     const el = inner.current!, draw = () => { pose(el, at ?? scene.seconds, scene.seconds); void standBehind(el, at ?? scene.seconds, format.safe); }, arrived = () => { fitText(el); draw(); }; draw();

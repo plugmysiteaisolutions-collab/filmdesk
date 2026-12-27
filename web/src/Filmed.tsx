@@ -5,12 +5,14 @@ import { ADS, adOf, endLine, linesFor, realAd, scriptOf } from '../../src/core/r
 import type { Brand } from '../../src/core/schema.ts';
 import { styled, type StyleId } from '../../src/core/styles.ts';
 import type { Asset } from './api.ts';
-import { Pictures, Player } from './Preview.tsx';
+import { behindClip, Pictures, Player, stillOf } from './Preview.tsx';
 
-/** The filmed clips every visitor can look at, before anything is saved. */
+/** The filmed clips every visitor can look at, before anything is saved. Pages play the light copies, and a finished video uses the full ones. */
 const SHOTS = ADS.flatMap((a) => a.shots), SAME = Object.fromEntries(SHOTS.map((s) => [s.id, s.id]));
-export const clipUrl = (id: string) => { const s = SHOTS.find((x) => x.id === id); return s ? `/real/${s.file}` : ''; };
+export const clipUrl = (id: string) => { const s = SHOTS.find((x) => x.id === id); return s ? `/real/light/${s.file}` : ''; };
 export const CLIPS = SHOTS.map((s) => ({ id: s.id, name: s.name, type: 'video/mp4', ext: 'mp4', size: 0 })) as (Asset & { id: string })[];
+/** The first picture on the front page: the opening shot of the ad that plays there. */
+export const OPENING = stillOf(clipUrl(adOf('medicine').shots[0]!.id));
 export const still = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** A real footage ad with this business in it, playing by itself. */
@@ -29,13 +31,19 @@ export function CutDemo({ brand, clip = 'solo' }: { brand: Brand; clip?: string 
   return <Pictures.Provider value={clipUrl}><Player film={film} brand={styled(brand, film)} format={format('reel')} assets={CLIPS} scene={at} onScene={setAt} auto={!still()} /></Pictures.Provider>;
 }
 
+/** True once something is close to the screen, so nothing far down the page is downloaded when it opens. */
+function useNear(ref: { current: HTMLElement | null }) {
+  const [near, setNear] = useState(false);
+  useEffect(() => { const o = new IntersectionObserver(([e]) => { if (e!.isIntersecting) { setNear(true); o.disconnect(); } }, { rootMargin: '700px' }); o.observe(ref.current!); return () => o.disconnect(); }, [ref]);
+  return near;
+}
 /** A silent clip that plays only while someone can see it, and is not downloaded before that. */
 export function Quiet({ src, poster, label }: { src: string; poster: string; label?: string }) {
-  const ref = useRef<HTMLVideoElement>(null);
+  const ref = useRef<HTMLVideoElement>(null), near = useNear(ref);
   useEffect(() => { const v = ref.current; if (!v || still()) return; const o = new IntersectionObserver(([e]) => { if (e!.isIntersecting) { if (v.getAttribute('src') !== src) v.src = src; void v.play().catch(() => undefined); } else v.pause(); }, { threshold: 0.4 }); o.observe(v); return () => o.disconnect(); }, [src]);
-  return <video ref={ref} poster={poster} muted loop playsInline preload="none" aria-label={label} aria-hidden={label ? undefined : true} />;
+  return <video ref={ref} poster={near ? poster : undefined} style={near ? behindClip(poster) : undefined} muted loop playsInline preload="none" aria-label={label} aria-hidden={label ? undefined : true} />;
 }
-export const Loop = ({ id, label }: { id: string; label?: string }) => <Quiet src={clipUrl(id)} poster={clipUrl(id).replace(/mp4$/, 'jpg')} label={label} />;
+export const Loop = ({ id, label }: { id: string; label?: string }) => <Quiet src={clipUrl(id)} poster={stillOf(clipUrl(id))} label={label} />;
 
 /** Films we finished for PlugMySite. A new `v` replaces a film that browsers have kept. `ad` is the template each one can be made from. */
 export const FILMS: { file: string; name: string; use: string; ad?: string; v?: number }[] = [
@@ -50,9 +58,14 @@ export const FILMS: { file: string; name: string; use: string; ad?: string; v?: 
   { file: 'the-light-still-on', name: 'The light still on', use: 'A team that finally gets out by six.', ad: 'office' },
   { file: 'three-in-the-morning', name: 'Three in the morning', use: 'Something is down, and someone has it covered.', ad: 'outage' },
 ];
+/** One of those films. Its picture stays behind it until the film itself has arrived. */
+function Film({ f, only }: { f: (typeof FILMS)[number]; only: (v: HTMLVideoElement) => void }) {
+  const ref = useRef<HTMLVideoElement>(null), near = useNear(ref), poster = `/films/light/${f.file}.webp`;
+  return <video ref={ref} controls playsInline preload="none" src={`/films/${f.file}.mp4${f.v ? `?v=${f.v}` : ''}`} poster={near ? poster : undefined} style={near ? behindClip(poster) : undefined} aria-label={`${f.name}. ${f.use}`} onPlay={(e) => only(e.currentTarget)} />;
+}
 /** Nothing downloads until someone presses play, and only one film is heard at a time. */
 export function Films({ onMake }: { onMake: (ad: string) => void }) {
   const list = useRef<HTMLUListElement>(null), only = (v: HTMLVideoElement) => list.current?.querySelectorAll('video').forEach((x) => { if (x !== v) x.pause(); });
-  return <ul ref={list}>{FILMS.map((f) => <li key={f.file}><video controls playsInline preload="none" src={`/films/${f.file}.mp4${f.v ? `?v=${f.v}` : ''}`} poster={`/films/${f.file}.jpg`} aria-label={`${f.name}. ${f.use}`} onPlay={(e) => only(e.currentTarget)} />
+  return <ul ref={list}>{FILMS.map((f) => <li key={f.file}><Film f={f} only={only} />
     <b>{f.name}</b><span>{f.use}</span>{f.ad && <a href="/studio#films/real" onClick={() => onMake(f.ad!)}>Make yours from this one</a>}</li>)}</ul>;
 }
