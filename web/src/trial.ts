@@ -5,10 +5,15 @@ import { daysLeft, TRIAL_OVER } from '../../src/core/trial.ts';
  * The studio runs in the browser, so this stops ordinary use after the trial, not someone rewriting the program.
  */
 const KEY = 'filmdesk.access';
-type Kept = { started: number; code?: string; until?: number; pass?: string; email?: string; phone?: string; kind?: 'trial' | 'paid'; signin?: string };
+type Kept = { started: number; code?: string; until?: number; pass?: string; email?: string; phone?: string; kind?: 'trial' | 'paid'; signin?: string; peek?: number };
 let held: Kept | null = null;
 function read(): Kept { try { const k = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Kept | null; if (k?.started) return (held = k); } catch { /* Storage is off. */ } return held ?? write({ started: Date.now() }); }
 function write(k: Kept) { held = k; try { localStorage.setItem(KEY, JSON.stringify(k)); } catch { /* Kept for this visit only. */ } return k; }
+/** A new visitor may look around this long before being asked to sign up. Downloads still need an account. */
+export const PEEK_MINUTES = 10;
+export const peekEnds = (first: number | undefined, now = Date.now()) => { const end = (first ?? now) + PEEK_MINUTES * 6e4; return now < end ? end : 0; };
+/** When the running sneak peek ends, or 0 if this visitor is not in one. */
+export const peeking = () => { const k = read(); return k.signin && k.peek && !k.pass && !(k.until && k.until > Date.now()) ? peekEnds(k.peek) : 0; };
 export function access() {
   const k = read(), live = !!k.until && k.until > Date.now();
   if (!k.signin) { const paid = live, left = daysLeft(k.started); return { paid, until: k.until ?? 0, left, open: paid || left > 0, email: '', phone: '', again: false }; }
@@ -19,7 +24,7 @@ export function access() {
 /** What this browser can show the server to prove who it is. */
 export const proof = () => { const k = read(); return { pass: k.pass ?? '', code: k.code ?? '' }; };
 /** Stops anything that needs a plan. */
-export function needAccess() { if (!access().open) throw new Error(TRIAL_OVER); }
+export function needAccess() { if (!access().open) throw new Error(peeking() ? 'Sign up to download this. It is free for 7 days.' : TRIAL_OVER); }
 
 export type Offer = { price: string; payUrl: string; signin?: string };
 export const offer = (): Promise<Offer> => fetch('/api/plan').then((r) => (r.ok ? (r.json() as Promise<Offer>) : Promise.reject(new Error()))).catch(() => ({ price: '', payUrl: '' }));
@@ -50,7 +55,7 @@ export async function confirmCode(email: string, phone: string, code: string): P
 }
 /** Forgets who is here. Films stay in the browser. */
 export function signOut() {
-  const { started, signin } = read(); write({ started, signin }); location.reload();
+  const { started, signin, peek } = read(); write({ started, signin, peek }); location.reload();
 }
 /** When the pass itself says it runs out. 0 if it cannot be read. */
 export function passEnds(pass: string) {
@@ -74,6 +79,8 @@ export async function arrive(): Promise<{ state: 'open' } | { state: 'signup' | 
   }
   if (access().open) return { state: 'open' };
   // Only a pass whose own time has passed means the trial is over. One that could not be checked means try again.
-  const { pass } = read();
+  const { pass, peek } = read();
+  // Never signed up: let them look around first.
+  if (!pass && o.signin !== undefined && peekEnds(peek)) { write({ ...read(), peek: peek ?? Date.now() }); return { state: 'open' }; }
   return { state: o.signin === undefined || (pass && passEnds(pass) > Date.now()) ? 'offline' : pass ? 'over' : 'signup', payUrl: o.payUrl };
 }

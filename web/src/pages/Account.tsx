@@ -1,4 +1,4 @@
-import { proof } from '../trial.ts';
+import { proof, peeking } from '../trial.ts';
 import { SignUpForm } from '../SignUpForm.tsx';
 import { useEffect, useState } from 'react';
 import { TRIAL_DAYS } from '../../../src/core/trial.ts';
@@ -13,7 +13,7 @@ function useAccess() {
   return a;
 }
 const day = (t: number) => new Date(t - 1).toLocaleDateString([], { dateStyle: 'long' });
-const status = (a: ReturnType<typeof access>) => (a.again ? 'Please sign in again' : a.paid ? 'Full access' : a.open ? `Free trial, ${a.left} ${a.left === 1 ? 'day' : 'days'} left` : 'Trial ended');
+const status = (a: ReturnType<typeof access>) => (peeking() ? 'Sneak peek. Sign up free to download' : a.again ? 'Please sign in again' : a.paid ? 'Full access' : a.open ? `Free trial, ${a.left} ${a.left === 1 ? 'day' : 'days'} left` : 'Trial ended');
 
 /** How much of the free week is left, one block a day. */
 function Days({ left }: { left: number }) {
@@ -26,7 +26,7 @@ export function AccountMenu({ at }: { at: string }) {
   useEffect(() => set(false), [at]);
   useEffect(() => { if (!open) return; const key = (e: KeyboardEvent) => e.key === 'Escape' && set(false); addEventListener('keydown', key); return () => removeEventListener('keydown', key); }, [open]);
   return <div className="account">
-    <button type="button" className="account-btn" aria-expanded={open} aria-label={`Your account. ${status(a)}`} onClick={() => set(!open)}><span className="avatar">{name[0]!.toUpperCase()}</span><span className="account-state">{a.again ? 'Sign in' : a.paid ? 'Full access' : `${a.left} ${a.left === 1 ? 'day' : 'days'} left`}</span></button>
+    <button type="button" className="account-btn" aria-expanded={open} aria-label={`Your account. ${status(a)}`} onClick={() => set(!open)}><span className="avatar">{name[0]!.toUpperCase()}</span><span className="account-state">{peeking() ? 'Sign up free' : a.again ? 'Sign in' : a.paid ? 'Full access' : `${a.left} ${a.left === 1 ? 'day' : 'days'} left`}</span></button>
     {open && <div className="account-pop">
       <p><b>{name}</b><br /><span className="dim">{a.email || 'Using this browser'}</span></p>
       <p>{status(a)}</p>{!a.paid && !a.again && <Days left={a.left} />}
