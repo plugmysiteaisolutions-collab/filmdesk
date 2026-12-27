@@ -29,26 +29,27 @@ export function CutDemo({ brand, clip = 'solo' }: { brand: Brand; clip?: string 
   return <Pictures.Provider value={clipUrl}><Player film={film} brand={styled(brand, film)} format={format('reel')} assets={CLIPS} scene={at} onScene={setAt} auto={!still()} /></Pictures.Provider>;
 }
 
-/** A silent clip that plays only while someone can see it. */
-export function Loop({ id, label }: { id: string; label?: string }) {
+/** A silent clip that plays only while someone can see it, and is not downloaded before that. */
+export function Quiet({ src, poster, label }: { src: string; poster: string; label?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => { const v = ref.current; if (!v || still()) return; const o = new IntersectionObserver(([e]) => { if (e!.isIntersecting) void v.play().catch(() => undefined); else v.pause(); }, { threshold: 0.4 }); o.observe(v); return () => o.disconnect(); }, [id]);
-  return <video ref={ref} src={`${clipUrl(id)}#t=0.5`} poster={clipUrl(id).replace(/mp4$/, 'jpg')} muted loop playsInline preload="metadata" aria-label={label} aria-hidden={label ? undefined : true} />;
+  useEffect(() => { const v = ref.current; if (!v || still()) return; const o = new IntersectionObserver(([e]) => { if (e!.isIntersecting) { if (v.getAttribute('src') !== src) v.src = src; void v.play().catch(() => undefined); } else v.pause(); }, { threshold: 0.4 }); o.observe(v); return () => o.disconnect(); }, [src]);
+  return <video ref={ref} poster={poster} muted loop playsInline preload="none" aria-label={label} aria-hidden={label ? undefined : true} />;
 }
+export const Loop = ({ id, label }: { id: string; label?: string }) => <Quiet src={clipUrl(id)} poster={clipUrl(id).replace(/mp4$/, 'jpg')} label={label} />;
 
-/** Films we finished for PlugMySite. `ad` is the template each one can be made from. */
-export const FILMS = [
+/** Films we finished for PlugMySite. A new `v` replaces a film that browsers have kept. `ad` is the template each one can be made from. */
+export const FILMS: { file: string; name: string; use: string; ad?: string; v?: number }[] = [
   { file: 'natural-habitat', name: 'Natural habitat', use: 'A nature documentary about one small business owner.', ad: 'nature' },
   { file: 'side-effects', name: 'Side effects', use: 'A medicine ad for doing everything yourself.', ad: 'medicine' },
   { file: 'breaking-up', name: 'Breaking up with my website', use: 'A breakup, by text message.' },
   { file: 'stock-footage', name: 'This is stock footage', use: 'An ad that admits what it is.', ad: 'stock' },
   { file: 'tuesday-job', name: 'Who killed the Tuesday job?', use: 'True crime about a missed call.', ad: 'crime' },
-  { file: 'breathe', name: 'Breathe', use: 'A meditation that work keeps interrupting.', ad: 'breathe' },
+  { file: 'breathe', name: 'Breathe', use: 'A meditation that work keeps interrupting.', ad: 'breathe', v: 2 },
   { file: 'net-thirty', name: 'Net Thirty', use: 'A movie trailer about an unpaid invoice.', ad: 'trailer' },
 ];
 /** Nothing downloads until someone presses play, and only one film is heard at a time. */
 export function Films({ onMake }: { onMake: (ad: string) => void }) {
   const list = useRef<HTMLUListElement>(null), only = (v: HTMLVideoElement) => list.current?.querySelectorAll('video').forEach((x) => { if (x !== v) x.pause(); });
-  return <ul ref={list}>{FILMS.map((f) => <li key={f.file}><video controls playsInline preload="none" src={`/films/${f.file}.mp4`} poster={`/films/${f.file}.jpg`} aria-label={`${f.name}. ${f.use}`} onPlay={(e) => only(e.currentTarget)} />
+  return <ul ref={list}>{FILMS.map((f) => <li key={f.file}><video controls playsInline preload="none" src={`/films/${f.file}.mp4${f.v ? `?v=${f.v}` : ''}`} poster={`/films/${f.file}.jpg`} aria-label={`${f.name}. ${f.use}`} onPlay={(e) => only(e.currentTarget)} />
     <b>{f.name}</b><span>{f.use}</span>{f.ad && <a href="/studio#films/real" onClick={() => onMake(f.ad!)}>Make yours from this one</a>}</li>)}</ul>;
 }

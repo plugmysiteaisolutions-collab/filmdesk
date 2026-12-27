@@ -11,14 +11,14 @@ import { STRUCTURES } from '../../../src/core/structures.ts';
 import { sendLead } from '../lead.ts';
 import { CardStyles, CardView, cardPng, saveAs } from '../pages/Cards.tsx';
 import { ADS } from '../../../src/core/realads.ts';
-import { CutDemo, Films, Loop, RealAd } from '../Filmed.tsx';
+import { CutDemo, Films, Loop, Quiet, RealAd } from '../Filmed.tsx';
 import { Frame } from '../Preview.tsx';
 import { calm, demo, useInfo } from './api.ts';
 import { BudgetSlider, Packages, Plans } from './Budget.tsx';
 import { startFrom, keepDraft, readDraft } from './draft.ts';
 
 const VIRAL = ['old-way', 'odd-number', 'pain-point', 'dare', 'x-for-y', 'pov', 'system-map'];
-const Clip = ({ id, label }: { id: string; label: string }) => <video src={demo(id, 'clip.mp4')} poster={demo(id, '1.jpg')} muted loop playsInline autoPlay={!calm()} preload="none" aria-label={label} />;
+const Clip = ({ id, label }: { id: string; label: string }) => <Quiet src={demo(id, 'clip.mp4')} poster={demo(id, '1.jpg')} label={label} />;
 
 /** One moving row of 3D scenes. It waits while someone is looking closely, and stands still for reduced motion. */
 function Reel() {

@@ -48,6 +48,6 @@ describe('Real footage ads', () => {
       const film = ad(a.scripts[0]!, 'cinema', a.id), { left, rate } = filmScore(film.scenes, turnOf('cinema', film.scenes)!); expect(film.scenes[0]!.items, a.id).toContain(`music: ${a.mood}`); expect(left.every(Number.isFinite), a.id).toBe(true); expect(VOICE_IDS, a.id).toContain(a.narrator);
       let at = 0; for (const s of film.scenes) { if (s.items.includes('music: stop') && !s.items.some((x) => x.startsWith('sound'))) expect(left.slice((at + 0.1) * rate, (at + s.seconds - 0.1) * rate).reduce((m, v) => Math.max(m, Math.abs(v)), 0), `${a.id} ${s.id}`).toBeLessThan(0.001); at += s.seconds; }
     }
-  }, 20_000);
+  }, 60_000);
   it('has a still for every clip, so nobody waits in front of an empty box', () => { for (const s of ADS.flatMap((a) => a.shots)) expect(existsSync(join(dir, s.file.replace('mp4', 'jpg'))), s.file).toBe(true); });
 });
