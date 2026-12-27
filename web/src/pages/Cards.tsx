@@ -4,8 +4,10 @@ import { needAccess } from '../trial.ts';
 import { Card, cardNotes, draftCard, SIZES, type Template, template, TONES } from '../../../src/core/cards.ts';
 import { Brand as Shape } from '../../../src/core/schema.ts';
 import { CARD_CSS, cardHtml, fitCard } from '../../../src/render/card.ts';
+import { MOVE, mover } from '../../../src/render/cardmove.ts';
 import { type Asset, type Brand, call, CHANNELS, file, go, iso, type Options, type Post, type Saved, useAction, useData } from '../api.ts';
 import { Pictures } from '../Preview.tsx';
+import { FillWords } from '../Suggest.tsx';
 import { Photo } from '../../../src/core/picture.ts';
 import { prepared } from '../picture.ts';
 import { PhotoPanel, TextPanel, DragWords } from './CardTools.tsx';
@@ -23,12 +25,21 @@ export const CardView = memo(function CardView({ card, brand, label }: { card: C
   useLayoutEffect(() => { const el = inner.current!; el.innerHTML = html; fitCard(el); let live = true; void document.fonts.ready.then(() => { if (live) fitCard(el); }); return () => { live = false; }; }, [html]);
   return <div ref={box} className="frame cardview" role="img" aria-label={label ?? `Preview: ${card.lines.filter(Boolean).join('. ').replaceAll('*', '')}`} style={{ aspectRatio: `${size.w} / ${size.h}` }}><div ref={inner} aria-hidden="true" style={{ width: size.w, height: size.h, transform: `scale(${w / size.w})`, transformOrigin: '0 0' }} /></div>;
 });
+/** The same picture, moving. It plays again and again until it is taken away. */
+function MovingCard({ card, brand }: { card: Card; brand: Brand }) {
+  const box = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), src = useContext(Pictures), size = SIZES[card.size];
+  useEffect(() => { const el = inner.current!; let frame = 0, live = true;
+    el.style.transform = `scale(${box.current!.clientWidth / size.w})`; el.innerHTML = cardHtml(card, brand, src);
+    void document.fonts.ready.then(() => { if (!live) return; fitCard(el); const move = mover(el, template(card.template).kind === 'ad'), start = performance.now(), step = (now: number) => { move((Math.max(0, now - start) / 1000) % (MOVE + 0.8)); frame = requestAnimationFrame(step); }; step(start); });
+    return () => { live = false; cancelAnimationFrame(frame); }; }, [card, brand, src]);
+  return <div ref={box} className="frame cardview" role="img" aria-label="Your picture, moving" style={{ aspectRatio: `${size.w} / ${size.h}` }}><div ref={inner} aria-hidden="true" style={{ width: size.w, height: size.h, transformOrigin: '0 0' }} /></div>;
+}
 const NOBODY = Shape.parse({ name: 'Your business' });
 /** The picture as a PNG file, drawn in this browser. */
 export async function cardPng(card: Card, brand: Brand, url: (id: string) => string): Promise<Blob> {
   if (import.meta.env.MODE === 'live') needAccess();
   const { Painter, toBlob } = await import('../local/raster.ts'), { w, h } = SIZES[card.size], pictures = new Map(await Promise.all([card.asset, card.asset2].filter(Boolean).map(async (id) => [id, await prepared(url(id), card.photo, 2800)] as const))), p = new Painter(w, h), c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2;
-  try { await p.show(cardHtml(card, brand, (id) => pictures.get(id) ?? ''), CARD_CSS, fitCard); await p.paint(c.getContext('2d')!); if (import.meta.env.MODE === 'live') { const m = await import('../local/mark.ts'); if (await m.needMark()) (await m.marker(c.width, c.height, 0))(c.getContext('2d')!); } return await toBlob(c, 'image/png'); } finally { p.close(); }
+  try { await p.show(cardHtml(card, brand, (id) => pictures.get(id) ?? ''), CARD_CSS, fitCard); await p.paint(c.getContext('2d')!); if (import.meta.env.MODE === 'live') { const m = await import('../local/mark.ts'); if (await m.needMark()) (await m.marker(c.width, c.height, 0, template(card.template).kind === 'ad'))(c.getContext('2d')!); } return await toBlob(c, 'image/png'); } finally { p.close(); }
 }
 export function saveAs(b: Blob, name: string) { const a = document.createElement('a'), url = URL.createObjectURL(b); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30_000); }
 
@@ -43,15 +54,16 @@ export function CardsPage({ options }: { options: Options }) {
 
 export function CardPage({ id }: { id: string }) {
   const fresh = id.startsWith('new-') ? id.slice(4) : '', [kept, setKept] = useState(fresh ? '' : id), { data: own, error: bad } = useData<Brand | null>('/brand'), list = useData<Saved<Card>[]>('/cards'), assets = useData<Saved<Asset>[]>('/assets'), brand = own ?? NOBODY;
-  const [c, set] = useState<Card>(), [saved, setSaved] = useState(''), [plan, setPlan] = useState<{ channel: Post['channel']; date: string }>({ channel: 'x', date: iso() }), { busy, error, run } = useAction();
+  const [c, set] = useState<Card>(), [saved, setSaved] = useState(''), [plan, setPlan] = useState<{ channel: Post['channel']; date: string }>({ channel: 'x', date: iso() }), { busy, error, run } = useAction(), [moving, setMoving] = useState(false), [made, setMade] = useState(0), leaving = useRef(new AbortController());
+  useEffect(() => { const a = (leaving.current = new AbortController()); return () => a.abort(); }, []);
   useEffect(() => { if (c || own === undefined || !list.data) return; if (fresh) set(draftCard(template(fresh).id, brand)); else { const x = list.data.find((y) => y.id === id); if (x) set(Card.parse(x)); } }, [own, list.data]);
   if (!c) return <Page title="Post"><Waiting error={bad || list.error || (list.data && own !== undefined && !fresh && !list.data.some((x) => x.id === id) ? 'We could not find that post.' : '')} /></Page>;
   const t = template(c.template), up = (x: Partial<Card>) => { set((now) => ({ ...(now ?? c), ...x })); setSaved(''); }, notes = cardNotes(c), name = `${(c.lines[0] || t.name).replace(/[^\w]+/g, '-').toLowerCase().replace(/^-|-$/g, '').slice(0, 40) || 'post'}.png`;
   const keep = async () => { const x = await call<Saved<Card>>(kept ? `/cards/${kept}` : '/cards', kept ? 'PUT' : 'POST', c); setSaved('Saved.'); if (!kept) { setKept(x.id); history.replaceState(null, '', `#cards/${x.id}`); } };
   const pictures = assets.data?.filter((a) => a.type.startsWith('image/')) ?? [];
   return <Page title={t.name} lead={t.use} action={<><Button busy={busy === 'save'} onClick={() => void run('save', keep)}>Save</Button><Button kind="main" busy={busy === 'png'} onClick={() => void run('png', async () => { saveAs(await cardPng(c, brand, (a) => file(`/assets/${a}`)), name); })}>Download picture</Button><PostIt name={name} caption={c.caption} get={() => cardPng(c, brand, (a) => file(`/assets/${a}`))} />{kept && <Button kind="danger" onClick={() => { if (confirm('Delete this post? This cannot be undone.')) void run('del', async () => { await call(`/cards/${kept}`, 'DELETE'); go('cards'); }); }}>Delete</Button>}</>}><CardStyles />
-    <Problem>{error}</Problem><div className="cardedit"><div className="left"><DragWords card={c} up={up}><CardView card={c} brand={brand} /></DragWords>{saved && <p className="note" role="status">{saved}</p>}{t.evidence && <p className="note">{t.evidence}</p>}{notes.map((n) => <p key={n} className="note improve">{n}</p>)}</div>
-      <div className="flow"><div className="flow tight">{t.slots.map((s, i) => <Field key={i} label={s.label}><textarea data-suggest="line" rows={s.max > 44 ? 2 : 1} maxLength={s.max} value={c.lines[i] ?? ''} onChange={(e) => up({ lines: t.slots.map((_, n) => (n === i ? e.target.value.replace(/\n/g, ' ') : c.lines[n] ?? '')) })} /></Field>)}<small>Put *stars* around words to highlight them.</small></div>
+    <Problem>{error}</Problem><div className="cardedit"><div className="left">{moving ? <MovingCard card={c} brand={brand} /> : <DragWords card={c} up={up}><CardView card={c} brand={brand} /></DragWords>}<div className="acts"><Button onClick={() => setMoving(!moving)}>{moving ? 'Back to the picture' : 'Watch it move'}</Button><Button busy={busy === 'mp4'} onClick={() => void run('mp4', async () => { if (import.meta.env.MODE === 'live') needAccess(); setMade(0); const { cardFilm } = await import('../local/cardfilm.ts'); saveAs(await cardFilm(c, brand, (a) => file(`/assets/${a}`), setMade, leaving.current.signal), name.replace(/png$/, 'mp4')); })}>Download video</Button></div>{busy === 'mp4' && <progress value={made} max={1} aria-label="Making your video" />}{saved && <p className="note" role="status">{saved}</p>}{t.evidence && <p className="note">{t.evidence}</p>}{notes.map((n) => <p key={n} className="note improve">{n}</p>)}</div>
+      <div className="flow">{import.meta.env.MODE === 'live' && <FillWords business={brand.name} format={t.name} slots={t.slots.map((s, i) => ({ label: s.label, max: s.max, sample: draftCard(t.id, brand).lines[i] ?? '' }))} fill={(lines) => up({ lines })} />}<div className="flow tight">{t.slots.map((s, i) => <Field key={i} label={s.label}><textarea data-suggest="line" rows={s.max > 44 ? 2 : 1} maxLength={s.max} value={c.lines[i] ?? ''} onChange={(e) => up({ lines: t.slots.map((_, n) => (n === i ? e.target.value.replace(/\n/g, ' ') : c.lines[n] ?? '')) })} /></Field>)}<small>Put *stars* around words to highlight them.</small></div>
         <PhotoPanel card={c} template={t} pictures={pictures} busy={busy === 'upload'} up={up} upload={(f, slot) => void run('upload', async () => { const a = await call<Saved<Asset>>(`/assets?name=${encodeURIComponent(f.name)}`, 'POST', f as Blob); assets.set([a, ...(assets.data ?? [])]); up({ [slot]: a.id }); })} />
         <TextPanel card={c} brand={brand} up={up} />
         <div className="opts"><Pick label="Shape" options={(Object.keys(SIZES) as Card['size'][]).map((k) => ({ id: k, name: SIZES[k].name }))} value={c.size} onChange={(size) => up({ size })} /><Pick label="Background" options={(Object.keys(TONES) as Card['tone'][]).map((k) => ({ id: k, name: TONES[k] }))} value={c.tone} onChange={(tone) => up({ tone })} /><label className="check"><input type="checkbox" checked={c.signed} onChange={(e) => up({ signed: e.target.checked })} />Add your name</label></div>
