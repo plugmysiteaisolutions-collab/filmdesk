@@ -46,6 +46,9 @@ export const FILMS: { file: string; name: string; use: string; ad?: string; v?: 
   { file: 'tuesday-job', name: 'Who killed the Tuesday job?', use: 'True crime about a missed call.', ad: 'crime' },
   { file: 'breathe', name: 'Breathe', use: 'A meditation that work keeps interrupting.', ad: 'breathe', v: 2 },
   { file: 'net-thirty', name: 'Net Thirty', use: 'A movie trailer about an unpaid invoice.', ad: 'trailer' },
+  { file: 'guests-at-six', name: 'Guests at six', use: 'A sink breaks right before dinner.', ad: 'home' },
+  { file: 'the-light-still-on', name: 'The light still on', use: 'A team that finally gets out by six.', ad: 'office' },
+  { file: 'three-in-the-morning', name: 'Three in the morning', use: 'Something is down, and someone has it covered.', ad: 'outage' },
 ];
 /** Nothing downloads until someone presses play, and only one film is heard at a time. */
 export function Films({ onMake }: { onMake: (ad: string) => void }) {
