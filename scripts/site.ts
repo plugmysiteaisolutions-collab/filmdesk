@@ -23,6 +23,7 @@ const csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src
 writeFileSync(join(out, 'config.json'), JSON.stringify({ version: 3, routes: [
   { src: '/(.*)', headers: { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Content-Security-Policy': csp, 'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=()' }, continue: true },
   { src: '/assets/(.*)', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
+  { src: '/real/(.*)', headers: { 'Cache-Control': 'public, max-age=604800' }, continue: true },
   { src: '/make/?', status: 308, headers: { Location: '/' } }, { handle: 'filesystem' }, { src: '/(.*)', status: 404, dest: '/404.html' }],
   overrides: Object.fromEntries(['studio', 'desk', 'privacy', 'terms'].map((n) => [`${n}.html`, { path: n, contentType: 'text/html; charset=utf-8' }])) }, null, 1));
 writeFileSync(join(out, 'static/404.html'), '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Not found | Filmdesk</title><style>body{font:17px/1.5 system-ui;background:#eceef2;color:#12131a;margin:18vh auto;max-width:560px;padding:0 24px}a{color:#b02510}</style><h1>There is nothing here</h1><p><a href="/">Go to the Filmdesk front page</a></p></html>');

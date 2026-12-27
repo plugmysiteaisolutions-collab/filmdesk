@@ -14,7 +14,7 @@ export const CLIPS = SHOTS.map((s) => ({ id: s.id, name: s.name, type: 'video/mp
 export const still = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** A real footage ad with this business in it, playing by itself. */
-export function RealAd({ brand, ad = 'launch', script = 'old-way', style = 'cinema' }: { brand: Brand; ad?: string; script?: string; style?: StyleId }) {
+export function RealAd({ brand, ad = 'medicine', script = 'told', style = 'cinema' }: { brand: Brand; ad?: string; script?: string; style?: StyleId }) {
   const film = useMemo(() => { const a = adOf(ad), s = scriptOf(a, script); return realAd({ ad, script, lines: linesFor(s, brand), end: endLine(s, brand), style, clips: SAME }, brand); }, [ad, script, style, brand]);
   // Someone typing their name wants to see it, so the film jumps to the shot that says it.
   const named = film.scenes.findIndex((s) => s.headline.includes(brand.name)), [at, setAt] = useState(() => (still() ? Math.max(0, named) : 0)), first = useRef(brand.name);
@@ -33,5 +33,5 @@ export function CutDemo({ brand, clip = 'solo' }: { brand: Brand; clip?: string 
 export function Loop({ id, label }: { id: string; label?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => { const v = ref.current; if (!v || still()) return; const o = new IntersectionObserver(([e]) => { if (e!.isIntersecting) void v.play().catch(() => undefined); else v.pause(); }, { threshold: 0.4 }); o.observe(v); return () => o.disconnect(); }, [id]);
-  return <video ref={ref} src={`${clipUrl(id)}#t=0.5`} muted loop playsInline preload="metadata" aria-label={label} aria-hidden={label ? undefined : true} />;
+  return <video ref={ref} src={`${clipUrl(id)}#t=0.5`} poster={clipUrl(id).replace(/mp4$/, 'jpg')} muted loop playsInline preload="metadata" aria-label={label} aria-hidden={label ? undefined : true} />;
 }

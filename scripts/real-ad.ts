@@ -9,7 +9,7 @@ import { renderFilm } from '../src/render/film.ts';
 const ENDS: Record<string, string> = { home: 'Be the one *they can book.*', launch: 'Launch with *a team.*', outage: 'Someone *has it covered.*', office: 'Hand us *the busywork.*' };
 const [out = 'data/real-ad', quality = 'final', id = 'clock', style = LETTERING[0]!.id, which = 'home', voice = ''] = process.argv.slice(2), root = resolve(import.meta.dirname, '..');
 const brand = { ...Brand.parse(PLUGMYSITE), logo: 'logo' }, ad = adOf(which), s = scriptOf(ad, id), clips = Object.fromEntries(ad.shots.map((x) => [x.id, x.id]));
-const lines = linesFor(s, brand), end = { text: ENDS[ad.id]!, small: 'plugmysite.com' };
+const lines = linesFor(s, brand), end = { text: ENDS[ad.id] ?? s.end.text, small: 'plugmysite.com' };
 const film = realAd({ ad: ad.id, script: s.id, lines, end, say: sayFor(s, lines, end, brand), style: LETTERING.find((x) => x.id === style)!.id, clips }, brand);
 const dir = resolve(out); mkdirSync(dir, { recursive: true }); let last = '';
 const files = await renderFilm({ film, brand, format: 'reel', look: 'motion', quality: quality as 'final', music: true, voice, dir, asset: (a) => (a === 'logo' ? { path: join(root, 'brand/plugmysite.png'), type: 'image/png' } : { path: join(root, 'web/public/real', ad.shots.find((x) => x.id === a)!.file), type: 'video/mp4' }) },

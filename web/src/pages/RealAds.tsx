@@ -4,13 +4,15 @@ import { ADS, adOf, endLine, lastSaid, type Line, LETTERING, lineSaid, linesFor,
 import { Brand as Shape } from '../../../src/core/schema.ts';
 import { structure } from '../../../src/core/structures.ts';
 import { styled } from '../../../src/core/styles.ts';
+import { OWN } from '../../../src/core/voice.ts';
 import { type Asset, type Brand, call, type Film, file, go, type Reviewed, type Saved, useAction, useData } from '../api.ts';
 import { CLIPS, clipUrl } from '../Filmed.tsx';
+import { MEDIA, readable } from '../photo.ts';
 import { Pictures, Player } from '../Preview.tsx';
 import { VoicePicker } from '../Voice.tsx';
 import { Button, Page, Pick, Problem, Waiting } from '../ui.tsx';
 
-const clipOf = (id: string) => clipUrl(id) || file(`/assets/${encodeURIComponent(id)}`), MEDIA = 'image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm', STAND_IN = Object.fromEntries(CLIPS.map((s) => [s.id, s.id]));
+const clipOf = (id: string) => clipUrl(id) || file(`/assets/${encodeURIComponent(id)}`), STAND_IN = Object.fromEntries(CLIPS.map((s) => [s.id, s.id]));
 
 /** Finished ads cut from real footage. Pick one, pick a script and a typeface, change the words, and it becomes a film in the studio. */
 export function RealAdsPage() {
@@ -20,14 +22,14 @@ export function RealAdsPage() {
 }
 
 function Maker({ brand, ready }: { brand: Brand; ready: boolean }) {
-  const [adId, setAd] = useState(ADS[0]!.id), ad = adOf(adId), first = ad.scripts[0]!, [id, setId] = useState(first.id), [lines, setLines] = useState<Line[]>(() => linesFor(first, brand)), [end, setEnd] = useState<Line>(() => endLine(first, brand)), [say, setSay] = useState<string[]>(() => sayFor(first, linesFor(first, brand), endLine(first, brand), brand)), [narrator, setNarrator] = useState(''), [voicing, setVoicing] = useState(false), [stage, setStage] = useState<{ scenes?: Film['scenes']; run: number }>({ run: 0 }), [style, setStyle] = useState(LETTERING[0]!.id), [at, setAt] = useState(0), [product, setProduct] = useState<{ asset: Saved<Asset>; text: string }>(), [mine, setMine] = useState<Record<string, Saved<Asset>>>({}), { busy, error, run } = useAction();
+  const [adId, setAd] = useState(() => adOf(sessionStorage.getItem('ad') ?? '').id), ad = adOf(adId), first = ad.scripts[0]!, [id, setId] = useState(first.id), [lines, setLines] = useState<Line[]>(() => linesFor(first, brand)), [end, setEnd] = useState<Line>(() => endLine(first, brand)), [say, setSay] = useState<string[]>(() => sayFor(first, linesFor(first, brand), endLine(first, brand), brand)), [narrator, setNarrator] = useState(ad.narrator ?? ''), [voicing, setVoicing] = useState(!!ad.narrator), [stage, setStage] = useState<{ scenes?: Film['scenes']; run: number }>({ run: 0 }), [style, setStyle] = useState(LETTERING[0]!.id), [at, setAt] = useState(0), [product, setProduct] = useState<{ asset: Saved<Asset>; text: string }>(), [mine, setMine] = useState<Record<string, Saved<Asset>>>({}), { busy, error, run } = useAction();
   const pick = scriptOf(ad, id), film = useMemo(() => realAd({ ad: adId, script: id, lines, end, style, clips: { ...STAND_IN, ...Object.fromEntries(Object.entries(mine).map(([k, a]) => [k, a.id])) }, own: Object.keys(mine), product: product && { asset: product.asset.id, text: product.text }, say, narrator }, brand), [adId, id, lines, end, style, mine, product, say, narrator, brand]), proof = structure(pick.tale).evidence;
   const choose = (next: string, from = ad) => { const s = scriptOf(from, next); setId(s.id); const l = linesFor(s, brand), e = endLine(s, brand); setLines(l); setEnd(e); setSay(sayFor(s, l, e, brand)); setAt(0); };
   /** Another edit keeps the kind of script, when it has one like it. */
-  const swap = (next: string) => { setAd(next); choose(id, adOf(next)); };
+  const swap = (next: string) => { const to = adOf(next); setAd(next); sessionStorage.setItem('ad', next); choose(id, to); if (!narrator.startsWith(OWN)) { setNarrator(to.narrator ?? ''); setVoicing(!!to.narrator); } };
   const turn = ad.shots.findIndex((x) => x.id === ad.turn), sceneOf = (i: number) => (product && i > turn ? i + 1 : i);
   const show = (f: File) => run('product', async () => { const asset = await add(f); setProduct({ asset, text: product?.text ?? `Meet *${brand.name}.*` }); setAt(turn + 1); });
-  const add = (f: File) => call<Saved<Asset>>(`/assets?name=${encodeURIComponent(f.name)}`, 'POST', f as Blob);
+  const add = async (picked: File) => { const f = await readable(picked); return call<Saved<Asset>>(`/assets?name=${encodeURIComponent(f.name)}`, 'POST', f as Blob); };
   /** One file goes on the shot it was picked for. Several fill the shots from there on, in the order they were picked. */
   const swapIn = (files: File[], from: number) => run(`shot${from}`, async () => { let next = mine; for (const [k, f] of files.slice(0, ad.shots.length - from).entries()) { next = { ...next, [ad.shots[from + k]!.id]: await add(f) }; setMine(next); } setAt(sceneOf(from)); });
   const putBack = (shot: string, i: number) => { const { [shot]: _, ...rest } = mine; setMine(rest); setAt(sceneOf(i)); };
@@ -48,17 +50,17 @@ function Maker({ brand, ready }: { brand: Brand; ready: boolean }) {
     go(`films/${made}`);
   });
   return <Page title="Real footage ad" lead="Finished ads, cut from real filmed clips. Pick one, add your own words, pictures, videos and voice, then download it.">
-    <ul className="ads" aria-label="Pick an ad">{ADS.map((a) => <li key={a.id}><button type="button" aria-pressed={a.id === adId} onClick={() => swap(a.id)}><video src={`${clipOf(a.shots.at(-1)!.id)}#t=1`} muted playsInline preload="metadata" /><span><b>{a.name}</b><small>{a.use}</small></span></button></li>)}</ul>
+    <ul className="ads" aria-label="Pick an ad">{ADS.map((a) => <li key={a.id}><button type="button" aria-pressed={a.id === adId} onClick={() => swap(a.id)}><img src={clipOf(a.shots.at(-1)!.id).replace(/mp4$/, 'jpg')} alt="" /><span><b>{a.name}</b><small>{a.use}</small></span></button></li>)}</ul>
     <div className="editor real">
       <section className="left"><Pictures.Provider value={clipOf}><Player key={adId} run={stage.run} film={stage.scenes ? { ...film, scenes: stage.scenes } : film} brand={styled(brand, film)} format={format('reel')} assets={[...CLIPS, ...Object.values(mine), ...(product ? [product.asset] : [])]} scene={at} onScene={setAt} /></Pictures.Provider></section>
       <form className="right" onSubmit={(e) => { e.preventDefault(); void make(); }}>
         <Pick label="Script" options={ad.scripts} value={id} onChange={(x) => choose(x)} />
         <p className="dim">{pick.use} {proof}</p>
         <Pick label="Lettering" options={LETTERING} value={style} onChange={setStyle} />
-        <VoicePicker film={film} at={at} value={narrator} onChange={(v, mine) => { setNarrator(v); setVoicing(!!v || mine); }} stage={setStage} />
+        <VoicePicker key={adId} film={film} at={at} value={narrator} onChange={(v, mine) => { setNarrator(v); setVoicing(!!v || mine); }} stage={setStage} />
         <fieldset className="shots"><legend>Your captions</legend><p className="dim">Put *stars* around the words to highlight. Leave a line empty to let the picture speak.{voicing && ' The line with the speaker mark is what the voice says. Write [pause] to keep it quiet.'}</p>
           <div className="acts"><label className="btn plain">{busy === 'shot0' ? 'Adding them' : 'Use my own pictures and videos'}<input type="file" multiple className="hide" aria-label="Use my own pictures and videos" accept={MEDIA} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void swapIn(f, 0); }} /></label><span className="dim">Pick up to {ad.shots.length} at once, or change one shot at a time.</span></div>
-          <ol>{ad.shots.map((s, i) => <li key={s.id}><button type="button" className="shotpic" aria-label={`Show shot ${i + 1}: ${s.name}`} aria-pressed={at === sceneOf(i)} onClick={() => setAt(sceneOf(i))}>{mine[s.id] && !mine[s.id]!.type.startsWith('video/') ? <img src={clipOf(mine[s.id]!.id)} alt="" /> : <video src={mine[s.id] ? `${clipOf(mine[s.id]!.id)}#t=0.1` : `${clipOf(s.id)}#t=1`} muted playsInline preload="metadata" />}</button><div><b>{i + 1}. {mine[s.id] ? 'Your own' : s.name}</b>
+          <ol>{ad.shots.map((s, i) => <li key={s.id}><button type="button" className="shotpic" aria-label={`Show shot ${i + 1}: ${s.name}`} aria-pressed={at === sceneOf(i)} onClick={() => setAt(sceneOf(i))}>{mine[s.id] && !mine[s.id]!.type.startsWith('video/') ? <img src={clipOf(mine[s.id]!.id)} alt="" /> : mine[s.id] ? <video src={`${clipOf(mine[s.id]!.id)}#t=0.1`} muted playsInline preload="metadata" /> : <img src={clipOf(s.id).replace(/mp4$/, 'jpg')} alt="" loading="lazy" />}</button><div><b>{i + 1}. {mine[s.id] ? 'Your own' : s.name}</b>
             <input aria-label={`Caption for shot ${i + 1}`} maxLength={60} value={lines[i]!.text} placeholder="No caption" onFocus={() => setAt(sceneOf(i))} onChange={(e) => change(i, { text: e.target.value })} />
             <input aria-label={`Small text for shot ${i + 1}`} className="small" maxLength={24} value={lines[i]!.small} placeholder="Small text, such as 5:12 PM" onFocus={() => setAt(sceneOf(i))} onChange={(e) => change(i, { small: e.target.value })} />{voicing && <input aria-label={`Voice for shot ${i + 1}`} className="small said" maxLength={120} value={say[i]} onFocus={() => setAt(sceneOf(i))} onChange={(e) => speak(i, e.target.value)} />}
             <div className="acts"><label className="btn quiet">{busy === `shot${i}` ? 'Adding it' : mine[s.id] ? 'Change it' : 'Use my own'}<input type="file" className="hide" aria-label={`Your own picture or video for shot ${i + 1}`} accept={MEDIA} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void swapIn([f], i); }} /></label>{mine[s.id] && <Button onClick={() => putBack(s.id, i)}>Put the clip back</Button>}</div></div></li>)}

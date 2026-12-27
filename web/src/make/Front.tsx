@@ -42,11 +42,11 @@ export function FrontPage() {
       <div className="screen"><RealAd brand={brand} /></div></section>
 
     <section className="strip" id="ads"><header><h2>Real footage. <em>Your words.</em></h2><p>Each one is a finished edit with sound and a script. Change what it says, swap any shot for your own picture or video, and add your voice.</p></header>
-      <ul>{ADS.map((a) => <li key={a.id}><a href="/studio#films/real" onClick={keep}><Loop id={a.shots.at(-1)!.id} /><b>{a.name}</b><span>{a.use}</span></a></li>)}</ul></section>
+      <ul>{ADS.map((a) => <li key={a.id}><a href="/studio#films/real" onClick={() => { keep(); sessionStorage.setItem('ad', a.id); }}><Loop id={a.shots.at(-1)!.id} /><b>{a.name}</b><span>{a.use}</span></a></li>)}</ul></section>
 
     <section className="yours" id="yours"><div className="screen"><CutDemo brand={brand} /></div>
       <div className="say"><h2>Or put <em>yourself</em> in it</h2><p>Film on your laptop or phone, or bring a clip you have. The studio turns it into something people watch to the end.</p>
-        <dl><div><dt>Cut</dt><dd>Take out the pauses in one press, or cut where you want.</dd></div><div><dt>Caption</dt><dd>It listens and writes the captions. You fix the words.</dd></div><div><dt>Show</dt><dd>Cover any part with your product screen while you keep talking.</dd></div><div><dt>Speak</dt><dd>Record your own voice over any film, or pick one of four.</dd></div></dl>
+        <dl><div><dt>Cut</dt><dd>Take out the pauses in one press, or cut where you want.</dd></div><div><dt>Caption</dt><dd>It listens and writes the captions. You fix the words.</dd></div><div><dt>Show</dt><dd>Cover any part with your product screen while you keep talking.</dd></div><div><dt>Speak</dt><dd>Record your own voice over any film, or pick a made voice.</dd></div></dl>
         <a className="btn main" href="/studio#films/mine" onClick={keep}>Use my own video</a></div></section>
 
     <section className="tales" id="films"><header><h2>Seven openings borrowed from X</h2><p>Each one is a full film with a script, pictures, music and a video file. There are {STRUCTURES.length} story types in the studio.</p>

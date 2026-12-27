@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Scene } from './schema.ts';
 
-export const VOICES = [{ id: 'af_heart', name: 'Heart, woman' }, { id: 'af_bella', name: 'Bella, woman' }, { id: 'am_michael', name: 'Michael, man' }, { id: 'am_fenrir', name: 'Fenrir, man' }] as const;
+export const VOICES = [{ id: 'af_heart', name: 'Heart, woman' }, { id: 'af_bella', name: 'Bella, woman' }, { id: 'am_michael', name: 'Michael, man' }, { id: 'am_fenrir', name: 'Fenrir, man' }, { id: 'bm_george', name: 'George, British man' }, { id: 'bf_emma', name: 'Emma, British woman' }, { id: 'am_onyx', name: 'Onyx, deep voice' }, { id: 'af_nicole', name: 'Nicole, soft voice' }] as const;
 export const VOICE_IDS = VOICES.map((v) => v.id);
 export type Spoken = { samples: Float32Array; rate: number };
 
