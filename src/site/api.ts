@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
-import { checkSite } from '../core/sitecheck.ts';
+import { checkSite, fetchPicture, pictureType, SiteError } from '../core/sitecheck.ts';
 import { codeEnds, readPass } from './access.ts';
 import { suggest } from './suggest.ts';
 import { research } from './research.ts';
@@ -89,7 +89,7 @@ export async function upload(data: unknown, env: Record<string, string | undefin
   } catch { return no(400, 'That file could not be uploaded.'); }
 }
 
-const slow = { publish: new Pace(40, 60_000), start: new Pace(5, 60_000), lead: new Pace(4, 60_000), site: new Pace(10, 60_000), suggest: new Pace(12, 60_000), video: new Pace(40, 60_000), research: new Pace(10, 60_000), unlock: new Pace(8, 60_000) };
+const slow = { picture: new Pace(60, 60_000), publish: new Pace(40, 60_000), start: new Pace(5, 60_000), lead: new Pace(4, 60_000), site: new Pace(10, 60_000), suggest: new Pace(12, 60_000), video: new Pace(40, 60_000), research: new Pace(10, 60_000), unlock: new Pace(8, 60_000) };
 const read = (req: IncomingMessage, most = 20_000) => new Promise<string>((ok, fail) => { let s = ''; req.setEncoding('utf8'); req.on('data', (d: string) => { s += d; if (s.length > most) { fail(new Error('large')); req.destroy(); } }); req.on('end', () => ok(s)); req.on('error', fail); });
 /** Answers /api/start, /api/lead, /api/site, /api/plan and /api/unlock. */
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
@@ -128,5 +128,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
   if (at.pathname === '/api/plan' && req.method === 'GET') return say(plan());
   if (at.pathname === '/api/site' && req.method === 'GET') { if (slow.site.over(who)) return say(no(429, 'Please wait a minute and try again.')); return say(await site(at.searchParams.get('url') ?? '')); }
+  if (at.pathname === '/api/site-picture' && req.method === 'GET') {
+    if (slow.picture.over(who)) return say(no(429, 'Please wait a minute and try again.')); const url = at.searchParams.get('url') ?? ''; if (!url || url.length > 2000) return say(no(400, 'That picture has no address.'));
+    try { const b = await fetchPicture(url); res.statusCode = 200; res.setHeader('content-type', pictureType(b)); res.setHeader('cache-control', 'no-store'); res.setHeader('x-content-type-options', 'nosniff'); res.setHeader('content-security-policy', "default-src 'none'"); return void res.end(b); } catch (e) { return say(no(422, e instanceof SiteError ? e.message : 'We could not load that picture.')); }
+  }
   return say(no(404, 'There is nothing here.'));
 }

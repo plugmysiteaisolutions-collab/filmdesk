@@ -5,7 +5,7 @@ import { extraPages, head } from './pages.ts';
 import { frontPage } from './prerender.ts';
 
 /** Packs getfilmdesk.com for Vercel: the pages from `vite build --mode live`, and two small functions, for requests and for website checks. */
-const root = resolve(import.meta.dirname, '..'), out = join(root, '.vercel/output'), fns = ['start', 'suggest', 'lead', 'site', 'plan', 'unlock', 'video', 'publish', 'upload', 'research'].map((n) => join(out, `functions/api/${n}.func`));
+const root = resolve(import.meta.dirname, '..'), out = join(root, '.vercel/output'), fns = ['start', 'suggest', 'lead', 'site', 'site-picture', 'plan', 'unlock', 'video', 'publish', 'upload', 'research'].map((n) => join(out, `functions/api/${n}.func`));
 rmSync(out, { recursive: true, force: true }); for (const f of fns) mkdirSync(f, { recursive: true }); cpSync(join(root, 'web/live'), join(out, 'static'), { recursive: true }); renameSync(join(out, 'static/live.html'), join(out, 'static/index.html'));
 for (const [file, path, title] of [['index.html', '/', 'Filmdesk'], ['studio.html', '/studio', 'Filmdesk Studio']] as const) { const at = join(out, 'static', file); writeFileSync(at, readFileSync(at, 'utf8').replace('</head>', () => `${head(path, title)}</head>`)); }
 extraPages(join(out, 'static'));

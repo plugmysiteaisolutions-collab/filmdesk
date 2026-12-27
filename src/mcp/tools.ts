@@ -9,6 +9,7 @@ import { RunAsk, Weekly } from '../core/autopilot.ts';
 import { CampaignAsk } from '../core/campaign.ts';
 import { Client, GrowthPlan, STAGES } from '../core/growth.ts';
 import { AREAS, QUESTIONS, SIZES, SOLUTIONS } from '../core/solutions.ts';
+import { SiteAdAsk } from '../core/sitead.ts';
 import { STRUCTURES } from '../core/structures.ts';
 import { AiError } from '../ai/write.ts';
 import { PriceAsk } from '../server/shop.ts';
@@ -52,6 +53,9 @@ export function mcpServer(studio: Studio, ws: string) {
   tool('save_brand', 'Create or replace the business profile. Send every field you want to keep.', Brand.shape, { destroys: true }, (a) => studio.saveBrand(ws, a));
   tool('suggest_brand', 'Read a public website and suggest a business profile. Saves nothing to the profile.', { url: z.string() }, { open: true }, async (a) => { const { site: { text: _, ...site }, ...rest } = await studio.suggestBrand(ws, a.url); return { ...rest, site }; });
   tool('check_website', 'Check a public website for marketing basics and return what to fix.', { url: z.string() }, { open: true }, async (a) => { const { text: _, ...r } = await studio.checkWebsite(ws, a.url); return r; });
+  tool('read_site_for_ad', 'Read a public website and draft an ad from its own words: openings, lines, offers, and links to its pictures and logo. Saves nothing.', { url: z.string() }, { open: true }, (a) => studio.readForAd(ws, a.url));
+  tool('add_site_picture', 'Save one picture from a website into the studio and return its id. Only use pictures the owner has the right to use.', { url: z.string() }, { open: true }, (a) => studio.addSitePicture(ws, a.url));
+  tool('make_site_ad', 'Make a film from pictures and words the owner has checked. Set confirmed only when the owner said they may use the pictures and the words are true.', SiteAdAsk.shape, {}, (a) => studio.makeSiteAd(ws, a));
   tool('list_films', 'All films with their status.', {}, { read: true }, () => studio.films(ws).map((f) => ({ id: f.id, title: f.title, status: f.status, structure: f.brief.structure, seconds: f.scenes.reduce((n, s) => n + s.seconds, 0), updatedAt: f.updatedAt })));
   tool('get_film', 'One full film: scenes, words, voice lines, hooks and caption.', { id }, { read: true }, (a) => studio.film(ws, a.id));
   tool('create_film_from_story', 'Make a film that follows one of six stories scene by scene for this company, and draw its storyboard. Stories: local, food, shop, app, care, company.', { story: z.string() }, {}, (a) => studio.createFromStory(ws, a.story));
