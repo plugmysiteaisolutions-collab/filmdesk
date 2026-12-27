@@ -3,15 +3,15 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkFilm } from '../src/core/checks.ts';
 import { format } from '../src/core/formats.ts';
-import { ADS, endLine, LETTERING, realAd, type Script } from '../src/core/realads.ts';
+import { ADS, endLine, linesFor, LETTERING, realAd, type Script } from '../src/core/realads.ts';
 import { Brand } from '../src/core/schema.ts';
 import { structure } from '../src/core/structures.ts';
 import { styled } from '../src/core/styles.ts';
 import { filmScore, turnOf } from '../src/render/music.ts';
 import { sceneHtml } from '../src/render/stage.ts';
 
-const brand = Brand.parse({ name: 'Oakline Repairs', action: 'Book online' }), SHOTS = ADS[0]!.shots, SCRIPTS = ADS[0]!.scripts, clips = Object.fromEntries(ADS.flatMap((a) => a.shots).map((s) => [s.id, `id-${s.id}`]));
-const ad = (s: Script, style = LETTERING[0]!.id, which = ADS[0]!.id) => realAd({ ad: which, script: s.id, lines: s.lines, end: endLine(s, brand), style, clips }, brand);
+const brand = Brand.parse({ name: 'Oakline Repairs', action: 'Book online' }), HOME = ADS.find((a) => a.id === 'home')!, SHOTS = HOME.shots, SCRIPTS = HOME.scripts, clips = Object.fromEntries(ADS.flatMap((a) => a.shots).map((s) => [s.id, `id-${s.id}`]));
+const ad = (s: Script, style = LETTERING[0]!.id, which = 'home') => realAd({ ad: which, script: s.id, lines: linesFor(s, brand), end: endLine(s, brand), style, clips }, brand);
 const dir = join(import.meta.dirname, '../web/public/real');
 
 describe('Real footage ads', () => {
