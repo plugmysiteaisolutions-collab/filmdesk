@@ -92,11 +92,15 @@ export async function upload(data: unknown, env: Record<string, string | undefin
 
 const slow = { picture: new Pace(60, 60_000), publish: new Pace(40, 60_000), start: new Pace(5, 60_000), lead: new Pace(4, 60_000), site: new Pace(10, 60_000), suggest: new Pace(12, 60_000), video: new Pace(40, 60_000), research: new Pace(10, 60_000), unlock: new Pace(8, 60_000) };
 const read = (req: IncomingMessage, most = 20_000) => new Promise<string>((ok, fail) => { let s = ''; req.setEncoding('utf8'); req.on('data', (d: string) => { s += d; if (s.length > most) { fail(new Error('large')); req.destroy(); } }); req.on('end', () => ok(s)); req.on('error', fail); });
+/** The phone app carries its own pages, so its requests come from these two addresses, which no website can have. */
+const PHONE = ['https://localhost', 'capacitor://localhost'];
 /** Answers /api/start, /api/lead, /api/site, /api/plan and /api/unlock. */
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const say = ({ status, body }: Answer) => { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.setHeader('x-content-type-options', 'nosniff'); res.end(JSON.stringify(body)); };
   const at = new URL(req.url ?? '/', 'http://x'), who = String(req.headers['x-real-ip'] ?? req.headers['x-forwarded-for'] ?? 'someone').split(',')[0]!, from = req.headers.origin;
-  const own = req.headers['sec-fetch-site'] === 'same-origin' || (!!from && URL.canParse(from) && new URL(from).host === (req.headers['x-forwarded-host'] ?? req.headers.host)); if (!own && at.pathname !== '/api/plan') return say(no(403, 'Use the form on the site.'));
+  const phone = !!from && PHONE.includes(from);
+  if (phone) { res.setHeader('access-control-allow-origin', from); res.setHeader('vary', 'origin'); if (req.method === 'OPTIONS') { res.statusCode = 204; res.setHeader('access-control-allow-methods', 'GET, POST'); res.setHeader('access-control-allow-headers', 'content-type'); res.setHeader('access-control-max-age', '86400'); return void res.end(); } }
+  const own = phone || req.headers['sec-fetch-site'] === 'same-origin' || (!!from && URL.canParse(from) && new URL(from).host === (req.headers['x-forwarded-host'] ?? req.headers.host)); if (!own && at.pathname !== '/api/plan') return say(no(403, 'Use the form on the site.'));
   if (at.pathname === '/api/lead') {
     if (req.method !== 'POST') return say(no(405, 'Use the form on the site.')); if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.lead.over(who)) return say(no(429, 'Please wait a minute and try again.'));
     let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); } return say(await lead(data));

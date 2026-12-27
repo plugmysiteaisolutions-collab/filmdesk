@@ -27,3 +27,8 @@ html.fd .btn{border-radius:99px}html.fd .logo{font-size:18px;white-space:nowrap}
 html.fd .ways{grid-template-columns:repeat(3,minmax(0,1fr))}.lead-way{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:clamp(20px,4vw,64px);background:var(--ink);color:#f4f1ea;border-radius:28px;padding:clamp(22px,3.4vw,48px);align-items:center}.lead-way h2{font-size:clamp(30px,4vw,54px)}.lead-way p{color:#bdb5a8;font-size:18px}html.fd .lead-way .btn.main{background:var(--lime);color:var(--ink)}.lead-way .bar,.sample .bar,.ways .look .bar{display:none}.lead-way .player .frame[style*="1080 / 1920"],.sample .player .frame[style*="1080 / 1920"]{width:100%;max-height:none}
 .sample.filmed{display:block;width:min(100%,360px);justify-self:center}
 @media(max-width:900px){html.fd .ways{grid-template-columns:1fr}.lead-way{grid-template-columns:1fr}.lead-way .player{max-width:230px}.sample.filmed{max-width:230px;order:-1}}
+/* The phone app: room for the clock and the home bar, and nothing that is only sold on the website. */
+html.phone{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;--top:max(env(safe-area-inset-top),var(--safe-area-inset-top,0px));--foot:max(env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px))}html.phone body{padding-top:var(--top)}
+@media(max-width:900px){html.phone.fd .nav{bottom:calc(10px + var(--foot))}}
+html.phone a[href="#films/site"],html.phone a[href="#video"],html.phone li:has(>a[href="#films/site"]){display:none}
+.saved-note{position:fixed;left:16px;right:16px;bottom:calc(96px + var(--foot));z-index:60;margin:0 auto;max-width:420px;padding:14px 18px;border-radius:16px;background:#151312;color:#fff;text-align:center}

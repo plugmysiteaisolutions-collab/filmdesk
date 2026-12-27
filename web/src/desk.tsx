@@ -39,7 +39,7 @@ function calendar(week: Day[]) {
   const day = (i: number) => { const d = new Date(monday); d.setDate(d.getDate() + i); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
   const safe = (x: string) => x.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
   const events = week.map((x, i) => ['BEGIN:VEVENT', `UID:${day(i)}-${i}@getfilmdesk.com`, `DTSTAMP:${day(0)}T000000Z`, `DTSTART;VALUE=DATE:${day(i)}`, `SUMMARY:${safe(`Film and post: ${x.hook}`)}`, `DESCRIPTION:${safe(`${x.shots.map((s) => `${s.seconds}s: ${s.film}`).join('\n')}\n\n${x.caption} ${x.tags.join(' ')}`)}`, 'END:VEVENT'].join('\r\n'));
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Filmdesk//Research//EN', ...events, 'END:VCALENDAR'].join('\r\n')], { type: 'text/calendar' })); a.download = 'filmdesk-week.ics'; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GetFilmdesk//Research//EN', ...events, 'END:VCALENDAR'].join('\r\n')], { type: 'text/calendar' })); a.download = 'filmdesk-week.ics'; a.click();
 }
 
 function Week({ brief, kept, onPosted }: { brief: Brief; kept: Kept; onPosted: (i: number) => void }) {
@@ -102,7 +102,7 @@ function Desk() {
   const field = (key: keyof Brief, label: string, hint: string, max: number, need = false) => <label>{label}<input value={brief[key]} onChange={(e) => setBrief({ ...brief, [key]: e.target.value })} placeholder={hint} maxLength={max} required={need} minLength={need ? 2 : undefined} /></label>;
   return (
     <main>
-      <header><a href="/">Filmdesk</a><a href="/studio">Studio</a></header>
+      <header><a href="/">GetFilmdesk</a><a href="/studio">Studio</a></header>
       <div className="stage"><h1>What to post <em>this week</em></h1><p>Five videos for your business, each with what to film, what to write and why.</p></div>
       {me && !me.paid && <section><h2>Part of the paid plan</h2><p>Already paid? Open the studio and sign in or enter your code, then come back.</p><a className="go" href="/studio">Open the studio</a></section>}
       {me?.paid && !editing && kept && <div className="brief"><p><b>{brief.name || brief.business || 'Sample'}</b> {brief.want}</p><button type="button" onClick={() => setEditing(true)}>Change and research again</button></div>}

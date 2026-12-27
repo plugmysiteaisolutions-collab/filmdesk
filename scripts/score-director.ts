@@ -30,7 +30,7 @@ const KEYS: (keyof Score)[] = ['true', 'opens', 'pace', 'variety', 'alone'];
 
 if (process.env.LANGSMITH_API_KEY) {
   const { Client } = await import('langsmith'), { evaluate } = await import('langsmith/evaluation'), client = new Client(), DATASET = 'filmdesk-script-talks';
-  if (!(await client.hasDataset({ datasetName: DATASET }))) { const d = await client.createDataset(DATASET, { description: 'Made-up talks for the Filmdesk scene director.' }); await client.createExamples(TALKS.map((t) => ({ dataset_id: d.id, inputs: t }))); }
+  if (!(await client.hasDataset({ datasetName: DATASET }))) { const d = await client.createDataset(DATASET, { description: 'Made-up talks for the GetFilmdesk scene director.' }); await client.createExamples(TALKS.map((t) => ({ dataset_id: d.id, inputs: t }))); }
   await evaluate((t: Record<string, unknown>) => run(t as unknown as Labelled), { data: DATASET, client, experimentPrefix: `director ${name}`, maxConcurrency: 3, evaluators: [({ outputs }: { outputs: Record<string, unknown> }) => ({ key: 'script', score: Number(outputs.script ?? 0) }), ...['rounds', 'first', 'weak'].map((key) => ({ outputs }: { outputs: Record<string, unknown> }) => ({ key, score: Number(outputs[key] ?? 0) })), ({ outputs }: { outputs: Record<string, unknown> }) => ({ key: 'heard', score: Number(outputs.heard ?? 0) }), ...KEYS.map((key) => ({ outputs }: { outputs: Record<string, unknown> }) => ({ key, score: (outputs.score as Score | undefined)?.[key] ?? 0 }))] });
   await client.awaitPendingTraceBatches(); console.log(`Kept on LangSmith under ${DATASET}.`);
 } else {

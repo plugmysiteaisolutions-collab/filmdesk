@@ -7,6 +7,9 @@ import '@fontsource/instrument-serif/400.css'; import '@fontsource/instrument-se
 import '@fontsource-variable/geist';
 import './styles.css';
 import './live.css';
+import { APP } from './where.ts';
+
+if (APP) await import('./phone.ts');
 
 document.documentElement.classList.add('fd');
 const show = (title: string, text: string) => { document.getElementById('root')!.innerHTML = `<main class="only"><h1>${title}</h1><p>${text}</p></main>`; };
@@ -18,14 +21,17 @@ const open = (take = false): Promise<void> => startStudio(take).then(async (ok) 
 /** Nothing in the studio loads until the person has left an email and phone and has time left. */
 function gate(g: { state: 'signup' | 'over' | 'offline'; payUrl: string }) {
   if (g.state === 'offline') return show('We could not check your access', 'Check your connection and reload this page.');
-  if (g.state === 'signup') show('Your first film, today', `Seven free days. Sign in or create your account on PlugMySite, then ${sessionStorage.getItem('site') ? 'we start the ad from your website' : 'your studio opens'}.`);
+  if (APP) show(g.state === 'signup' ? 'Your first film, today' : 'Your free trial has ended', g.state === 'signup' ? 'Seven free days. Leave your email and phone, and we email you a code.' : 'Your work is still saved on this phone.');
+  else if (g.state === 'signup') show('Your first film, today', `Seven free days. Sign in or create your account on PlugMySite, then ${sessionStorage.getItem('site') ? 'we start the ad from your website' : 'your studio opens'}.`);
   else show('Your free trial has ended', 'Your work is still saved in this browser. Once you have paid, sign in to get back in.');
   // The front door: a film playing on one side, one way in on the other.
   const box = document.querySelector('.only')!, stage = document.createElement('aside'), side = document.createElement('div');
   side.className = 'door-form'; side.append(...box.childNodes); box.classList.add('door'); box.append(side, stage);
-  side.insertAdjacentHTML('afterbegin', '<a class="door-name" href="/"><i></i>Filmdesk <span>× PlugMySite</span></a>');
+  side.insertAdjacentHTML('afterbegin', '<a class="door-name" href="/"><i></i>GetFilmdesk <span>× PlugMySite</span></a>');
   stage.setAttribute('aria-hidden', 'true');
   stage.innerHTML = '<div class="door-phone"><video src="/demo/juniper/clip.mp4" poster="/demo/juniper/1.jpg" muted autoplay loop playsinline></video></div><ul><li>Pick your line of work</li><li>Change the words, watch the film change</li><li>Download it and post it</li></ul>';
+  // The app signs people in here, and sells nothing.
+  if (APP) { const form = document.createElement('div'); side.append(form); void Promise.all([import('react'), import('react-dom/client'), import('./SignUpForm.tsx')]).then(([{ createElement }, { createRoot }, { SignUpForm }]) => createRoot(form).render(createElement(SignUpForm))); return; }
   const add = (html: string, onsubmit: (f: HTMLFormElement, say: (m: string) => void) => void) => {
     const f = document.createElement('form'); f.innerHTML = html + '<p role="alert"></p>';
     f.onsubmit = (e) => { e.preventDefault(); const say = (m: string) => { f.querySelector('[role=alert]')!.textContent = m; }; say(''); onsubmit(f, say); };

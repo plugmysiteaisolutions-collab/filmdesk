@@ -17,5 +17,5 @@ export function notices(to: string) {
     const files = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice)/i.test(f)), repo = typeof pack.repository === 'string' ? pack.repository : pack.repository?.url, source = (repo ?? pack.homepage ?? `https://www.npmjs.com/package/${pack.name}`).replace(/^git\+/, '');
     return [`${pack.name} ${pack.version}`, `License: ${pack.license ?? 'see its source'}`, `Source: ${source}`, ...files.map((f) => `\n${readFileSync(join(dir, f), 'utf8').trim()}`)].join('\n');
   });
-  writeFileSync(to, `Open-source software and fonts in Filmdesk\n\nFilmdesk is made with the work below. Each part belongs to its authors and keeps its own license.\nThe voice is Kokoro (https://github.com/hexgrad/kokoro), Apache-2.0. The stock clips are listed at https://getfilmdesk.com/real/CREDITS.md.\n\n${parts.join(`\n\n${'-'.repeat(72)}\n\n`)}\n`);
+  writeFileSync(to, `Open-source software and fonts in GetFilmdesk\n\nFilmdesk is made with the work below. Each part belongs to its authors and keeps its own license.\nThe voice is Kokoro (https://github.com/hexgrad/kokoro), Apache-2.0. The stock clips are listed at https://getfilmdesk.com/real/CREDITS.md.\n\n${parts.join(`\n\n${'-'.repeat(72)}\n\n`)}\n`);
 }

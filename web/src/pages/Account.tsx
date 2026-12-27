@@ -1,3 +1,5 @@
+import { APP, HERE } from '../where.ts';
+import { DeleteAccount } from '../DeleteAccount.tsx';
 import { proof } from '../trial.ts';
 import { SignUpForm } from '../SignUpForm.tsx';
 import { useEffect, useState } from 'react';
@@ -30,10 +32,10 @@ export function AccountMenu({ at }: { at: string }) {
   return <div className="account">
     <button type="button" className="account-btn" aria-expanded={open} aria-label={`Your account. ${status(a)}`} onClick={() => set(!open)}><span className="avatar">{name[0]!.toUpperCase()}</span><span className="account-state">{a.again ? 'Sign in' : a.paid ? 'Full access' : `${timeLeft(a.ends)} left`}</span></button>
     {open && <div className="account-pop">
-      <p><b>{name}</b><br /><span className="dim">{a.email || 'Using this browser'}</span></p>
+      <p><b>{name}</b><br /><span className="dim">{a.email || (APP ? 'Using this phone' : 'Using this browser')}</span></p>
       <p>{status(a)}{!a.paid && a.open && <><br /><span className="dim">Ends {moment(a.ends)}</span></>}</p>{!a.paid && !a.again && <Days left={a.left} />}
-      <a className="btn main" href="#account">{a.paid ? 'Your profile' : 'Upgrade'}</a>
-      {!a.paid && <a className="btn plain" href="#account">Your profile</a>}
+      <a className="btn main" href="#account">{a.paid || APP ? 'Your profile' : 'Upgrade'}</a>
+      {!a.paid && !APP && <a className="btn plain" href="#account">Your profile</a>}
       {a.email && <Button kind="quiet" onClick={signOut}>Sign out</Button>}
     </div>}
   </div>;
@@ -50,7 +52,8 @@ export function AccountPage() {
     </dl>{!a.paid && !a.again && <Days left={a.left} />}</section>
     {(a.again || !proof().pass) && <section className="flow"><h2>Sign in</h2><SignUpForm /></section>}
     <PlanPanel />
-    <section className="flow narrow"><h2>This browser</h2><p>Your films and brand are saved in this browser, not on our servers. Signing out keeps them here, so anyone who signs in on this computer can see them.</p>
+    <section className="flow narrow"><h2>{APP ? 'This phone' : 'This browser'}</h2><p>Your films and brand are saved {HERE}, not on our servers. Signing out keeps them here, so anyone who signs in on {APP ? 'this phone' : 'this computer'} can see them.</p>
       {a.email && <div className="acts"><Button onClick={signOut}>Sign out</Button></div>}</section>
+    {a.email && <DeleteAccount email={a.email} phone={a.phone} />}
   </Page>;
 }
