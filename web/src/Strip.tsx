@@ -28,5 +28,5 @@ export function AdStrip({ picked, onPick, first }: { picked: string; onPick: (ad
   return <section className="strip" aria-label="Pick an ad">
     <div className="striptop"><div className="ntabs" role="group" aria-label="Kind of ad">{[{ id: 'all', name: 'All', ads: EVERY_AD }, ...KINDS].map((k) => <button key={k.id} type="button" aria-pressed={k.id === kind} onClick={() => setKind(k.id)}>{k.name} <small>{k.ads.length}</small></button>)}</div>
       <div className="slide"><button type="button" aria-label="Earlier ads" disabled={ends.left} onClick={() => slide(-1)}>←</button><button type="button" aria-label="More ads" disabled={ends.right} onClick={() => slide(1)}>→</button></div></div>
-    <ul ref={row} onScroll={look}>{ads.map((a) => <li key={a.id}><button type="button" aria-pressed={a.id === picked} title={a.note} onClick={() => onPick(a.id)}><Quiet src={a.src} poster={a.poster} /><b>{a.name}</b></button></li>)}</ul></section>;
+    <ul ref={row} onScroll={look}>{ads.map((a, i) => <li key={a.id}><button type="button" aria-pressed={a.id === picked} title={a.note} onClick={() => onPick(a.id)}><Quiet src={a.src} poster={a.poster} now={i < 12} /><b>{a.name}</b></button></li>)}</ul></section>;
 }
