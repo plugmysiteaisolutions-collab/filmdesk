@@ -47,6 +47,8 @@ async function post(body: object): Promise<{ ok: true; pass?: string } | Failed>
 }
 /** Step one: email and phone. A code goes to the email. */
 export const signUp = (email: string, phone: string, contact_ok: boolean) => post({ email, phone, contact_ok });
+/** The same for someone who bought a video: only the email they paid with. */
+export const signInPaid = (email: string) => post({ email, paid: true });
 /** Step two: the code opens the studio, on this device or another, and after paying. The pass is checked on reload. */
 export async function confirmCode(email: string, phone: string, code: string): Promise<{ ok: true } | Failed> {
   const d = await post({ email, code: code.trim() });

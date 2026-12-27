@@ -44,9 +44,11 @@ const live = {
 };
 /** The order in words, with a link that opens the same film again. */
 async function inWords(o: OrderAsk, pay: boolean) {
-  const shop = Shop.parse({}), p = shop.packages.find((x) => x.id === o.package)!, film = makeFilm(o.make), link = `${location.origin}/#build-${await pack({ ...o.make, logo: '', picture: '' })}`;
-  const text = [`${p.name}, ${p.from ? 'from ' : ''}${money(p.price)}. ${pay ? 'Went to the payment page. It is paid once a payment with this reference shows up.' : 'Asked for the free storyboard first. Not paid.'}`, `Shapes: ${o.make.formats.join(', ')}. Openings: ${o.openings}.`, o.make.logo || o.make.picture ? 'They have a logo or screen picture ready. Ask for it by email.' : '', o.notes ? `Notes: ${o.notes}` : '', `Lines: ${film.scenes.map((s) => s.headline.replaceAll('*', '')).join(' / ')}`].filter(Boolean).join('\n').slice(0, 1900);
-  return { kind: 'order', name: o.contact.name, email: o.contact.email, phone: o.contact.phone, company: o.make.name, text: link.length < 1850 ? `${text}\n\nOpen this film: ${link}` : text };
+  const shop = Shop.parse({}), p = shop.packages.find((x) => x.id === o.package)!, first = `${p.name}, ${p.from ? 'from ' : ''}${money(p.price)}. ${pay ? 'Went to the payment page. It is paid once a payment with this reference shows up.' : 'Asked for the free storyboard first. Not paid.'}`, who = { kind: 'order', name: o.contact.name, email: o.contact.email, phone: o.contact.phone, company: o.make.name }, files = o.make.logo || o.make.picture ? 'They have a logo or screen picture ready. Ask for it by email.' : '';
+  if (p.ads) return { ...who, text: [first, ...o.ads.map((id, i) => `Ad ${i + 1}: ${location.origin}/studio#films/real/${id}`), `Size: ${o.make.formats.join(', ')}. Colors: ${o.make.colors.primary}, ${o.make.colors.accent}.`, `Sells: ${o.make.what || 'not said'}`, o.make.website && `Website: ${o.make.website}`, o.make.facts[0] && `Can prove: ${o.make.facts[0]}`, o.make.claim && `Main line: ${o.make.claim}`, o.make.action && `People should: ${o.make.action}`, files, o.notes && `Notes: ${o.notes}`].filter(Boolean).join('\n').slice(0, 3700) };
+  const film = makeFilm(o.make), link = `${location.origin}/#build-${await pack({ ...o.make, logo: '', picture: '' })}`;
+  const text = [first, `Shapes: ${o.make.formats.join(', ')}. Openings: ${o.openings}.`, files, o.notes ? `Notes: ${o.notes}` : '', `Lines: ${film.scenes.map((s) => s.headline.replaceAll('*', '')).join(' / ')}`].filter(Boolean).join('\n').slice(0, 1900);
+  return { ...who, text: link.length < 1850 ? `${text}\n\nOpen this film: ${link}` : text };
 }
 /** Saves the order and gives back its reference, and where to pay for it when cards can be taken. */
 export async function checkout(o: OrderAsk, order: string): Promise<{ code: string; url: string }> {

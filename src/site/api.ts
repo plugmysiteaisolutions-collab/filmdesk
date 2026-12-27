@@ -69,8 +69,10 @@ export function unlock(data: unknown, secret = process.env.ACCESS_SECRET ?? ''):
 export async function start(data: unknown, env: Record<string, string | undefined> = process.env, send: typeof fetch = fetch, ip = ''): Promise<Answer> {
   const email = z.email('Enter your email.').max(120);
   const typed = typeof (data as { code?: unknown } | null)?.code === 'string';
+  /** Someone who bought a video signs in with only the email they paid with. PlugMySite checks that a payment was made. */
+  const bought = (data as { paid?: unknown } | null)?.paid === true;
   const ok = typed ? z.object({ email, code: z.string().trim().regex(/^\d{6}$/, 'Type the 6 numbers from the email.') }).safeParse(data)
-    : z.object({ email, phone: text(30).min(7, 'Enter a phone number we can reach you on.'), contact_ok: z.literal(true, 'Tick the box to agree before you start.') }).safeParse(data);
+    : bought ? z.object({ email, paid: z.literal(true) }).safeParse(data) : z.object({ email, phone: text(30).min(7, 'Enter a phone number we can reach you on.'), contact_ok: z.literal(true, 'Tick the box to agree before you start.') }).safeParse(data);
   if (!ok.success) return no(400, ok.error.issues[0]!.message);
   const failed = no(502, 'That did not go through. Please try again in a few minutes.');
   if (!(plan(env).body as { signin: string }).signin) return failed;

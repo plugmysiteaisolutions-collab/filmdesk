@@ -42,4 +42,7 @@ test('a trial sign-up is passed to PlugMySite with the secret, and only its own 
   expect((await start(who, env, answer(401, { error: 'inside detail' }))).status).toBe(502);
   expect((await start({ email: 'no', phone: '1' }, env, answer(200, {}))).status).toBe(400);
   expect((await start(who, {}, answer(200, { pass: 'x' }))).status).toBe(502);
+  // Someone who bought a video needs only the email they paid with.
+  sent.length = 0; expect(await start({ email: 'a@example.com', paid: true }, env, answer(200, { sent: true }))).toEqual({ status: 200, body: { sent: true } });
+  expect(JSON.parse(String(sent[0]![1].body))).toMatchObject({ email: 'a@example.com', paid: true }); expect((await start({ email: 'a@example.com', paid: 'yes' }, env, answer(200, { sent: true }))).status).toBe(400);
 });
