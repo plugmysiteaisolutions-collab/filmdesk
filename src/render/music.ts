@@ -1,4 +1,7 @@
+import { depthOf } from '../core/depth.ts';
+import { momentOf } from '../core/dna.ts';
 import type { Scene } from '../core/schema.ts';
+import { driveScore } from './drive.ts';
 import { passes } from './flights.ts';
 
 /** Original music and sound effects, built from the film's own timing. No samples, so there is nothing to license. */
@@ -58,6 +61,7 @@ export function score(scenes: Pick<Scene, 'visual' | 'seconds' | 'items'>[], imm
 export const STOP = 'music: stop';
 /** For the film titles look, and any film that names its music: the scene where the trouble ends, which is the first one with a light tone. Other films get none. */
 export function turnOf(style: string, scenes: (Pick<Scene, 'tone'> & Partial<Pick<Scene, 'items'>>)[]): number | undefined {
+  if (scenes.some((s) => depthOf(s.items ?? []))) return 0;
   if (!style.startsWith('cinema') && !scenes[0]?.items?.some((x) => x.startsWith('music: ') && x !== STOP)) return undefined;
   return Math.max(0, scenes.findIndex((s) => s.tone === 'light'));
 }
@@ -65,7 +69,8 @@ export function turnOf(style: string, scenes: (Pick<Scene, 'tone'> & Partial<Pic
  * Quiet music for real footage. A clock and a low note until scene `turn`, then piano and a slow pulse, and one long chord to end on.
  * Also made from the timing alone, with no samples.
  */
-export function filmScore(scenes: Pick<Scene, 'seconds' | 'items'>[], turn: number) {
+export function filmScore(scenes: (Pick<Scene, 'seconds' | 'items'> & Partial<Pick<Scene, 'headline' | 'assets'>>)[], turn: number) {
+  if (scenes.some((s) => depthOf(s.items))) return driveScore(scenes.map((s) => ({ headline: '', assets: [], ...s })));
   const SR = 44100, TAU = Math.PI * 2, starts = scenes.reduce<number[]>((a, s) => [...a, a.at(-1)! + s.seconds], [0]), T = starts.at(-1)!, N = Math.round(T * SR), L = new Float32Array(N), R = new Float32Array(N);
   let seed = 11; const noise = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647) * 2 - 1; }, hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
   const make = (sec: number, f: (t: number) => number) => Float32Array.from({ length: Math.round(sec * SR) }, (_, i) => f(i / SR));
@@ -138,4 +143,19 @@ export function filmScore(scenes: Pick<Scene, 'seconds' | 'items'>[], turn: numb
   const home = [48, 55, 60, 64, 67, 72]; add(strings(home, T - last), last, 0.2); home.forEach((m, i) => add(piano(m), last + i * 0.05, 0.2, (i % 3 - 1) * 0.3));
   let top = 1e-6; const fade = Math.min(1.2, T / 4) * SR; for (let i = 0; i < N; i++) { const g = Math.min(1, (N - i) / fade); L[i]! *= g; R[i]! *= g; top = Math.max(top, Math.abs(L[i]!), Math.abs(R[i]!)); }
   const k = 0.84 / top; return { rate: SR, left: L.map((v) => v * k), right: R.map((v) => v * k) };
+}
+
+/** Small sounds on the word that matters: a thump under a number, a tick for each step, a swipe through the wrong side. They go in after the voice, so they are heard, and stay well under it. */
+export function addMoments(left: Float32Array, right: Float32Array, rate: number, scenes: Pick<Scene, 'seconds' | 'items' | 'headline'>[]) {
+  const TAU = Math.PI * 2; let seed = 5; const noise = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647) * 2 - 1; };
+  const make = (sec: number, f: (t: number) => number) => Float32Array.from({ length: Math.round(sec * rate) }, (_, i) => f(i / rate) * Math.min(1, (sec - i / rate) / 0.01));
+  const thump = make(0.45, (t) => Math.sin(TAU * (58 * t + 4 * (1 - Math.exp(-t * 26)))) * Math.exp(-t * 9)), pop = make(0.12, (t) => Math.sin(TAU * (420 * t + 1900 * t * t)) * Math.exp(-t * 34) * Math.min(1, t / 0.002));
+  const tick = make(0.06, (t) => (0.5 * noise() + Math.sin(TAU * 1500 * t)) * Math.exp(-t * 90)), chime = make(0.8, (t) => (Math.sin(TAU * 1047 * t) + 0.5 * Math.sin(TAU * 1568 * t) * Math.min(1, t / 0.07)) * Math.exp(-t * 6) * Math.min(1, t / 0.004));
+  let air = 0; const swipe = make(0.24, (t) => { air += (0.12 + 0.5 * (t / 0.24)) * (noise() - air); return air * Math.sin((Math.PI * t) / 0.24) ** 2; });
+  const add = (s: Float32Array, at: number, g: number) => { const o = Math.round(at * rate); for (let i = Math.max(0, -o); i < s.length && o + i < left.length; i++) { left[o + i] = Math.max(-0.95, Math.min(0.95, left[o + i]! + s[i]! * g)); right[o + i] = Math.max(-0.95, Math.min(0.95, right[o + i]! + s[i]! * g)); } };
+  let from = 0; for (const s of scenes) {
+    const m = momentOf(s), at = from + (m?.at ?? 0); from += s.seconds; if (!m) continue;
+    if (m.role === 'number') { add(thump, at, 0.3); add(pop, at, 0.12); } else if (m.role === 'steps') { if (/^beat: steps \d/.test(s.items.find((i) => i.startsWith('beat: ')) ?? '')) add(tick, at, 0.14); else add(pop, at, 0.08); }
+    else if (m.role === 'contrast') add(swipe, at + 0.1, 0.5); else if (m.role === 'question') add(pop, at, 0.12); else if (m.role === 'ask') add(chime, at, 0.07); else add(thump, at, m.role === 'problem' ? 0.26 : 0.2);
+  }
 }

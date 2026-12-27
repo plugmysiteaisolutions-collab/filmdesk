@@ -138,7 +138,7 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
     }
     const speaking = talk.length > 0;
     if (speaking) {
-      const voice = join(tmp, 'voice.wav'); (await import('./voice.ts')).writeVoice(voice, scenes, talk);
+      const voice = join(tmp, 'voice.wav'); (await import('./voice.ts')).writeVoice(voice, scenes, talk, job.music);
       if (!job.music && !job.sound) renameSync(voice, score);
       else {
         const spans = talk.map((x) => `between(t,${Math.max(0, x.at - 0.15).toFixed(2)},${(x.at + 0.15 + x.spoken.samples.length / x.spoken.rate).toFixed(2)})`);

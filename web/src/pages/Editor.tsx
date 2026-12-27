@@ -1,3 +1,5 @@
+import { CARD, readCard, withCard } from '../../../src/core/graphics.ts';
+import { GraphicWords } from '../Graphic.tsx';
 import { PostIt } from '../Share.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { STYLES, style as styleOf, styled, tighten } from '../../../src/core/styles.ts';
@@ -37,7 +39,7 @@ export function EditorPage({ id, options }: { id: string; options: Options }) {
 
   const { film } = r, i = Math.min(at, film.scenes.length - 1), s = film.scenes[i]!, format = options.formats.find((f) => f.id === (fmt || film.brief.formats[0]))!, look = styled(brand, film), chosen = styleOf(film.style);
   const edit = (x: Partial<Film>) => { const next = { ...(latest.current ?? film), ...x }; latest.current = next; setR((old) => ({ ...(old ?? r), film: next })); pending.current = bare(next); setSaved('saving'); clearTimeout(timer.current); timer.current = window.setTimeout(() => void flush().catch(() => {}), 500); };
-  const patch: Patch = (sceneId, change) => edit({ scenes: (latest.current ?? film).scenes.map((y) => { if (y.id !== sceneId) return y; const c = change(y); return { ...y, ...(c.assets && y.visual === 'footage' ? { items: [] } : {}), ...c }; }) });
+  const patch: Patch = (sceneId, change) => edit({ scenes: (latest.current ?? film).scenes.map((y) => { if (y.id !== sceneId) return y; const c = change(y); return { ...y, ...(c.assets && y.visual === 'footage' ? { items: y.items.filter((x) => x.startsWith(CARD)) } : {}), ...c }; }) });
   const scene = (x: Partial<Scene>) => patch(s.id, () => x);
   const lib = { data: assets.data, set: assets.set };
   const move = (to: number) => { const list = [...film.scenes]; list.splice(to, 0, ...list.splice(i, 1)); edit({ scenes: list }); setAt(to); };
@@ -54,6 +56,7 @@ export function EditorPage({ id, options }: { id: string; options: Options }) {
         <Field label="Voice line" hint="Used for the script and subtitles. Record it yourself or with a voice tool."><textarea rows={2} maxLength={400} value={s.voice} onChange={(e) => scene({ voice: e.target.value })} /></Field>
         <div className="grid three"><Field label="Picture" hint={options.visuals[s.visual]}><select value={s.visual} onChange={(e) => scene({ visual: e.target.value as Scene['visual'] })}>{Object.keys(options.visuals).map((v) => <option key={v} value={v}>{v[0]!.toUpperCase() + v.slice(1)}</option>)}</select></Field><Field label="Background"><select value={s.tone} onChange={(e) => scene({ tone: e.target.value as Scene['tone'] })}><option value="dark">Dark</option><option value="light">Light</option><option value="bold">Bold color</option></select></Field><Field label="Seconds"><input type="number" min={1} max={20} step={0.5} value={s.seconds} onChange={(e) => { const n = Number(e.target.value); if (n >= 1 && n <= 20) scene({ seconds: n }); }} /></Field></div>
         {(s.visual === 'footage' || s.visual === 'demo') && <Field label="Start the clip at (seconds)"><input type="number" min={0} max={3600} step={0.5} value={s.from ?? 0} onChange={(e) => { const n = Number(e.target.value); if (n >= 0 && n <= 3600) scene({ from: n }); }} /></Field>}
+        {s.visual === 'footage' && <div className="field"><span className="lab">Graphic on the picture</span><GraphicWords shot="this scene" value={readCard(s.items)} onChange={(g) => scene({ items: withCard(s.items, g) })} /></div>}
         {s.visual === 'demo' && assets.data.find((a) => a.id === s.assets[0]) && <Steps key={s.id} asset={assets.data.find((a) => a.id === s.assets[0])!} from={s.from ?? 0} value={s.items} onChange={(items) => scene({ items })} />}
         {ITEMS[s.visual] && <Lines key={`${s.id}${s.visual}`} label={ITEMS[s.visual]!} value={s.items} onChange={(items) => scene({ items })} />}
         <div className="field"><span className="lab">Your photos and videos</span><SceneMedia key={s.id} scene={s} at={i} lib={lib} patch={patch} /></div>

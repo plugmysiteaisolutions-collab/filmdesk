@@ -138,3 +138,21 @@ Mostly vendor blogs and directories, so treat it as direction, not proof. The op
 - [1,075 videos analysed](https://forkoff.xyz/blog/viral-launch/what-makes-a-launch-video-go-viral-2026)
 - [Launch video playbook](https://www.flowjam.com/blog/product-launch-videos-2026-founders-playbook)
 - [SaaS launch video trends](https://www.composition.agency/insights/saas-launch-video-trends-2026)
+
+## An edit for each kind of business
+
+`src/core/niches.ts` holds one finished edit per kind of business, each with its own clips, graphics, lettering, color and music. The graphics are in `src/core/graphics.ts` (names and words) and `src/render/graphics.ts` (drawing and motion). A graphic is one line in a footage scene's items, `card: kind | words | words`, so it works in the editor, the API and every renderer.
+
+- Put a graphic where it does not cover a face. Without a caption it sits in the lower half.
+- The color frame shows only the upper half of a clip, so the subject has to be up there.
+- Every price in an example says it is a sample. The businesses are invented.
+- After changing an edit, make its video in `web/public/films/niche` again.
+
+## The talking-video designs on real footage
+
+`src/core/designs.ts` puts any footage ad in any of the designs from `src/core/talk.ts`, and holds one finished edit for each design.
+
+- The words stay on the scene as `card:` lines. A `lay:` line next to them says which design draws them (`cardOn` in `src/core/inserts.ts`), so words and design can change on their own.
+- A new design needs an edit in `EDITS`, or the tests fail. Then make its video in `web/public/films/design`, 450 pixels wide.
+- A new clip needs the height of its face in `FACES`, so a cropped picture keeps it.
+- Businesses, prices and figures in the examples are invented. Do not add results, reviews or scarcity.

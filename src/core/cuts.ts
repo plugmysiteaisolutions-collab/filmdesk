@@ -12,6 +12,8 @@ export type Word = { text: string; from: number; to: number };
 export const SAID = 'said: ';
 /** Marks a shot that does not slowly zoom, so a cut inside one clip does not jump. */
 export const HOLD = 'hold';
+/** Written on a card of words, it puts the logo above them and centers both, in any lettering. */
+export const MARK = 'logo';
 export const MIN = 1, MAX = 20, MOST = 23;
 const FPS = 24, snap = (t: number) => Math.round(t * FPS) / FPS, size = (p: Piece) => p.to - p.from;
 export const lasts = (pieces: Piece[]) => pieces.reduce((n, p) => n + size(p), 0);
@@ -51,6 +53,28 @@ export function settle(words: Word[], { samples, rate }: Spoken): Word[] {
     const from = second(i); return i >= end || from - x.from < 0.12 ? x : { ...x, from, to: Math.max(x.to, from + 0.12) };
   });
 }
+const ENDS = /[.!?…]["”']?$/, JOINS = /^(?:and|or|but|nor|because|which|who|that|than)$/i, OPENS = /^(?:first|second|third|next|then|now|so|well|okay|ok|today|yesterday|also|finally|instead|yes|no|look|listen|and|but)$/i;
+const ASKS = /^(?:(?:do|does|did|are|is|was|were|can|could|would|will|should|have|has) (?:you|we|they|i|he|she|it|your|the|this|that|anyone|someone)\b|(?:what|why|who|how|where|when|which) (?:is|are|was|were|do|does|did|can|could|would|will|should|if|stops?|makes?|happens?|happened|owns?|wants?|needs?|keeps?)\b|how (?:many|much|long|often) \w+ (?:is|are|do|does|did|can|would|will|have)\b)/i;
+/**
+ * Listening often writes a whole talk as one sentence with commas. People stop for a moment between sentences, so the
+ * full stops are put back where the voice paused. Only the marks and the first capital change, never a word. Sentences
+ * that already have a normal length are left alone. `words` have to be settled first, or the pauses are not in them.
+ */
+export function sentenced(words: Word[]): Word[] {
+  const out = words.map((w) => ({ ...w })), text = (i: number) => out[i]!.text.trim(); let a = 0;
+  while (a < out.length) {
+    let b = a; while (b < out.length - 1 && !ENDS.test(text(b))) b++; const end = b + 1; if (end - a <= 16) { a = end; continue; }
+    let from = a; const close = (i: number) => { const said = out.slice(from, i + 1).map((w) => w.text.trim()).join(' '); if (i < b || !ENDS.test(text(i))) out[i]!.text = `${text(i).replace(/[,;:]$/, '')}${ASKS.test(said) ? '?' : '.'}`; out[from]!.text = text(from).replace(/^\p{Ll}/u, (c) => c.toUpperCase()); from = i + 1; };
+    for (let i = a; i < b; i++) {
+      const gap = out[i + 1]!.from - out[i]!.to, comma = /[,;:]$/.test(text(i)), n = i - from + 1; if (gap < (comma ? 0.2 : 0.45) || JOINS.test(text(i + 1).replace(/\W+$/, ''))) continue;
+      // "First, warm up", "Not a hard one, a short one" and the items of a list stay together.
+      if ((n === 1 && OPENS.test(text(i).replace(/\W+$/, ''))) || (/^not$/i.test(text(from)) && comma && !out.slice(from, i).some((w) => w.text.trim().endsWith(','))) || n < 2) continue; let next = i + 1; while (next < b && !/[,;:]$/.test(text(next))) next++; if (next - i < 3 && !OPENS.test(text(i + 1).replace(/\W+$/, ''))) continue;
+      close(i);
+    }
+    close(b); a = end;
+  }
+  return out;
+}
 /** Short captions from what was said, each with the piece of video it belongs to. Longer silences are left out. */
 export function captioned(words: Word[], total: number): Piece[] {
   const said = words.filter((w) => w.text.trim()), long = said.length ? said.at(-1)!.to - said[0]!.from : 0, sentences: Word[][] = [];
@@ -77,11 +101,11 @@ const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
 /** The timing only holds while the caption still has the words we heard. */
 const timed = (p: Piece) => (p.said?.length && p.said.length === count(p.text) && p.said.length <= 22 ? [SAID + p.said.map((t) => Math.max(0, t - p.from).toFixed(2)).join(' ')] : []);
 /** The film. `voice` is the stored sound of the pieces, and is empty for a clip without any. */
-export function cutFilm(ask: { clip: string; pieces: Piece[]; style: StyleId; /** The color of the key words. Left out, it is the brand's. */ accent?: string; /** A mood for the music, see `filmScore`. */ mood?: string; title: string; voice: string; end: { text: string; small: string } | null }, brand: Pick<Brand, 'name'>): Film {
-  const scenes = ask.pieces.map((p, i) => ({ id: `cut-${i + 1}`, role: p.cover ? 'Picture over the voice' : `Piece ${i + 1}`, headline: p.text, visual: p.cover && p.wide ? 'demo' : 'footage', assets: [p.cover ?? ask.clip], from: p.cover ? 0 : p.from, seconds: size(p), voice: PAUSE, items: [...(p.cover ? [] : [HOLD]), ...(ask.mood && !i ? [`music: ${ask.mood}`] : []), ...timed(p)], tone: 'light' }));
+export function cutFilm(ask: { clip: string; pieces: Piece[]; style: StyleId; /** The color of the key words. Left out, it is the brand's. */ accent?: string; /** A mood for the music, see `filmScore`. */ mood?: string; title: string; voice: string; /** Cards and layouts for each piece, see `dress`. */ items?: string[][]; /** The design of the last card. */ endItems?: string[]; end: { text: string; small: string } | null }, brand: Pick<Brand, 'name'>): Film {
+  const scenes = ask.pieces.map((p, i) => ({ id: `cut-${i + 1}`, role: p.cover ? 'Picture over the voice' : `Piece ${i + 1}`, headline: p.text, visual: p.cover && p.wide ? 'demo' : 'footage', assets: [p.cover ?? ask.clip], from: p.cover ? 0 : p.from, seconds: size(p), voice: PAUSE, items: [...(p.cover ? [] : [HOLD]), ...(ask.mood && !i ? [`music: ${ask.mood}`] : []), ...timed(p), ...(ask.items?.[i] ?? [])], tone: 'light' }));
   return Film.parse({
     title: (ask.title || `${brand.name}: my video`).slice(0, 120), style: ask.style, ownColors: true, accent: ask.accent ?? '', workflow: 'my-video', narrator: ask.voice && OWN + ask.voice,
     brief: Brief.parse({ structure: 'founder-launch', formats: ['reel'], seconds: Math.max(6, Math.min(180, Math.round(lasts(ask.pieces) + (ask.end ? 3 : 0)))) }),
-    scenes: [...scenes, ...(ask.end ? [{ id: 'cut-end', role: 'Ending', headline: ask.end.text, sub: ask.end.small, voice: PAUSE, visual: 'words', seconds: 3, tone: 'dark' }] : [])],
+    scenes: [...scenes, ...(ask.end ? [{ id: 'cut-end', role: 'Ending', headline: ask.end.text, sub: ask.end.small, voice: PAUSE, visual: 'words', items: ask.endItems ?? [], seconds: 3, tone: 'dark' }] : [])],
   });
 }

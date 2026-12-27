@@ -35,7 +35,7 @@ export function checkFilm(film: Film, brand: Brand): Check[] {
       out.push({ level: 'improve', scene: s.id, text: `"${w}" is hard to prove and may break ad rules. Say something specific instead.` });
   }
   const last = film.scenes.at(-1)!;
-  if (!/\b(book|call|visit|try|start|get|order|message|comment|come|ask|apply|save|see|shop|join|sign|text|find)\b/i.test(`${last.headline} ${last.sub}`))
+  if (!/\b(book|call|visit|try|start|get|order|message|comment|come|ask|apply|save|see|shop|join|sign|text|find|hear|tell|send|talk|bring)\b/i.test(`${last.headline} ${last.sub}`))
     out.push({ level: 'improve', scene: last.id, text: 'End with one clear action, such as book, call or visit.' });
   for (const id of film.brief.formats) {
     const f = format(id);

@@ -105,6 +105,8 @@ export const Film = z.object({
   status: z.enum(['draft', 'ready', 'published']).default('draft'),
   /** The scene-by-scene workflow this film came from, so its parts keep that order. */
   workflow: line(40).default(''),
+  /** The website this ad was bought for. Set when it is made, and it cannot be changed after. */
+  site: line(253).optional(),
 });
 export type Film = z.infer<typeof Film>;
 

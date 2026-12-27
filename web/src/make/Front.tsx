@@ -13,6 +13,7 @@ import { CardStyles, CardView, cardPng, saveAs } from '../pages/Cards.tsx';
 import { ADS } from '../../../src/core/realads.ts';
 import { still, CutDemo, Films, Loop, Quiet, RealAd } from '../Filmed.tsx';
 import { Frame } from '../Preview.tsx';
+import { DESIGN_ADS, DesignWall, NICHE_ADS, NicheWall } from '../Graphic.tsx';
 import { calm, demo, useInfo } from './api.ts';
 import { BudgetSlider, Packages, Plans } from './Budget.tsx';
 import { startFrom, keepDraft, readDraft } from './draft.ts';
@@ -53,11 +54,17 @@ export function FrontPage() {
     <section className="paste" id="website"><div><h2>Have a website? <em>That is enough.</em></h2><p>We build a first ad from your own pictures and words. You check every line before it is made.</p></div>
       <form onSubmit={(e) => { e.preventDefault(); sessionStorage.setItem('site', String(new FormData(e.currentTarget).get('site')).trim()); location.href = '/studio#films/site'; }}><label>Your website<input name="site" required maxLength={500} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="yourbusiness.com" /></label><button className="btn main big">Get my ad</button></form></section>
 
+    <section className="niches-front" id="niches"><header><h2>Pick your kind of business. <em>Start from its video.</em></h2><p>{NICHE_ADS.length} finished edits with moving graphics, music and lettering that suit the work. Swap in your own words, pictures and colors. The names and prices in them are made up.</p></header>
+      <NicheWall href="/studio#films/real" onPick={(ad) => { keep(); sessionStorage.setItem('ad', ad); }} /></section>
+
+    <section className="niches-front" id="designs"><header><h2>{DESIGN_ADS.length} designs. <em>Put any of them on your video.</em></h2><p>Each one changes the paper, the cards and the lettering. They work on filmed ads and on your own talking videos. The names and prices in them are made up.</p></header>
+      <DesignWall href="/studio#films/real" onPick={(ad) => { keep(); sessionStorage.setItem('ad', ad); }} /></section>
+
     <section className="strip finished" id="watch"><header><h2>Ten ads we made. <em>Press play.</em></h2><p>We made these for PlugMySite, the company behind Filmdesk, with stock clips and a script. Most have a made voice. Turn your sound on.</p></header>
       <Films onMake={(ad) => { keep(); sessionStorage.setItem('ad', ad); }} /></section>
 
     <section className="strip" id="ads"><header><h2>Real footage. <em>Your words.</em></h2><p>Each one is a finished edit with sound and a script. Change what it says, swap any shot for your own picture or video, and add your voice.</p></header>
-      <ul>{ADS.map((a) => <li key={a.id}><a href="/studio#films/real" onClick={() => { keep(); sessionStorage.setItem('ad', a.id); }}><Loop id={a.shots.at(-1)!.id} /><b>{a.name}</b><span>{a.use}</span></a></li>)}</ul></section>
+      <ul>{ADS.filter((a) => !a.look && !a.design).map((a) => <li key={a.id}><a href="/studio#films/real" onClick={() => { keep(); sessionStorage.setItem('ad', a.id); }}><Loop id={a.shots.at(-1)!.id} /><b>{a.name}</b><span>{a.use}</span></a></li>)}</ul></section>
 
     <section className="yours" id="yours"><div className="screen"><CutDemo brand={brand} /></div>
       <div className="say"><h2>Or put <em>yourself</em> in it</h2><p>Film on your laptop or phone, or bring a clip you have. The studio turns it into something people watch to the end.</p>

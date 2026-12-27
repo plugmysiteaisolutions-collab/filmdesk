@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
-import { checkSite, fetchPicture, pictureType, SiteError } from '../core/sitecheck.ts';
+import { sale } from './ticket.ts';
+import { checkSite, studySite, fetchPicture, pictureType, SiteError } from '../core/sitecheck.ts';
 import { codeEnds, readPass } from './access.ts';
 import { suggest } from './suggest.ts';
 import { research } from './research.ts';
@@ -34,9 +35,9 @@ export async function lead(data: unknown, send: typeof fetch = fetch): Promise<A
     return { status: 200, body: { code } };
   } catch (e) { console.error('The inbox could not be reached:', (e as Error).name); return no(502, 'Your request did not go through. Please try again in a few minutes.'); }
 }
-export async function site(url: string): Promise<Answer> {
+export async function site(url: string, deep = false): Promise<Answer> {
   if (!url || url.length > 500) return no(400, 'Type the address of a website.');
-  try { const { text: words, ...r } = await checkSite(url); return { status: 200, body: { ...r, text: words.slice(0, 8000) } }; } catch (e) { return no(422, e instanceof Error ? e.message : 'We could not read that site.'); }
+  try { const { text: words, ...r } = await (deep ? studySite(url) : checkSite(url)); return { status: 200, body: { ...r, text: words.slice(0, 8000) } }; } catch (e) { return no(422, e instanceof Error ? e.message : 'We could not read that site.'); }
 }
 
 /** What it costs after the trial and where to pay, from the site's settings. Nothing is shown until they are set. */
@@ -44,7 +45,7 @@ export function plan(env: Record<string, string | undefined> = process.env): Ans
   const payUrl = env.STUDIO_PAY_URL ?? '';
   // The studio asks people to sign in only once both the address and the secret that checks their passes are set.
   const signin = env.STUDIO_SIGNIN_URL ?? '';
-  return { status: 200, body: { price: (env.STUDIO_PRICE ?? '').slice(0, 80), payUrl: payUrl.startsWith('https://') ? payUrl : '', signin: /^(https:\/\/|http:\/\/localhost[:/])/.test(signin) && (env.ACCESS_SECRET ?? '').length >= 24 ? signin : '' } };
+  return { status: 200, body: { ad: sale(env), price: (env.STUDIO_PRICE ?? '').slice(0, 80), payUrl: payUrl.startsWith('https://') ? payUrl : '', signin: /^(https:\/\/|http:\/\/localhost[:/])/.test(signin) && (env.ACCESS_SECRET ?? '').length >= 24 ? signin : '' } };
 }
 export function unlock(data: unknown, secret = process.env.ACCESS_SECRET ?? ''): Answer {
   const pass = z.object({ pass: z.string().max(700) }).safeParse(data);
@@ -127,7 +128,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return say(at.pathname === '/api/upload' ? await upload(data) : await publish(data));
   }
   if (at.pathname === '/api/plan' && req.method === 'GET') return say(plan());
-  if (at.pathname === '/api/site' && req.method === 'GET') { if (slow.site.over(who)) return say(no(429, 'Please wait a minute and try again.')); return say(await site(at.searchParams.get('url') ?? '')); }
+  if (at.pathname === '/api/site' && req.method === 'GET') { if (slow.site.over(who)) return say(no(429, 'Please wait a minute and try again.')); return say(await site(at.searchParams.get('url') ?? '', at.searchParams.get('deep') === '1')); }
   if (at.pathname === '/api/site-picture' && req.method === 'GET') {
     if (slow.picture.over(who)) return say(no(429, 'Please wait a minute and try again.')); const url = at.searchParams.get('url') ?? ''; if (!url || url.length > 2000) return say(no(400, 'That picture has no address.'));
     try { const b = await fetchPicture(url); res.statusCode = 200; res.setHeader('content-type', pictureType(b)); res.setHeader('cache-control', 'no-store'); res.setHeader('x-content-type-options', 'nosniff'); res.setHeader('content-security-policy', "default-src 'none'"); return void res.end(b); } catch (e) { return say(no(422, e instanceof SiteError ? e.message : 'We could not load that picture.')); }

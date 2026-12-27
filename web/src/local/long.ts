@@ -1,5 +1,6 @@
+import type { Seen as Height } from '../../../src/core/talk.ts';
 import { ALL_FORMATS, AudioBufferSink, BlobSource, BufferTarget, CanvasSink, Conversion, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output } from 'mediabunny';
-import { settle, type Word } from '../../../src/core/cuts.ts';
+import { sentenced, settle, type Word } from '../../../src/core/cuts.ts';
 import { edge, follow, lookAt, type Seen, type Step } from '../../../src/core/follow.ts';
 import { splits } from '../../../src/core/moments.ts';
 import type { Spoken } from '../../../src/core/voice.ts';
@@ -51,11 +52,11 @@ export async function listen(long: Long, language: string, told: (note: string, 
       const done = cuts[i + 1]! / rate, first = cuts[1]! / rate; if (!began) began = performance.now();
       told('Listening to your video', done, i ? ((performance.now() - began) / 1000 / (done - first)) * (long.total - done) : undefined);
     }
-    return out;
+    return sentenced(out);
   } finally { h.end(); }
 }
 
-type Faces = { detectAllFaces: (c: HTMLCanvasElement, o: unknown) => Promise<{ box: { x: number; width: number }; score: number }[]>; options: unknown };
+type Faces = { detectAllFaces: (c: HTMLCanvasElement, o: unknown) => Promise<{ box: { x: number; y: number; width: number; height: number }; score: number }[]>; options: unknown };
 let faces: Promise<Faces> | undefined;
 const watcher = () => (faces ??= import('@vladmandic/face-api').then(async (f) => { await f.nets.tinyFaceDetector.loadFromUri('/faces'); return { detectAllFaces: (c, o) => f.detectAllFaces(c, o as InstanceType<typeof f.TinyFaceDetectorOptions>).run(), options: new f.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 }) } as Faces; }));
 /** The moment between two others where the picture changes most. */
@@ -64,20 +65,21 @@ async function cutNear(track: NonNullable<Awaited<ReturnType<Input['getPrimaryVi
   for await (const shot of new CanvasSink(track, { width: 160, poolSize: 2 }).canvasesAtTimestamps(times)) { const t = times[k++]!; if (!shot) continue; c.drawImage(shot.canvas as HTMLCanvasElement, 0, 0, 32, 18); const d = c.getImageData(0, 0, 32, 18).data; if (last) { let n = 0; for (let i = 0; i < d.length; i++) n += Math.abs(d[i]! - last[i]!); if (n > most) { most = n; at = t; } } last = d; }
   return at;
 }
-/** Where the person is through one part, so the tall picture can follow them. Runs on this computer. Nobody is recognized, only found. */
-export async function findSpeaker(long: Long, from: number, to: number, stop: AbortSignal): Promise<Step[]> {
-  const f = await watcher().catch((e: unknown) => { console.error(e); faces = undefined; return null; }); if (!f) return [];
-  const input = open(long.file), every = Math.max(0.5, (to - from) / 120), times = Array.from({ length: Math.floor((to - from) / every) }, (_, i) => from + i * every), seen: Seen[] = [];
+/** Where the person is through one part, so the tall picture can follow them, and how high their face is, so nothing covers it. Runs on this computer. Nobody is recognized, only found. */
+export async function findSpeaker(long: Long, from: number, to: number, stop: AbortSignal): Promise<{ steps: Step[]; faces: Height[] }> {
+  const f = await watcher().catch((e: unknown) => { console.error(e); faces = undefined; return null; }); if (!f) return { steps: [], faces: [] };
+  const input = open(long.file), every = Math.max(0.5, (to - from) / 120), times = Array.from({ length: Math.floor((to - from) / every) }, (_, i) => from + i * every), seen: Seen[] = [], high: Height[] = [];
   try {
     const track = (await input.getPrimaryVideoTrack())!; let k = 0;
     for await (const shot of new CanvasSink(track, { width: Math.min(720, long.w), poolSize: 2 }).canvasesAtTimestamps(times)) {
       stop.throwIfAborted(); const at = times[k++]! - from; if (!shot) continue; const c = shot.canvas as HTMLCanvasElement;
-      seen.push({ at, faces: (await f.detectAllFaces(c, f.options)).map((d) => ({ x: (d.box.x + d.box.width / 2) / c.width, w: d.box.width / c.width })) });
+      const found = await f.detectAllFaces(c, f.options), main = [...found].sort((a, b) => b.box.width - a.box.width)[0]; if (main) high.push({ at, top: Math.max(0, main.box.y / c.height), bottom: Math.min(1, (main.box.y + main.box.height) / c.height) });
+      seen.push({ at, faces: found.map((d) => ({ x: (d.box.x + d.box.width / 2) / c.width, w: d.box.width / c.width })) });
     }
     const steps = follow(seen);
     // A camera cut happens somewhere between two looks. This finds the frame, so nobody is off screen for a moment.
     for (const s of steps) if (!s.over && s.at) s.at = await cutNear(track, from + s.at - every, from + s.at).catch(() => from + s.at) - from;
-    return steps;
+    return { steps, faces: high.length < Math.max(1, seen.length * 0.2) ? [] : high };
   } finally { input.dispose(); }
 }
 

@@ -1,7 +1,17 @@
-import { HOLD, SAID } from '../core/cuts.ts';
+import { beatOf, momentOf, struck, zoomAt } from '../core/dna.ts';
+import { insertOf } from '../core/inserts.ts';
+import { BEAT_CSS, BEAT_SIZE, poseBeats } from './beats.ts';
+import { DEPTH_CSS, depthHtml, fitDepth, poseDepth } from './depth.ts';
+import { readCard } from '../core/graphics.ts';
+import { GRAPHIC_CSS, graphicHtml, poseGraphics } from './graphics.ts';
+import { HOLD, MARK, SAID } from '../core/cuts.ts';
 import { type Format, seat } from '../core/formats.ts';
 import type { Brand, Scene } from '../core/schema.ts';
 import { style as styleOf } from '../core/styles.ts';
+import { cropOf, insertHtml, poseInserts } from './inserts.ts';
+import { blend, contrast, FONT, lum, on, palette, rgb, WIDTH } from './look.ts';
+
+export { blend, contrast, palette } from './look.ts';
 
 /**
  * Draws a scene as plain HTML at the format's real pixel size. The app's preview, the motion renderer and the
@@ -9,24 +19,8 @@ import { style as styleOf } from '../core/styles.ts';
  */
 export type Src = (assetId: string) => string;
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const rgb = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
-const lum = (h: string) => { const [r, g, b] = rgb(h).map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
-export const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
-export const blend = (a: string, b: string, k: number) => { const y = rgb(b); return `#${rgb(a).map((v, i) => Math.round(v + (y[i]! - v) * k).toString(16).padStart(2, '0')).join('')}`; };
-const on = (bg: string, c: Brand['colors']) => (contrast(bg, '#ffffff') >= contrast(bg, c.ink) ? '#ffffff' : c.ink);
 
-export function palette(brand: Brand, tone: Scene['tone']) {
-  // Typed line and assemble are light, apart from their color title cards.
-  if (tone === 'dark' && (brand.style === 'typed' || brand.style === 'assemble')) tone = 'light';
-  // Terminal and glow stay dark, even on their color scenes.
-  if (tone === 'bold' && (brand.style === 'terminal' || brand.style === 'glow')) tone = 'dark';
-  if (brand.style?.startsWith('loop')) tone = 'dark';
-  const c = brand.colors, bg = tone === 'light' ? c.paper : tone === 'bold' ? c.accent : lum(c.primary) < 0.18 ? blend(c.primary, '#000000', 0.35) : c.ink;
-  const text = on(bg, c), mark = [c.accent, c.primary, blend(c.accent, '#ffffff', 0.45), blend(c.primary, '#000000', 0.5)].find((x) => contrast(x, bg) >= 3 && contrast(x, text) >= 1.25) ?? text;
-  return { bg, text, mark, dark: contrast(bg, '#ffffff') > 4.5, soft: text === '#ffffff' ? 'rgba(255,255,255,.82)' : blend(text, bg, 0.22) };
-}
 
-const FONT: Record<Brand['font'], string> = { outfit: "800 1em 'Outfit'", anton: "400 1em 'Anton'", montserrat: "800 1em 'Montserrat'", inter: "700 1em 'Inter'", instrument: "400 1em 'Instrument Serif'", jetbrains: "700 1em 'JetBrains Mono'", space: "700 1em 'Space Grotesk'", sora: "800 1em 'Sora'", bricolage: "800 1em 'Bricolage Grotesque'", spacemono: "700 1em 'Space Mono'" };
 const lines = (color: string, gap: number) => `repeating-linear-gradient(0deg,${color} 0 2px,transparent 2px ${gap}px),repeating-linear-gradient(90deg,${color} 0 2px,transparent 2px ${gap}px)`;
 const grain = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E")`;
 /** Texture and type treatment for each style. Sizes are in format pixels. */
@@ -40,7 +34,7 @@ const STYLE_CSS = `
 .s-collage .fx-l{background:${grain};opacity:.2;mix-blend-mode:multiply}.s-collage .hl [data-hl]{color:#22201c!important;background:linear-gradient(transparent 52%,#ffd23f 52% 92%,transparent 92%)}.s-collage .sb{font-family:'Caveat',cursive;font-weight:700;font-size:1.3em;transform:rotate(-2deg)}
 .s-retro .fx-l{transform:none!important;border:14px solid #14213d;border-top-width:76px;background:radial-gradient(circle at 48px -38px,#ff8fab 0 17px,transparent 18px),radial-gradient(circle at 100px -38px,#ffd166 0 17px,transparent 18px),radial-gradient(circle at 152px -38px,#8ee3c8 0 17px,transparent 18px);background-origin:padding-box;background-clip:border-box}.s-retro .hl{letter-spacing:-.04em;font-size:.86em}
 .s-captions .hl{font-weight:900}.s-captions .hl .w span,.s-captions .sb{background:#101010;color:#fff;padding:4px 18px;border-radius:14px}.s-captions .hl [data-hl]{color:#ffd400!important}.s-captions .hl{line-height:1.3!important}.s-captions .sb{align-self:flex-start;font-weight:700}
-.on-clip .hl .w{overflow:visible}.on-clip .hl [data-hl]{color:var(--a)!important}
+.on-clip .hl .w{overflow:visible}.on-clip .sb{margin-top:.55em}.on-clip .hl:empty{display:none}.on-color .tx{align-items:center;text-align:center;padding-top:9%;justify-content:flex-start!important}.on-clip .hl [data-hl]{color:var(--a)!important}
 .on-clip.s-captions-bold .tx,.on-clip.s-captions-marker .tx,.on-clip.s-captions-box .tx,.on-clip.s-captions-glow .tx{align-items:center;text-align:center}
 .s-captions-bold .hl{text-transform:uppercase;letter-spacing:.005em;line-height:1.08!important}.on-clip.s-captions-bold .hl{-webkit-text-stroke:.13em #0b0b0b;paint-order:stroke fill;filter:drop-shadow(0 .05em .08em rgba(0,0,0,.5))}
 .on-clip.s-captions-marker .hl{line-height:1.22!important;text-shadow:0 .03em .16em rgba(0,0,0,.75)}.on-clip.s-captions-marker .hl [data-hl]{color:#14120e!important;background:var(--a);border-radius:.12em;padding:0 .14em;text-shadow:none}
@@ -62,7 +56,7 @@ const STYLE_CSS = `
 .s-loop .fx-l{background:radial-gradient(55% 34% at 50% 60%,rgba(255,255,255,.14),transparent 70%),${lines('rgba(255,255,255,.05)', 180)}}.s-loop .tx{align-items:center;text-align:center}.s-loop .sb{align-self:center}
 .s-loop-chapters .hl [data-hl]{color:#170b12!important;background:#ff8a5c;border-radius:.16em;padding:0 .1em}.s-loop-chapters .hl{line-height:1.2!important}
 .s-film .tx{gap:.5em}.s-film .sb{order:-1;letter-spacing:.14em;font-weight:700;text-shadow:0 2px 18px rgba(0,0,0,.45)}.s-film .hl{text-shadow:0 3px 30px rgba(0,0,0,.4)}.s-film.v-words .tx{align-items:center;text-align:center}.s-film.v-words .sb{order:0;margin-top:1em;letter-spacing:0;font-weight:500;text-shadow:none}.s-film.v-words .hl,.s-film.v-demo .hl{text-shadow:none}
-.s-film .mk{align-self:center;height:150px;max-width:60%;object-fit:contain;border-radius:30px;margin-bottom:.6em}
+.s-card .tx{align-items:center;text-align:center}.s-card .sb{align-self:center;margin-top:1em}.s-film .mk,.s-card .mk{align-self:center;height:150px;max-width:60%;object-fit:contain;border-radius:30px;margin-bottom:.6em}
 .s-cinema .hl{letter-spacing:-.015em;line-height:1!important}.s-cinema-clean .hl{letter-spacing:-.025em;line-height:1.12!important}.s-cinema-poster .hl{text-transform:uppercase;letter-spacing:0;line-height:1.02!important}
 .st .demo{position:absolute;border-radius:26px;overflow:hidden;background:#eef0f3;box-shadow:0 30px 80px rgba(0,0,0,.35);border:2px solid rgba(127,127,127,.35)}.st .demo .chrome{display:flex;gap:14px;align-items:center;padding:0 24px;background:#e2e5ea}.st .demo .chrome i{width:16px;height:16px;border-radius:99px;background:#b9bec7}
 .st .demo .view{position:relative;overflow:hidden}.st .demo .shot{position:absolute;left:0;top:0;width:100%;height:100%}.st .demo .shot>*{display:block;width:100%;height:100%;object-fit:contain}
@@ -70,10 +64,10 @@ const STYLE_CSS = `
 .st .demo .chip{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:#101216;color:#fff;font-size:38px;font-weight:700;padding:14px 30px;border-radius:99px;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;opacity:0}
 .st[data-anim=build] .hl .w,.st[data-anim=assemble] .hl .w,.st[data-anim=punch] .hl .w,.st[data-anim=pop] .hl .w,.st[data-anim=blur] .hl .w{overflow:visible}
 `;
-export const STAGE_CSS = `.st{position:relative;overflow:hidden;font-family:'Inter',sans-serif;font-weight:500;line-height:1.35}.st *{box-sizing:border-box}.st .bg,.st .bg>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+export const STAGE_CSS = `${DEPTH_CSS}${BEAT_CSS}.st{position:relative;overflow:hidden;font-family:'Inter',sans-serif;font-weight:500;line-height:1.35}.st *{box-sizing:border-box}.st .bg,.st .bg>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.st .bg.face>*{object-position:50% var(--face)}
 .st .hl{margin:0;line-height:1.02;letter-spacing:-.022em;text-wrap:balance}.st .hl .w{display:inline-block;overflow:hidden;vertical-align:top;padding:.04em .05em .16em;margin:-.04em -.05em -.16em}.st .hl .w span{display:inline-block}.st .tx{position:absolute;display:flex;flex-direction:column;gap:.35em}.st .sb{margin:0;line-height:1.25}
 .st .pc{position:absolute;left:0;top:0;transform-origin:50% 50%;transform-style:preserve-3d}.st .art{position:absolute;perspective:2200px}
-.p{position:relative;overflow:hidden;width:100%;height:100%;font-family:'Inter',sans-serif;font-weight:500;line-height:1.35}.p *{box-sizing:border-box}.p h1,.p h2,.p p{margin:0}.p img{width:100%;height:100%;object-fit:cover;display:block}.p .fx{display:flex;justify-content:space-between;gap:20px}.p .col{display:flex;flex-direction:column;height:100%}${STYLE_CSS}`;
+.p{position:relative;overflow:hidden;width:100%;height:100%;font-family:'Inter',sans-serif;font-weight:500;line-height:1.35}.p *{box-sizing:border-box}.p h1,.p h2,.p p{margin:0}.p img{width:100%;height:100%;object-fit:cover;display:block}.p .fx{display:flex;justify-content:space-between;gap:20px}.p .col{display:flex;flex-direction:column;height:100%}${STYLE_CSS}${GRAPHIC_CSS}`;
 
 export type Piece = { name: string; w: number; h: number; html: string; bg: string };
 const ICONS: Array<[RegExp, string]> = [
@@ -90,7 +84,6 @@ const svg = (d: string, size: number, w = 1.7) => `<svg width="${size}" height="
 const icon = (t: string, size: number) => svg(ICONS.find(([re]) => re.test(t))?.[1] ?? 'M5 13l5 5L20 7', size);
 const size = (s: string, steps: Array<[number, number]>, last: number) => steps.find(([n]) => s.length <= n)?.[1] ?? last;
 /** The largest size, up to `px`, at which the longest word of a name stays on one line. */
-const WIDTH: Record<Brand['font'], number> = { outfit: 0.64, anton: 0.5, montserrat: 0.73, inter: 0.66, instrument: 0.5, jetbrains: 0.68, space: 0.68, sora: 0.76, bricolage: 0.68, spacemono: 0.7 };
 export const oneLine = (name: string, font: Brand['font'], room: number, px: number) => Math.min(px, Math.floor(room / Math.max(1, ...name.split(/\s+/).map((w) => [...w].reduce((n, x) => n + WIDTH[font] * (/[WMmw@]/.test(x) ? 1.65 : /[A-Z&]/.test(x) ? 1.2 : 1), 0)))));
 
 /** The faces of the props in a scene, in the brand's own colors. */
@@ -173,18 +166,20 @@ export function zones(f: Pick<Format, 'w' | 'h' | 'safe'>) {
 
 const clean = (s: string) => s.replaceAll('*', '');
 /** Headline words, each wrapped so it can rise into place. */
-function headline(text: string, mark: string, said: string[] = []) {
-  let lit = false; return text.split(/\s+/).filter(Boolean).map((w, i) => { if (w.startsWith('*')) lit = true; const out = `<span class="w"><span data-word${said[i] ? ` data-t="${Number(said[i])}"` : ''}${lit ? ' data-hl' : ''}${lit ? ` style="color:${mark}"` : ''}>${esc(clean(w))}</span></span>`; if (/\*\W*$/.test(w)) lit = false; return out; }).join(' ');
+function headline(text: string, mark: string, said: string[] = [], no: [number, number] | null = null) {
+  let lit = false; return text.split(/\s+/).filter(Boolean).map((w, i) => { if (w.startsWith('*')) lit = true; const out = `<span class="w"${no && i >= no[0] && i < no[1] ? ' data-no' : ''}><span data-word${said[i] ? ` data-t="${Number(said[i])}"` : ''}${lit ? ' data-hl' : ''}${lit ? ` style="color:${mark}"` : ''}>${esc(clean(w))}</span></span>`; if (/\*\W*$/.test(w)) lit = false; return out; }).join(' ');
 }
 /** How large each caption look is. The words change every second or two, so they stay smaller than a headline. */
 const CLIP_SIZE: Record<string, number> = { 'captions-bold': 1.12, 'captions-marker': 0.86, 'captions-box': 0.8, 'captions-clean': 0.66, 'captions-serif': 1.02, 'captions-code': 0.56, 'captions-glow': 0.82, 'captions-tag': 0.72 };
 /** `back` is a rendered 3D frame or footage. Without it, the props are drawn flat. */
 export function sceneHtml(scene: Scene, brand: Brand, f: Pick<Format, 'w' | 'h' | 'safe'>, src: Src, back?: { html: string; shade: boolean; tint?: string }) {
+  const deep = depthHtml(scene, brand, f, src); if (deep) return deep;
   const pal = palette(brand, scene.tone), z = zones(f), only = scene.visual === 'words', media = scene.visual === 'footage' || scene.visual === 'demo', photo = !back && !media ? scene.photo : '', film = !!photo || (back?.shade ?? scene.visual === 'footage');
+  const cards = scene.visual === 'footage' || scene.visual === 'words' ? insertHtml(scene, brand, f, src) : null;
   const x = styleOf(brand.style), cinema = x.id.startsWith('cinema'), caps = x.id.startsWith('captions-'), low = film && (cinema || caps || x.id === 'captions');
   const text = film ? '#ffffff' : pal.text, mark = film ? ([brand.colors.accent, blend(brand.colors.accent, '#ffffff', 0.5)].find((x) => contrast(x, '#1a1a1a') >= 6) ?? '#ffffff') : pal.mark;
   const box = low ? { x: f.w * f.safe.left, y: f.h * 0.56, w: f.w * (1 - f.safe.left - f.safe.right), h: f.h * (1 - f.safe.bottom - 0.56) } : only ? { x: z.text.x, y: f.h * f.safe.top, w: f.w * (1 - f.safe.left - f.safe.right), h: f.h * (1 - f.safe.top - f.safe.bottom) } : z.text;
-  let art = '';
+  let art = ''; const carded = only && scene.items.includes(MARK);
   const demo = scene.visual === 'demo';
   if (demo) {
     const steps = scene.items.flatMap((i) => { const m = /^\s*([\d.]+)\s+([\d.]+)\s*(?:\|(.*))?$/.exec(i); return m ? [[Math.min(100, Number(m[1])) / 100, Math.min(100, Number(m[2])) / 100, (m[3] ?? '').trim()]] : []; });
@@ -201,9 +196,12 @@ export function sceneHtml(scene: Scene, brand: Brand, f: Pick<Format, 'w' | 'h' 
   // Props sit on top of a photo, so it is dimmed all over. Words alone only need the top kept dark.
   const veil = photo && !only ? '<div style="background:rgba(0,0,0,.55)"></div>' : photo && only ? '<div style="background:rgba(0,0,0,.5)"></div>' : low && (cinema || x.id === 'captions-clean' || x.id === 'captions-serif' || x.id === 'captions-glow') ? (scene.headline || scene.sub ? '<div style="background:linear-gradient(transparent 42%,rgba(0,0,0,.34) 62%,rgba(0,0,0,.58))"></div>' : '') : film && !low ? `<div style="background:${z.wide ? 'linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.5) 42%,transparent 66%)' : 'linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.5) 34%,transparent 52%)'}"></div>` : '';
   const tint = back?.tint && !demo ? `<div style="background:${z.wide ? `linear-gradient(90deg,${back.tint}f2 26%,${back.tint}99 42%,${back.tint}00 50%)` : `linear-gradient(${back.tint}f2 ${(z.text.y + z.text.h * 0.6) / f.h * 100}%,${back.tint}00 ${(z.text.y + z.text.h * 1.35) / f.h * 100}%)`}"></div>` : '';
-  const base = Math.min(f.w, f.h) / 1080;
-  return `<div class="st s-${x.id}${x.id.startsWith('loop-') ? ' s-loop' : ''}${cinema ? ` s-film v-${scene.visual}` : ''}${caps && low ? ' on-clip' : ''} t-${scene.tone}" data-anim="${x.anim}"${scene.visual === 'footage' ? ' data-clip' : ''} style="width:${f.w}px;height:${f.h}px;background:${pal.bg}${caps ? `;--a:${mark}` : ''}"><div class="bg"${scene.items[0] === HOLD && media ? '' : ' data-push'}>${demo ? '' : back?.html ?? (behind || own)}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${art}
-<div class="tx" data-fit style="left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;justify-content:${low ? 'flex-end' : z.wide || only ? 'center' : 'flex-start'};color:${text}">${cinema && only && brand.logo ? `<img class="mk" style="height:${150 * base}px" src="${esc(src(brand.logo))}" alt="">` : ''}<h2 class="hl" data-size="${(only ? 150 : z.wide ? 104 : 112) * base * (x.id === 'bigtype' ? 1.5 : x.id === 'editorial' ? 1.16 : x.id === 'typed' || x.id === 'assemble' ? 1.3 : x.id === 'cinema' ? 1.3 : x.id === 'cinema-clean' ? 0.75 : x.id === 'cinema-poster' ? 1.45 : caps && low ? CLIP_SIZE[x.id] ?? 1 : 1)}" style="font:${FONT[brand.font]};font-size:${(only ? 150 : 104) * base}px;line-height:1.02">${headline(scene.headline, mark, scene.items.find((i) => i.startsWith(SAID))?.slice(SAID.length).split(' '))}</h2>${scene.sub ? `<p class="sb" data-sub style="font-size:${(cinema && film ? 36 : 44) * base}px;${only && scene.role === 'Review' ? `margin-top:${44 * base}px;` : ''}color:${film ? '#fff' : pal.soft}">${esc(clean(scene.sub))}</p>` : ''}</div></div>`;
+  const beat = low && scene.visual === 'footage' && scene.headline && !insertOf(scene.items) ? beatOf(scene.items) : null;
+  const base = Math.min(f.w, f.h) / 1080, card = scene.visual === 'footage' && !cards ? readCard(scene.items) : null;
+  if (card) { const top = f.h * Math.max(f.safe.top, 0.1); art += graphicHtml(card, { esc, font: FONT[brand.font], accent: mark, frame: contrast(brand.colors.primary, '#ffffff') >= 7 ? brand.colors.primary : blend(brand.colors.primary, '#000000', 0.6), pic: src, pics: scene.assets.slice(1), f, base, zone: z.wide ? { x: f.w * 0.52, y: top, w: f.w * 0.42, h: f.h * 0.8 } : { x: f.w * 0.06, y: scene.headline ? top : f.h * 0.34, w: f.w * 0.88, h: scene.headline ? f.h * 0.54 - top : f.h * (0.66 - Math.max(0, f.safe.bottom - 0.2)) } }); }
+  const moment = scene.visual === 'footage' && scene.items[0] === HOLD && !cards?.paper && !insertOf(scene.items) ? momentOf(scene) : null;
+  return `<div class="st s-${x.id}${x.id.startsWith('loop-') ? ' s-loop' : ''}${cinema ? ` s-film v-${scene.visual}` : ''}${caps && low ? ' on-clip' : ''}${carded ? ' s-card' : ''}${beat ? ` bt bt-${beat.role}` : ''}${card?.kind === 'window' && !z.wide ? ' on-color' : ''} t-${scene.tone}" data-anim="${x.anim}"${scene.visual === 'footage' && !cards?.paper ? ' data-clip' : ''} style="width:${f.w}px;height:${f.h}px;background:${pal.bg}${caps || beat ? `;--a:${mark}` : ''}"><div class="bg${cards ? ' face' : ''}"${cards ? ` style="--face:${(cropOf(scene.items, cards.picture) * 100).toFixed(1)}%;inset:auto;left:${cards.picture.x}px;top:${cards.picture.y}px;width:${cards.picture.w}px;height:${cards.picture.h}px${cards.zoom > 1 ? `;scale:${cards.zoom}` : ''}"` : ''}${moment ? ` data-near="${moment.at},${moment.nearer}"` : scene.items[0] === HOLD && media ? '' : ' data-push'}>${demo ? '' : back?.html ?? (behind || own)}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${cards?.html ?? ''}${art}
+<div class="tx" data-fit style="${cards && !cards.words ? 'display:none;' : ''}left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;justify-content:${low ? 'flex-end' : z.wide || only ? 'center' : 'flex-start'};color:${text}">${(cinema || carded) && only && brand.logo ? `<img class="mk" style="height:${150 * base}px" src="${esc(src(brand.logo))}" alt="">` : ''}${beat?.role === 'steps' && beat.n ? `<b class="bn" style="font-size:${64 * base}px">${beat.n}</b>` : ''}<h2 class="hl" data-size="${(only ? 150 : z.wide ? 104 : 112) * base * (x.id === 'bigtype' ? 1.5 : x.id === 'editorial' ? 1.16 : x.id === 'typed' || x.id === 'assemble' ? 1.3 : x.id === 'cinema' ? 1.3 : x.id === 'cinema-clean' ? 0.75 : x.id === 'cinema-poster' ? 1.45 : caps && low ? (CLIP_SIZE[x.id] ?? 1) * (card?.kind === 'window' ? 1.25 : 1) * (beat ? BEAT_SIZE[beat.role] : 1) : beat ? BEAT_SIZE[beat.role] : 1)}" style="font:${FONT[brand.font]};font-size:${(only ? 150 : 104) * base}px;line-height:1.02">${headline(scene.headline, mark, scene.items.find((i) => i.startsWith(SAID))?.slice(SAID.length).split(' '), beat?.role === 'contrast' ? struck(scene.headline) : null)}</h2>${scene.sub ? `<p class="sb" data-sub style="font-size:${(cinema && film ? 36 : 44) * base}px;${only && scene.role === 'Review' ? `margin-top:${44 * base}px;` : ''}color:${film ? '#fff' : pal.soft}">${esc(clean(scene.sub))}</p>` : ''}</div></div>`;
 }
 
 /** Shows a tall picture whole in a wide frame, over a soft copy of itself, and keeps the words beside it. `data-clip="w,h"` is a clip whose frames are already placed. */
@@ -220,17 +218,18 @@ function place(st: HTMLElement) {
 }
 /** Shrinks the words until they fit the safe area. Runs in the page after the fonts load. */
 export function fitText(root: ParentNode) {
-  root.querySelectorAll<HTMLElement>('[data-clip]').forEach(place);
+  root.querySelectorAll<HTMLElement>('[data-clip]').forEach(place); fitDepth(root);
   for (const box of root.querySelectorAll<HTMLElement>('[data-fit]')) {
-    const h = box.querySelector<HTMLElement>('.hl'), sub = box.querySelector<HTMLElement>('.sb'), logo = box.querySelector<HTMLElement>('.mk'); if (!h) continue;
+    const h = box.querySelector<HTMLElement>('.hl'), sub = box.querySelector<HTMLElement>('.sb'), logo = box.querySelector<HTMLElement>('.mk'), count = box.querySelector<HTMLElement>('.bn'); if (!h) continue;
     let px = Number(h.dataset.size); const least = px * 0.42;
-    const over = () => h.offsetHeight + (sub ? sub.offsetHeight + px * 0.35 : 0) + (logo ? logo.offsetHeight * 1.5 : 0) > box.clientHeight || h.scrollWidth > box.clientWidth + 1;
+    const over = () => h.offsetHeight + (sub ? sub.offsetHeight + px * 0.35 : 0) + (logo ? logo.offsetHeight * 1.5 : 0) + (count ? count.offsetHeight * 1.3 : 0) > box.clientHeight || h.scrollWidth > box.clientWidth + 1;
     h.style.fontSize = `${px}px`; while (px > least && over()) h.style.fontSize = `${(px *= 0.95)}px`;
   }
 }
 /** Puts every moving part where it belongs `t` seconds into a scene that lasts `total` seconds. */
 export function pose(root: ParentNode, t: number, total: number) {
   const cl = (x: number) => Math.max(0, Math.min(1, x)), out = (x: number) => 1 - (1 - cl(x)) ** 4, back = (x: number) => { const y = cl(x) - 1; return 1 + 2.2 * y ** 3 + 1.2 * y ** 2; };
+  if (root.querySelector('[data-depth]')) return poseDepth(root, t, total);
   const anim = root.querySelector<HTMLElement>('.st')?.dataset.anim ?? 'rise';
   root.querySelectorAll<HTMLElement>('[data-word]').forEach((w, i) => {
     // A word that was really said comes up as it is said, a blink early.
@@ -271,7 +270,7 @@ export function pose(root: ParentNode, t: number, total: number) {
     const boxes = [...root.querySelectorAll<HTMLElement>('.hl .w')], tx = root.querySelector<HTMLElement>('.tx');
     if (tx && boxes.length > 1 && boxes.length <= 8 && !root.querySelector('.pc') && !root.querySelector('[data-push] img,[data-push] video')) {
       const said = boxes.map((b) => (b.firstElementChild as HTMLElement).dataset.t), heard = said.every((x) => x !== undefined), each = Math.min(0.42, (total * 0.6) / boxes.length), n = heard ? Math.max(0, said.findLastIndex((x) => Number(x) <= t + 0.05)) : Math.floor(t / each), since = heard ? t + 0.05 - Number(said[n]) : t - n * each, solo = heard || n < boxes.length;
-      tx.style.alignItems = solo ? 'center' : '';
+      tx.style.alignItems = solo ? 'center' : ''; if (solo) tx.querySelectorAll<HTMLElement>('[data-sub]').forEach((s) => { s.style.opacity = '0'; });
       boxes.forEach((b, i) => {
         b.style.display = !solo || i === n ? '' : 'none'; const word = b.firstElementChild as HTMLElement;
         if (solo && i === n) { const fit = Math.min(2.4, (tx.clientWidth * 0.96) / Math.max(1, b.offsetWidth)), k = out(since / 0.16); word.style.opacity = '1'; word.style.transform = `scale(${fit * (1.35 - 0.35 * k)}) rotate(${i % 2 ? 2 : -2}deg)`; }
@@ -279,6 +278,10 @@ export function pose(root: ParentNode, t: number, total: number) {
       });
     }
   }
+  poseGraphics(root, t, total);
+  poseInserts(root, t, total);
+  poseBeats(root, t);
+  root.querySelectorAll<HTMLElement>('[data-near]').forEach((b) => { const [at, nearer] = b.dataset.near!.split(',').map(Number); b.style.transformOrigin = '50% 36%'; b.style.transform = `scale(${zoomAt({ at: at!, nearer: nearer! }, t)})`; });
   // Nothing sits still: the line keeps growing and the texture keeps drifting.
   const along = cl(t / total);
   root.querySelectorAll<HTMLElement>('.hl').forEach((h) => { const mid = getComputedStyle(h).textAlign === 'center'; h.style.transform = `scale(${1 + (mid ? 0.07 : 0.03) * along})`; h.style.transformOrigin = mid ? '50% 50%' : '0 50%'; });

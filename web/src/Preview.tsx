@@ -16,11 +16,14 @@ export const Frame = memo(function Frame({ scene, brand, format, at, assets, lab
   const clip = (scene.visual === 'footage' || scene.visual === 'demo') && (assets as (Asset & { id: string })[] | undefined)?.find((a) => a.id === scene.assets[0] && a.type.startsWith('video/'));
   const html = useMemo(() => sceneHtml(scene, brand, format, src, clip ? { html: `<video src="${src(clip.id)}#t=${scene.from ?? 0}"${posterOf(src(clip.id))} muted playsinline autoplay loop></video>`, shade: true } : undefined), [scene, brand, format, clip, src]);
   useLayoutEffect(() => { const el = box.current!; const o = new ResizeObserver(() => setW(el.clientWidth)); o.observe(el); setW(el.clientWidth); return () => o.disconnect(); }, []);
-  useLayoutEffect(() => { const el = inner.current!; el.innerHTML = html; fitText(el); let live = true; void document.fonts.ready.then(() => { if (live) fitText(el); }); return () => { live = false; }; }, [html]);
+  useLayoutEffect(() => { const el = inner.current!; el.innerHTML = html;
+    // A print on the picture shows a still. Our own clips have one, and someone's own video shows its first frame.
+    el.querySelectorAll<HTMLImageElement>('img[data-pic]').forEach((m) => { const id = m.dataset.pic!, url = src(id); if (url.startsWith('/real/')) m.src = url.replace(/mp4$/, 'jpg'); else if ((assets as (Asset & { id: string })[] | undefined)?.find((a) => a.id === id)?.type.startsWith('video/')) { const v = document.createElement('video'); v.src = `${url}#t=0.5`; v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.style.cssText = m.style.cssText; m.replaceWith(v); } });
+    fitText(el); let live = true; void document.fonts.ready.then(() => { if (live) fitText(el); }); return () => { live = false; }; }, [html]);
   useLayoutEffect(() => {
     const el = inner.current!, draw = () => pose(el, at ?? scene.seconds, scene.seconds), arrived = () => { fitText(el); draw(); }; draw();
     // A demo is measured from its picture, and a tall clip moves the words, so draw again once it has arrived.
-    const media = [...el.querySelectorAll('.shot img, .shot video, .bg img, .bg video')]; media.forEach((m) => { m.addEventListener('load', arrived); m.addEventListener('loadedmetadata', arrived); });
+    const media = [...el.querySelectorAll('.shot img, .shot video, .bg img, .bg video, .dp img')]; media.forEach((m) => { m.addEventListener('load', arrived); m.addEventListener('loadedmetadata', arrived); });
     return () => media.forEach((m) => { m.removeEventListener('load', arrived); m.removeEventListener('loadedmetadata', arrived); });
   }, [html, at, scene.seconds]);
   useEffect(() => {

@@ -44,8 +44,8 @@ describe('Real footage ads', () => {
     expect(film.scenes[0]!.assets).toEqual(['mine']); expect(film.scenes[0]!.items).toEqual([]); expect(film.scenes[1]!.items).toEqual(['sound: ringing']);
   });
   it('gives every concept its own music, and holds it back where the joke needs quiet', () => {
-    for (const a of ADS.filter((x) => x.mood)) {
-      const film = ad(a.scripts[0]!, 'cinema', a.id), { left, rate } = filmScore(film.scenes, turnOf('cinema', film.scenes)!); expect(film.scenes[0]!.items, a.id).toContain(`music: ${a.mood}`); expect(left.every(Number.isFinite), a.id).toBe(true); expect(VOICE_IDS, a.id).toContain(a.narrator);
+    for (const a of ADS.filter((x) => x.mood && !x.design)) {
+      const film = ad(a.scripts[0]!, 'cinema', a.id), { left, rate } = filmScore(film.scenes, turnOf('cinema', film.scenes)!); expect(film.scenes[0]!.items, a.id).toContain(`music: ${a.mood}`); expect(left.every(Number.isFinite), a.id).toBe(true); if (a.narrator || !a.look) expect(VOICE_IDS, a.id).toContain(a.narrator);
       let at = 0; for (const s of film.scenes) { if (s.items.includes('music: stop') && !s.items.some((x) => x.startsWith('sound'))) expect(left.slice((at + 0.1) * rate, (at + s.seconds - 0.1) * rate).reduce((m, v) => Math.max(m, Math.abs(v)), 0), `${a.id} ${s.id}`).toBeLessThan(0.001); at += s.seconds; }
     }
   }, 60_000);

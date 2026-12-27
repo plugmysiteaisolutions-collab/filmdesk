@@ -10,3 +10,5 @@
 :where(.player) .bar input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(to right,var(--fill) var(--at),var(--line) var(--at))}
 :where(.player) .bar input[type=range]::-webkit-slider-thumb{appearance:none;width:24px;height:24px;margin-top:-8px;border-radius:50%;border:3px solid #fff;background:var(--fill);box-shadow:0 1px 4px #0006}
 :where(.player) .bar input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;border:3px solid #fff;background:var(--fill);box-shadow:0 1px 4px #0006}
+/* An ad that is not paid for can be watched, but not copied off the screen and used. */
+.unpaid .frame::after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='190' height='120'%3E%3Ctext x='95' y='66' text-anchor='middle' transform='rotate(-24 95 60)' font-family='sans-serif' font-weight='700' font-size='19' fill='white' fill-opacity='.62' stroke='black' stroke-opacity='.45' stroke-width='.7'%3EFilmdesk preview%3C/text%3E%3C/svg%3E") center/190px 120px}
