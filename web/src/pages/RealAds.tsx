@@ -9,7 +9,7 @@ import { type Asset, type Brand, call, type Film, file, go, type Reviewed, type 
 import { CLIPS, clipUrl } from '../Filmed.tsx';
 import { MEDIA, readable } from '../photo.ts';
 import { Pictures, Player } from '../Preview.tsx';
-import { VoicePicker } from '../Voice.tsx';
+import { type Stage, VoicePicker } from '../Voice.tsx';
 import { Button, Page, Pick, Problem, Waiting } from '../ui.tsx';
 
 const clipOf = (id: string) => clipUrl(id) || file(`/assets/${encodeURIComponent(id)}`), STAND_IN = Object.fromEntries(CLIPS.map((s) => [s.id, s.id]));
@@ -22,7 +22,7 @@ export function RealAdsPage() {
 }
 
 function Maker({ brand, ready }: { brand: Brand; ready: boolean }) {
-  const [adId, setAd] = useState(() => adOf(sessionStorage.getItem('ad') ?? '').id), ad = adOf(adId), first = ad.scripts[0]!, [id, setId] = useState(first.id), [lines, setLines] = useState<Line[]>(() => linesFor(first, brand)), [end, setEnd] = useState<Line>(() => endLine(first, brand)), [say, setSay] = useState<string[]>(() => sayFor(first, linesFor(first, brand), endLine(first, brand), brand)), [narrator, setNarrator] = useState(ad.narrator ?? ''), [voicing, setVoicing] = useState(!!ad.narrator), [stage, setStage] = useState<{ scenes?: Film['scenes']; run: number }>({ run: 0 }), [style, setStyle] = useState(LETTERING[0]!.id), [at, setAt] = useState(0), [product, setProduct] = useState<{ asset: Saved<Asset>; text: string }>(), [mine, setMine] = useState<Record<string, Saved<Asset>>>({}), { busy, error, run } = useAction();
+  const [adId, setAd] = useState(() => adOf(sessionStorage.getItem('ad') ?? '').id), ad = adOf(adId), first = ad.scripts[0]!, [id, setId] = useState(first.id), [lines, setLines] = useState<Line[]>(() => linesFor(first, brand)), [end, setEnd] = useState<Line>(() => endLine(first, brand)), [say, setSay] = useState<string[]>(() => sayFor(first, linesFor(first, brand), endLine(first, brand), brand)), [narrator, setNarrator] = useState(ad.narrator ?? ''), [voicing, setVoicing] = useState(!!ad.narrator), [stage, setStage] = useState<Stage>({ run: 0 }), [style, setStyle] = useState(LETTERING[0]!.id), [at, setAt] = useState(0), [product, setProduct] = useState<{ asset: Saved<Asset>; text: string }>(), [mine, setMine] = useState<Record<string, Saved<Asset>>>({}), { busy, error, run } = useAction();
   const pick = scriptOf(ad, id), film = useMemo(() => realAd({ ad: adId, script: id, lines, end, style, clips: { ...STAND_IN, ...Object.fromEntries(Object.entries(mine).map(([k, a]) => [k, a.id])) }, own: Object.keys(mine), product: product && { asset: product.asset.id, text: product.text }, say, narrator }, brand), [adId, id, lines, end, style, mine, product, say, narrator, brand]), proof = structure(pick.tale).evidence;
   const choose = (next: string, from = ad) => { const s = scriptOf(from, next); setId(s.id); const l = linesFor(s, brand), e = endLine(s, brand); setLines(l); setEnd(e); setSay(sayFor(s, l, e, brand)); setAt(0); };
   /** Another edit keeps the kind of script, when it has one like it. */
@@ -52,7 +52,7 @@ function Maker({ brand, ready }: { brand: Brand; ready: boolean }) {
   return <Page title="Real footage ad" lead="Finished ads, cut from real filmed clips. Pick one, add your own words, pictures, videos and voice, then download it.">
     <ul className="ads" aria-label="Pick an ad">{ADS.map((a) => <li key={a.id}><button type="button" aria-pressed={a.id === adId} onClick={() => swap(a.id)}><img src={clipOf(a.shots.at(-1)!.id).replace(/mp4$/, 'jpg')} alt="" /><span><b>{a.name}</b><small>{a.use}</small></span></button></li>)}</ul>
     <div className="editor real">
-      <section className="left"><Pictures.Provider value={clipOf}><Player key={adId} run={stage.run} film={stage.scenes ? { ...film, scenes: stage.scenes } : film} brand={styled(brand, film)} format={format('reel')} assets={[...CLIPS, ...Object.values(mine), ...(product ? [product.asset] : [])]} scene={at} onScene={setAt} /></Pictures.Provider></section>
+      <section className="left"><Pictures.Provider value={clipOf}><Player key={adId} run={stage.run} sound={stage.sound} locked={stage.locked} film={stage.scenes ? { ...film, scenes: stage.scenes } : film} brand={styled(brand, film)} format={format('reel')} assets={[...CLIPS, ...Object.values(mine), ...(product ? [product.asset] : [])]} scene={at} onScene={setAt} /></Pictures.Provider></section>
       <form className="right" onSubmit={(e) => { e.preventDefault(); void make(); }}>
         <Pick label="Script" options={ad.scripts} value={id} onChange={(x) => choose(x)} />
         <p className="dim">{pick.use} {proof}</p>

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { STYLES, style as styleOf, styled, tighten } from '../../../src/core/styles.ts';
 import { type ApiError, backend, type Asset, type Brand, call, type Film, go, type Home, type Options, type RenderRow, type Reviewed, type Saved, secs, file, useAction, useData } from '../api.ts';
 import { Frame, Player } from '../Preview.tsx';
-import { VoicePicker } from '../Voice.tsx';
+import { type Stage, VoicePicker } from '../Voice.tsx';
 import { ShareLink } from './Shared.tsx';
 import { SceneByScene } from './Scenes.tsx';
 import { type Patch, SceneMedia } from '../Media.tsx';
@@ -17,7 +17,7 @@ const ITEMS: Record<string, string> = { dashboard: 'One floating card per line, 
 
 export function EditorPage({ id, options }: { id: string; options: Options }) {
   const { data: brand } = useData<Brand>('/brand'), { data: home } = useData<Home>('/home'), assets = useData<Saved<Asset>[]>('/assets'), first = useData<Reviewed>(`/films/${id}`);
-  const [r, setR] = useState<Reviewed>(), [at, setAt] = useState(0), [fmt, setFmt] = useState(''), [saved, setSaved] = useState<'saved' | 'saving' | 'error'>('saved'), [ask, setAsk] = useState(''), { busy, error, run } = useAction(), [saveError, setSaveError] = useState(''), [view, setView] = useState<'all' | 'one'>('all'), [stage, setStage] = useState<{ scenes?: Film['scenes']; run: number }>({ run: 0 });
+  const [r, setR] = useState<Reviewed>(), [at, setAt] = useState(0), [fmt, setFmt] = useState(''), [saved, setSaved] = useState<'saved' | 'saving' | 'error'>('saved'), [ask, setAsk] = useState(''), { busy, error, run } = useAction(), [saveError, setSaveError] = useState(''), [view, setView] = useState<'all' | 'one'>('all'), [stage, setStage] = useState<Stage>({ run: 0 });
   useEffect(() => { if (first.data) setR(first.data); }, [first.data]);
   // Saves half a second after the last change, one request at a time, always with the newest version number.
   const version = useRef(0), pending = useRef<Film | null>(null), timer = useRef(0), sending = useRef<Promise<void> | null>(null);
@@ -45,7 +45,7 @@ export function EditorPage({ id, options }: { id: string; options: Options }) {
     <div className="tabs" role="group" aria-label="How to edit"><button type="button" aria-pressed={view === 'all'} onClick={() => setView('all')}>Scene by scene</button><button type="button" aria-pressed={view === 'one'} onClick={() => setView('one')}>Preview and pictures</button></div>
     {view === 'all' && <SceneByScene film={film} brand={brand} look={look} format={format} lib={lib} patch={patch} checks={r.checks} options={options} edit={edit} open={(n) => { setAt(n); setView('one'); scrollTo(0, 0); }} />}
     {view === 'one' && <div className="editor">
-      <section className="left"><Pick label="Shape" options={options.formats.filter((f) => film.brief.formats.includes(f.id))} value={format.id} onChange={setFmt} /><Player run={stage.run} film={stage.scenes ? { ...film, scenes: stage.scenes } : film} brand={look} format={format} assets={assets.data} scene={i} onScene={show} /></section>
+      <section className="left"><Pick label="Shape" options={options.formats.filter((f) => film.brief.formats.includes(f.id))} value={format.id} onChange={setFmt} /><Player run={stage.run} sound={stage.sound} locked={stage.locked} film={stage.scenes ? { ...film, scenes: stage.scenes } : film} brand={look} format={format} assets={assets.data} scene={i} onScene={show} /></section>
       <section className="right"><ol className="strip" aria-label="Scenes">{film.scenes.map((x, n) => { const bad = r.checks.some((c) => c.scene === x.id && c.level === 'fix'); return <li key={x.id}><button type="button" aria-current={n === i || undefined} aria-label={`Scene ${n + 1}: ${x.role}${bad ? ', needs a fix' : ''}`} onClick={() => setAt(n)}><Frame scene={x} brand={look} format={format} /><span>{n + 1}. {x.role}{bad && <i className="dot" />}</span></button></li>; })}</ol>
         {r.checks.filter((c) => c.scene === s.id).map((c, n) => <p key={n} className={`note ${c.level}`}><b>{c.level === 'fix' ? 'Fix: ' : 'Better: '}</b>{c.text}</p>)}
         <div className="grid"><Field label="Words on screen" hint="Put *stars* around the words to highlight."><textarea data-suggest="line" rows={2} maxLength={140} value={s.headline} onChange={(e) => scene(reword(s, e.target.value))} /></Field><Field label="Small text"><textarea rows={2} maxLength={160} value={s.sub} onChange={(e) => scene({ sub: e.target.value })} /></Field></div>
@@ -88,7 +88,7 @@ function Lines({ label, value, onChange }: { label: string; value: string[]; onC
 }
 
 const QUALITY = [{ id: 'storyboard' as const, name: 'Storyboard pictures' }, { id: 'draft' as const, name: 'Draft video, 720p' }, { id: 'final' as const, name: 'Final video, 1080p' }, { id: '4k' as const, name: 'Final video, 4K' }];
-function Make({ id, film, format, has3d, before, blocked, at, pickVoice, stage }: { at: number; pickVoice: (v: string) => void; stage: (s: { scenes?: Film['scenes']; run: number }) => void; id: string; film: Film; format: string; has3d: boolean; before: () => Promise<void>; blocked: number }) {
+function Make({ id, film, format, has3d, before, blocked, at, pickVoice, stage }: { at: number; pickVoice: (v: string) => void; stage: (s: Stage) => void; id: string; film: Film; format: string; has3d: boolean; before: () => Promise<void>; blocked: number }) {
   const { data, load } = useData<RenderRow[]>(`/renders?film=${id}`), [look, setLook] = useState<RenderRow['look']>('motion'), [quality, setQ] = useState<(typeof QUALITY)[number]['id']>('4k'), [music, setMusic] = useState(true), voice = film.narrator, clips = film.scenes.some((s) => s.visual === 'footage' && s.assets.length), [sound, setSound] = useState(!film.narrator && film.scenes.every((s) => s.visual === 'footage')), { busy, error, run } = useAction(), live = data?.some((r) => r.status === 'running' || r.status === 'waiting');
   useEffect(() => { if (has3d) setLook('3d'); }, [has3d]);
   useEffect(() => { if (!live) return; const t = setInterval(() => void load(), 2000); return () => clearInterval(t); }, [live, load]);
