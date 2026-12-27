@@ -34,7 +34,7 @@ class TabRenderer implements Renderer {
   }
 }
 
-const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
+const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', wav: 'audio/wav' };
 const problem = (e: Error): [string, 400 | 404 | 409 | 429 | 500 | 502] => e instanceof z.ZodError ? [e.issues.map((i) => i.message).join('. '), 400] : e instanceof UserError ? [e.message, e.status as 400] : e instanceof AiError ? [e.message, 502] : e instanceof Conflict ? [e.message, 409] : ['Something went wrong. Reload the page and try again.', 500];
 
 /** Only one tab may hold the studio, so two tabs cannot overwrite each other's work. */

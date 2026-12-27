@@ -13,7 +13,7 @@ import { blend, contrast, palette, pieces, sceneHtml, STAGE_CSS, windowBox, zone
 import { flights } from './flights.ts';
 import { turnOf } from './music.ts';
 import { writeScore } from './score.ts';
-import { fitScenes, type Spoken as Line } from '../core/voice.ts';
+import { fitRecording, fitScenes, OWN, phrases, type Talk, talkOf } from '../core/voice.ts';
 
 export type RenderJob = { film: Film; brand: Brand; format: string; look: Look; quality: 'storyboard' | 'draft' | 'final' | '4k'; music: boolean; /** Use the clips' own sound instead of the made music. */ sound?: boolean; /** Which voice reads each scene. Empty means no voiceover. */ voice?: string; dir: string; /** True when finished frames should stay, so the next start continues from them. */ keep?: () => boolean; asset: (id: string) => { path: string; type: string } };
 export type Report = (done: number, total: number, note: string) => void;
@@ -64,9 +64,12 @@ async function clipSound(job: RenderJob, scenes: Scene[], tmp: string, out: stri
 export async function renderFilm(job: RenderJob, report: Report, signal: AbortSignal): Promise<string[]> {
   const { film, dir } = job, brand = styled(job.brand, film), f = format(job.format), still = job.quality === 'storyboard', tmp = join(dir, 'work');
   // The voice is made first, because a scene lasts at least as long as its line.
-  let spoken: (Line | null)[] = [];
-  if (job.voice && !still) { report(0, 1, 'Recording the voiceover'); spoken = await (await import('./voice.ts')).narrate(film.scenes, job.voice, !!job.sound, signal); }
-  const scenes = fitScenes(film.scenes, spoken);
+  let scenes = film.scenes, talk: Talk[] = [];
+  if (job.voice && !still) {
+    report(0, 1, 'Recording the voiceover'); const voice = await import('./voice.ts');
+    if (job.voice.startsWith(OWN)) { const own = await voice.recording(job.asset(job.voice.slice(OWN.length)).path, signal); scenes = fitRecording(scenes, own); talk = phrases(own); }
+    else { const spoken = await voice.narrate(scenes, job.voice, !!job.sound, signal); scenes = fitScenes(scenes, spoken); talk = talkOf(scenes, spoken); }
+  }
   const out = job.quality === '4k' ? 2 : job.quality === 'draft' ? 2 / 3 : job.quality === 'storyboard' ? 0.5 : 1, animated = job.quality === 'final' || job.quality === '4k';
   mkdirSync(tmp, { recursive: true }); const exe = chromePath(); if (!exe) throw new Error('Chrome or Chromium was not found.');
   const tool = job.look !== 'motion' ? blender() : null, solid = (s: Scene) => !!tool && !s.photo && !['footage', 'words', 'demo'].includes(s.visual);
@@ -127,12 +130,12 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
         const mixed = join(tmp, 'mixed.wav'); await run('ffmpeg', ['-v', 'error', '-y', '-i', score, '-i', own, '-filter_complex', `[0:a]volume='if(${spans.join('+') || 0},0.15,1)':eval=frame[m];[m][1:a]amix=inputs=2:duration=first:normalize=0`, mixed], signal); renameSync(mixed, score);
       }
     }
-    const speaking = spoken.some(Boolean);
+    const speaking = talk.length > 0;
     if (speaking) {
-      const voice = join(tmp, 'voice.wav'); (await import('./voice.ts')).writeVoice(voice, scenes, spoken);
+      const voice = join(tmp, 'voice.wav'); (await import('./voice.ts')).writeVoice(voice, scenes, talk);
       if (!job.music && !job.sound) renameSync(voice, score);
       else {
-        let at = 0; const spans = scenes.flatMap((s, i) => { const from = at; at += s.seconds; const x = spoken[i]; return x ? [`between(t,${from + 0.1},${from + 0.4 + x.samples.length / x.rate})`] : []; });
+        const spans = talk.map((x) => `between(t,${Math.max(0, x.at - 0.15).toFixed(2)},${(x.at + 0.15 + x.spoken.samples.length / x.spoken.rate).toFixed(2)})`);
         const mixed = join(tmp, 'spoken.wav'); await run('ffmpeg', ['-v', 'error', '-y', '-i', score, '-i', voice, '-filter_complex', `[0:a]volume='if(${spans.join('+')},0.32,1)':eval=frame[m];[m][1:a]amix=inputs=2:duration=first:normalize=0`, mixed], signal); renameSync(mixed, score);
       }
     }
