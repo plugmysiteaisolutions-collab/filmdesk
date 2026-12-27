@@ -5,16 +5,16 @@ import { codeEnds, readPass } from './access.ts';
  * Three new lines for one scene. PlugMySite writes them with its own AI keys, counts them against the account and
  * enforces the limit; this site only checks who is asking and passes the answer back.
  */
-export const SuggestAsk = z.object({ pass: z.string().max(700).default(''), code: z.string().max(60).default(''), business: z.string().trim().max(200), part: z.string().trim().max(40), line: z.string().trim().max(160) });
+export const SuggestAsk = z.object({ pass: z.string().max(700).default(''), code: z.string().max(60).default(''), business: z.string().trim().max(200), part: z.string().trim().max(40), line: z.string().trim().max(160), script: z.string().max(2400).default('') });
 
 export async function suggest(data: unknown, env: Record<string, string | undefined> = process.env, send: typeof fetch = fetch): Promise<{ status: number; body: object }> {
   const no = (status: number, error: string, more: object = {}) => ({ status, body: { error, ...more } }), ok = SuggestAsk.safeParse(data);
   if (!ok.success) return no(400, 'That request could not be read.');
-  const { pass, code, business, part, line } = ok.data, secret = env.ACCESS_SECRET ?? '';
+  const { pass, code, business, part, line, script } = ok.data, secret = env.ACCESS_SECRET ?? '';
   if (!readPass(pass, secret)) return no(401, 'Sign in again to use AI suggestions.');
   if (!env.STUDIO_SIGNIN_URL || secret.length < 24) return no(503, 'AI suggestions are not switched on yet.');
   try {
-    const r = await send(new URL('/api/filmdesk/suggest', env.STUDIO_SIGNIN_URL), { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(25_000), headers: { 'content-type': 'application/json', 'x-filmdesk-secret': secret }, body: JSON.stringify({ pass, business, part, line, paid: codeEnds(code, secret) > 0 }) });
+    const r = await send(new URL('/api/filmdesk/suggest', env.STUDIO_SIGNIN_URL), { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(25_000), headers: { 'content-type': 'application/json', 'x-filmdesk-secret': secret }, body: JSON.stringify({ pass, business, part, line, script, paid: codeEnds(code, secret) > 0 }) });
     const d = (await r.json().catch(() => ({}))) as { lines?: unknown; left?: unknown; error?: unknown };
     const lines = z.array(z.string()).min(1).safeParse(d.lines);
     if (r.ok && lines.success) return { status: 200, body: { lines: lines.data.slice(0, 3).map((x) => x.slice(0, 140)), ...(typeof d.left === 'number' ? { left: d.left } : {}) } };

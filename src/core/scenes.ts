@@ -49,3 +49,12 @@ export function reword(s: Scene, headline: string): Partial<Scene> {
   const bare = (x: string) => x.replaceAll('*', '').replace(/[.:,;]+$/, '').trim(), was = bare(s.headline), now = bare(headline);
   return was && now && s.voice.startsWith(was) ? { headline, voice: `${now}${s.voice.slice(was.length)}`.slice(0, 400) } : { headline };
 }
+
+/** "Hype#0", "Demo#1": names a scene by its part, so a picture stays with that part when another cut of the story is chosen. */
+export const partKeys = (scenes: Scene[]) => scenes.map((s, i) => `${s.role}#${scenes.slice(0, i).filter((x) => x.role === s.role).length}`);
+
+/** The whole script as text, with the scene to rewrite marked, so a suggestion fits what comes before and after it. */
+export function scriptOf(title: string, scenes: Scene[], at: number): string {
+  const line = (s: Scene, i: number) => `${i === at ? '[rewrite this] ' : ''}${i + 1}. ${s.role}: ${[s.headline, s.sub, ...s.items].filter(Boolean).join(' / ').replaceAll('*', '').replace(/\s+/g, ' ').slice(0, 160)}`;
+  return [`Video: ${title}`, ...scenes.map(line)].join('\n').slice(0, 2400);
+}

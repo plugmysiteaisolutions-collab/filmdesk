@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
+import { partKeys, scriptOf } from '../../../src/core/scenes.ts';
 import { styled, tighten } from '../../../src/core/styles.ts';
 import { DEMOS, JOBS, Make, makeBrand, makeFilm, SECTORS, type Sector, services, story, THEMES } from '../../../src/core/shop.ts';
-import { call, type Film, go, type Options, type Saved, useAction, useData } from '../api.ts';
+import { type Asset, call, type Film, go, type Options, type Saved, useAction, useData } from '../api.ts';
 import { Frame, Player } from '../Preview.tsx';
-import { Suggest } from '../Suggest.tsx';
+import { FillAll, type Patch, picturesOf, SceneMedia } from '../Media.tsx';
+import { AiChoice, Suggest } from '../Suggest.tsx';
 import { Button, Page, Problem } from '../ui.tsx';
 import { Evidence, Market } from './Evidence.tsx';
 
@@ -21,7 +23,7 @@ export function StoriesPage() {
   const words = find.trim().toLowerCase(), reel = options?.formats.find((f) => f.id === 'reel');
   const list = useMemo(() => SECTORS.filter((s) => (words ? `${title(s)} ${story(s.id).for} ${s.job} ${s.group}`.toLowerCase().includes(words) : s.group === (group || groups[0]))).sort((a, b) => Number(!title(a).toLowerCase().includes(words)) - Number(!title(b).toLowerCase().includes(words))), [group, words]);
   const picked = list.find((s) => s.id === show) ?? list[0];
-  return <Page title="Stories" lead="Pick your line of work and watch its film.">
+  return <Page title="Scene by scene" lead="Pick your line of work, put your own pictures on its scenes and change the words.">
     <div className="picker">
       <div className="pickbar">
         <input data-suggest="sector" type="search" className="find" aria-label={`Search ${SECTORS.length} sectors`} placeholder={`Search ${SECTORS.length} sectors: roofing, florist…`} value={find} onChange={(e) => setFind(e.target.value)} />
@@ -47,13 +49,20 @@ function Shown({ sector }: { sector: Sector }) {
   const [version, setVersion] = useState({ opening: 0, length: 'full' as 'full' | 'short' | 'loop', quick: true }), first = useMemo(() => build(version), [make_, version]);
   const [film, setFilm] = useState(() => build(version)), [at, setAt] = useState(0), { data: options } = useData<Options>('/options'), { busy, error, run } = useAction();
   const reel = options?.formats.find((f) => f.id === 'reel'), now = film.scenes[at] ?? film.scenes[0]!, own = story(sector.id), plan = sector.plan;
+  // Their pictures sit on top of the example script and stay when they try another opening, length or pace.
+  const [mine, setMine] = useState<Record<string, Partial<Film['scenes'][number]>>>({}), assets = useData<Saved<Asset>[]>('/assets'), lib = { data: assets.data ?? [], set: assets.set };
+  const keys = partKeys(film.scenes), shown = { ...film, scenes: film.scenes.map((s, i) => ({ ...s, ...mine[keys[i]!] })) }, pictured = shown.scenes.filter((s) => picturesOf(s).length).length;
+  const patch: Patch = (sceneId, change) => setMine((m) => {
+    const i = film.scenes.findIndex((s) => s.id === sceneId), was = { ...film.scenes[i]!, ...m[keys[i]!] }, { visual, assets: files, photo, focus, from } = { ...was, ...change(was) };
+    return { ...m, [keys[i]!]: { visual, assets: files, photo, focus, from } };
+  });
   const set = (i: number, x: Partial<Film['scenes'][number]>) => setFilm((f) => ({ ...f, scenes: f.scenes.map((s, n) => (n === i ? { ...s, ...x } : s)) }));
   const cut = (v: Partial<typeof version>) => { const next = { ...version, ...v }; setVersion(next); setFilm(build(next)); setAt(0); };
   const choice = (label: string, on: boolean, v: Partial<typeof version>) => <button type="button" className={`btn ${on ? 'main' : 'plain'}`} aria-pressed={on} onClick={() => cut(v)}>{label}</button>;
   const make = () => run('go', async () => {
     const { film: made } = await call<{ film: Saved<Film> }>('/films/from-story', 'POST', { story: sector.id, ...version }), { id: to, updatedAt: _u, ...was } = made;
     // Only the lines they changed here replace the ones written for their own company.
-    await call(`/films/${to}`, 'PUT', { ...was, scenes: was.scenes.map((s, i) => { const a = first.scenes[i], b = film.scenes[i]; return a && b && b.role === s.role ? { ...s, ...(a.headline !== b.headline ? { headline: b.headline } : {}), ...(a.sub !== b.sub ? { sub: b.sub } : {}) } : s; }) });
+    await call(`/films/${to}`, 'PUT', { ...was, scenes: was.scenes.map((s, i) => { const a = first.scenes[i], b = film.scenes[i], pictures = mine[partKeys(was.scenes)[i]!]; return { ...s, ...(a && b && b.role === s.role ? { ...(a.headline !== b.headline ? { headline: b.headline } : {}), ...(a.sub !== b.sub ? { sub: b.sub } : {}) } : {}), ...pictures }; }) });
     go(`films/${to}`);
   });
   // Only this sector's own lines, so a hiring film is never offered a plumber's opening.
@@ -61,14 +70,17 @@ function Shown({ sector }: { sector: Sector }) {
   const pick = (x: string) => <button key={x} type="button" className="btn plain" onClick={() => set(at, { headline: x })}>{x.replaceAll('*', '')}</button>;
   return <section className="shown"><div className="sechead"><div><h2>{title(sector)}</h2><p className="hint">Example: {brand.name}</p></div><Button kind="main" busy={busy === 'go'} onClick={() => void make()}>Make mine like this</Button></div>
     <div className="built">
-      <div>{reel && <Player film={film} brand={styled(brand, film)} format={reel} assets={[]} scene={at} onScene={setAt} auto />}</div>
-      <div><p className="hint">The script. Tap a line to change it.</p>
-        <ol className="script1">{film.scenes.map((s, i) => <li key={s.id} className={i === at ? 'on' : undefined} aria-current={i === at ? 'true' : undefined}>
+      <div>{reel && <Player film={shown} brand={styled(brand, film)} format={reel} assets={lib.data} scene={at} onScene={setAt} auto />}</div>
+      <div><p className="hint">The script. Tap a line to change it, and add your own picture or clip to any scene.</p>
+        <div className="pictures-bar"><p><b>{pictured} of {shown.scenes.length}</b> scenes have your picture.</p><div className="acts"><FillAll scenes={shown.scenes} lib={lib} patch={patch} /></div></div>
+        <AiChoice />
+        <ol className="script1">{shown.scenes.map((s, i) => <li key={s.id} className={i === at ? 'on' : undefined} aria-current={i === at ? 'true' : undefined}>
           <button type="button" onClick={() => setAt(i)} aria-label={`Show scene ${i + 1}, ${s.role}`}><i>{i + 1}</i><span>{s.role}</span></button>
           <div><input data-suggest="line" aria-label={`Scene ${i + 1} words`} maxLength={140} value={s.headline.replaceAll('*', '')} onFocus={() => setAt(i)} onChange={(e) => set(i, { headline: e.target.value })} />
             {i === at && (s.sub || s.items.length > 0) && <small>{[s.sub, ...s.items.map((x) => x.replaceAll('|', ':'))].filter(Boolean).join(' · ')}</small>}
             {i === at && <div className="ideas">{ready.length > 0 && <div className="lines-pick">{ready.map(pick)}</div>}
-              <Suggest business={`${brand.name}: ${services(make_).join(', ')}`} part={now.role} line={now.headline} pick={(x) => set(at, { headline: x })} /></div>}</div></li>)}</ol>
+              <Suggest business={`${brand.name}: ${services(make_).join(', ')}`} part={now.role} line={now.headline} script={scriptOf(title(sector), shown.scenes, at)} pick={(x) => set(at, { headline: x })} /></div>}
+            <div onClickCapture={() => setAt(i)}><SceneMedia scene={s} at={i} lib={lib} patch={patch} /></div></div></li>)}</ol>
         <Problem>{error}</Problem></div>
     </div>
     <div className="versions">
