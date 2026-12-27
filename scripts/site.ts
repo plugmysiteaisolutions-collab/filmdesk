@@ -2,7 +2,7 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, write
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { GUIDE_LINKS } from '../src/core/guides.ts';
-import { GUIDES, guidePages } from './guides.ts';
+import { filmsOf, GUIDES, guidePages } from './guides.ts';
 import { notices } from './notices.ts';
 import { extraPages, head } from './pages.ts';
 import { frontPage } from './prerender.ts';
@@ -11,7 +11,7 @@ import { frontPage } from './prerender.ts';
 const root = resolve(import.meta.dirname, '..'), out = join(root, '.vercel/output'), fns = ['start', 'suggest', 'lead', 'site', 'site-picture', 'plan', 'unlock', 'video', 'publish', 'upload', 'research'].map((n) => join(out, `functions/api/${n}.func`));
 rmSync(out, { recursive: true, force: true }); for (const f of fns) mkdirSync(f, { recursive: true }); cpSync(join(root, 'web/live'), join(out, 'static'), { recursive: true }); renameSync(join(out, 'static/live.html'), join(out, 'static/index.html'));
 for (const [file, path, title] of [['index.html', '/', 'GetFilmdesk'], ['studio.html', '/studio', 'GetFilmdesk Studio']] as const) { const at = join(out, 'static', file); writeFileSync(at, readFileSync(at, 'utf8').replace('</head>', () => `${head(path, title)}</head>`)); }
-extraPages(join(out, 'static'), GUIDES); notices(join(out, 'static/licenses.txt'));
+extraPages(join(out, 'static'), GUIDES.map((g) => ({ ...g, films: filmsOf(g) }))); notices(join(out, 'static/licenses.txt'));
 const letters = readdirSync(join(out, 'static/assets')).find((f) => /^geist-latin-wght-.*\.woff2$/.test(f)), guides = guidePages(join(out, 'static'), letters ? `@font-face{font-family:Geist;src:url(/assets/${letters}) format('woff2');font-weight:100 900;font-display:swap}` : '');
 // The voice engine is served from this site, so no outside script ever runs on it.
 for (const f of readdirSync(join(out, 'static/assets'))) if (f.startsWith('ort-wasm')) rmSync(join(out, 'static/assets', f));
