@@ -38,7 +38,7 @@ export function CardsPage({ options }: { options: Options }) {
   if (!data || own === undefined) return <Page title="Posts and memes"><Waiting error={error} /></Page>;
   return <Page title="Posts and memes" lead="Pick a layout and change the words. You get a picture to post. Everything is drawn here, so there is no film still or celebrity photo to license."><CardStyles />
     {data.length > 0 && <section><h2>Yours</h2><ul className="shelf">{data.map((c) => <li key={c.id}><a href={`#cards/${c.id}`}><CardView card={c} brand={brand} /><b>{c.lines[0]?.replaceAll('*', '') || template(c.template).name}</b><span className="dim">{template(c.template).name}</span></a></li>)}</ul></section>}
-    <section><h2>Memes</h2><Shelf list={options.templates.filter((t) => t.kind === 'meme')} brand={brand} /></section><section><h2>Posts that get saved and shared</h2><Shelf list={options.templates.filter((t) => t.kind === 'post')} brand={brand} /></section></Page>;
+    <section><h2>Ads people stop for</h2><Shelf list={options.templates.filter((t) => t.kind === 'ad')} brand={brand} /></section><section><h2>Memes</h2><Shelf list={options.templates.filter((t) => t.kind === 'meme')} brand={brand} /></section><section><h2>Posts that get saved and shared</h2><Shelf list={options.templates.filter((t) => t.kind === 'post')} brand={brand} /></section></Page>;
 }
 
 export function CardPage({ id }: { id: string }) {
