@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
+import { BuyAsk, payPage, receipt } from './checkout.ts';
 import { sale } from './ticket.ts';
 import { checkSite, studySite, fetchPicture, pictureType, SiteError } from '../core/sitecheck.ts';
 import { codeEnds, readPass } from './access.ts';
@@ -38,6 +39,13 @@ export async function lead(data: unknown, send: typeof fetch = fetch): Promise<A
 export async function site(url: string, deep = false): Promise<Answer> {
   if (!url || url.length > 500) return no(400, 'Type the address of a website.');
   try { const { text: words, ...r } = await (deep ? studySite(url) : checkSite(url)); return { status: 200, body: { ...r, text: words.slice(0, 8000) } }; } catch (e) { return no(422, e instanceof Error ? e.message : 'We could not read that site.'); }
+}
+
+/** Puts the order in the inbox first, so it is never lost, and then opens the payment page. */
+export async function buy(data: unknown, env: Record<string, string | undefined> = process.env, send: typeof fetch = fetch): Promise<Answer> {
+  const ok = BuyAsk.safeParse(data), who = LeadAsk.safeParse(data); if (!ok.success) return no(400, ok.error.issues[0]!.message); if (!who.success) return no(400, [...new Set(who.error.issues.map((i) => i.message))].join('. ')); const { item, order } = ok.data;
+  let code = order; if (!code) { const sent = await lead(data, send); if (sent.status !== 200) return sent; code = (sent.body as { code: string }).code; } if (who.data.website) return { status: 200, body: { code, url: '' } };
+  return { status: 200, body: { code, url: await payPage({ item, code, email: who.data.email, name: who.data.name }, env, send) } };
 }
 
 /** What it costs after the trial and where to pay, from the site's settings. Nothing is shown until they are set. */
@@ -100,6 +108,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   if (at.pathname === '/api/lead') {
     if (req.method !== 'POST') return say(no(405, 'Use the form on the site.')); if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.lead.over(who)) return say(no(429, 'Please wait a minute and try again.'));
     let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); } return say(await lead(data));
+  }
+  if ((at.pathname === '/api/checkout' || at.pathname === '/api/paid') && req.method === 'POST') {
+    const paying = at.pathname === '/api/checkout'; if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if ((paying ? slow.lead : slow.unlock).over(who)) return say(no(429, 'Please wait a minute and try again.'));
+    let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); } if (paying) return say(await buy(data));
+    const r = await receipt((data as { session?: unknown } | null)?.session); return say(r ? { status: 200, body: r } : no(502, 'We could not check the payment just now.'));
   }
   if (at.pathname === '/api/start' && req.method === 'POST') {
     if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.start.over(who)) return say(no(429, 'Please wait a minute and try again.'));

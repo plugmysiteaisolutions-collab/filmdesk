@@ -9,10 +9,11 @@ import { type Draft, dropDraft, keepDraft, readDraft } from './draft.ts';
 
 const FONTS: Array<[Brand['font'], string]> = [['outfit', 'Outfit'], ['montserrat', 'Montserrat'], ['anton', 'Anton'], ['inter', 'Inter']];
 const NONE: never[] = [];
+export { FONTS };
 /** The draft has to draw while someone is still typing, so half-finished fields get a stand-in. */
 export function drawable(m: Make): Make { let website = ''; try { const u = new URL(m.website); if (/^https?:$/.test(u.protocol)) website = m.website; } catch { /* Not finished yet. */ } return { ...m, name: m.name.trim() || 'Your business', website }; }
 
-function Text({ label, hint, value, onChange, max, area, ...rest }: { label: string; hint?: string; value: string; onChange: (v: string) => void; max: number; area?: number; type?: string; placeholder?: string; autoComplete?: string }) {
+export function Text({ label, hint, value, onChange, max, area, ...rest }: { label: string; hint?: string; value: string; onChange: (v: string) => void; max: number; area?: number; type?: string; placeholder?: string; autoComplete?: string }) {
   const id = useId(), p = { id, value, maxLength: max, 'aria-describedby': hint ? `${id}h` : undefined, onChange: (e: { target: { value: string } }) => onChange(e.target.value), ...rest };
   return <div className="field"><label htmlFor={id}>{label}</label>{area ? <textarea rows={area} {...p} /> : <input {...p} />}{hint && <small id={`${id}h`}>{hint}</small>}</div>;
 }
@@ -41,7 +42,7 @@ function Choices({ make, set, uploads, setUploads }: { make: Make; set: (m: Part
   </>;
 }
 
-function Watch({ make, uploads, onUse, code = '' }: { make: Make; uploads: Uploads; onUse?: (m: Make) => void; code?: string }) {
+export function Watch({ make, uploads, onUse, code = '' }: { make: Make; uploads: Uploads; onUse?: (m: Make) => void; code?: string }) {
   const seen = drawable(make), film = useMemo(() => makeFilm(seen), [seen]), brand = useMemo(() => makeBrand(seen), [seen]), [at, setAt] = useState(0), [shape, setShape] = useState(''), [solid, setSolid] = useState(false), [saved, setSaved] = useState<Make[]>([]), scene = Math.min(at, film.scenes.length - 1);
   const f = format(make.formats.includes(shape) ? shape : make.formats[0]!), d = DEMOS.find((x) => x.make.story === make.story)!, role = film.scenes[scene]!.role, like = useMemo(() => { const list = makeFilm(d.make).scenes, same = list.findIndex((x) => x.visual === film.scenes[scene]!.visual && x.role === role), near = same >= 0 ? same : list.findIndex((x) => x.role === role); return Math.max(0, near) + 1; }, [d, film, scene, role]);
   const src = useMemo(() => (id: string) => uploads[id as keyof Uploads] ?? clipFile(code, make, id), [uploads, code, make.clips]);

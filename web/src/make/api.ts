@@ -42,13 +42,20 @@ const live = {
   info: () => ask<Info>('/info'), create: (o: OrderAsk, uploads: Uploads) => ask<OrderView>('/orders', { ...o, uploads }), order: (code: string) => ask<OrderView>(`/orders/${encodeURIComponent(code)}`),
   change: (code: string, c: { make?: Make; text?: string; uploads?: Uploads }) => ask<OrderView>(`/orders/${encodeURIComponent(code)}/changes`, c), approve: (code: string, name: string, revision: string, price: number) => ask<OrderView>(`/orders/${encodeURIComponent(code)}/approve`, { name, revision, price }),
 };
+/** The order in words, with a link that opens the same film again. */
+async function inWords(o: OrderAsk, pay: boolean) {
+  const shop = Shop.parse({}), p = shop.packages.find((x) => x.id === o.package)!, film = makeFilm(o.make), link = `${location.origin}/#build-${await pack({ ...o.make, logo: '', picture: '' })}`;
+  const text = [`${p.name}, ${p.from ? 'from ' : ''}${money(p.price)}. ${pay ? 'Went to the payment page. It is paid once a payment with this reference shows up.' : 'Asked for the free storyboard first. Not paid.'}`, `Shapes: ${o.make.formats.join(', ')}. Openings: ${o.openings}.`, o.make.logo || o.make.picture ? 'They have a logo or screen picture ready. Ask for it by email.' : '', o.notes ? `Notes: ${o.notes}` : '', `Lines: ${film.scenes.map((s) => s.headline.replaceAll('*', '')).join(' / ')}`].filter(Boolean).join('\n').slice(0, 1900);
+  return { kind: 'order', name: o.contact.name, email: o.contact.email, phone: o.contact.phone, company: o.make.name, text: link.length < 1850 ? `${text}\n\nOpen this film: ${link}` : text };
+}
+/** Saves the order and gives back its reference, and where to pay for it when cards can be taken. */
+export async function checkout(o: OrderAsk, order: string): Promise<{ code: string; url: string }> {
+  const r = await fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...(await inWords(o, true)), item: o.package, order }) }).catch(() => { throw new Error('We could not reach the site. Check your connection and try again.'); });
+  const d = (await r.json().catch(() => ({}))) as { code?: string; url?: string; error?: string }; if (!r.ok || !d.code) throw new Error(d.error ?? 'Your order did not go through. Please try again in a minute.'); return { code: d.code, url: d.url ?? '' };
+}
 /** Sends the whole order as a request. The link in it opens the same film again, on this site or in the owner's studio. */
 const online: typeof live = { ...local,
-  create: async (o) => {
-    const shop = Shop.parse({}), p = shop.packages.find((x) => x.id === o.package)!, q = quote(shop, p, o.make.formats.length, o.openings), film = makeFilm(o.make), link = `${location.origin}/#build-${await pack({ ...o.make, logo: '', picture: '' })}`;
-    const text = [`${p.name}, from ${money(q.total)}. Budget ${money(o.budget)}.`, `Shapes: ${o.make.formats.join(', ')}. Openings: ${o.openings}.`, o.make.logo || o.make.picture ? 'They have a logo or screen picture ready. Ask for it by email.' : '', o.notes ? `Notes: ${o.notes}` : '', `Lines: ${film.scenes.map((s) => s.headline.replaceAll('*', '')).join(' / ')}`].filter(Boolean).join('\n').slice(0, 1900);
-    const code = await sendLead({ kind: 'order', name: o.contact.name, email: o.contact.email, phone: o.contact.phone, company: o.make.name, text: link.length < 1850 ? `${text}\n\nOpen this film: ${link}` : text }); return { ...(await local.create(o)), code };
-  },
+  create: async (o) => ({ ...(await local.create(o)), code: await sendLead(await inWords(o, false)) }),
   join: async (a) => { await sendLead({ kind: 'plan', name: a.name, email: a.email, company: a.business, text: `Plan: ${a.plan}\n${a.need || 'No note.'}` }); return { ok: true, name: a.name }; },
 };
 export const site: typeof live = LIVE ? online : SHOWING ? local : live;
