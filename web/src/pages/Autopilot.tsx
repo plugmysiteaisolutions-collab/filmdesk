@@ -42,7 +42,7 @@ export function AutopilotPage({ options }: { options: Options }) {
 /** What one run gives you, shown with a finished example. */
 function Example() {
   const at = (f: string) => `${import.meta.env.BASE_URL}demo/northgate/${f}`, step = (n: number, title: string) => <h3><i aria-hidden="true">{n}</i>{title}</h3>;
-  return <section className="example" aria-label="What a run makes"><header><div><h2>One run, start to finish</h2><p className="dim">Example: Northgate Supply, a made-up company.</p></div><a className="btn main" href="#autopilot/new">Make yours</a></header>
+  return <section className="example" aria-label="What a run makes"><header><div><h2>One run, start to finish</h2><p className="dim">Your name goes where it says Your Brand.</p></div><a className="btn main" href="#autopilot/new">Make yours</a></header>
     <ol>
       <li>{step(1, 'You pick')}<p className="chosen"><span>Small business</span><span>Business website</span></p></li>
       <li className="wide">{step(2, 'It draws every scene')}<div className="strip" tabIndex={0} aria-label="Example storyboard">{[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <img key={n} src={at(`${n}.jpg`)} alt={`Scene ${n}`} width={540} height={960} loading="lazy" />)}</div></li>

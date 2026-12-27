@@ -101,7 +101,7 @@ Turn on the customer site under **Film orders**. It is a separate site at `/make
 
 **From your own computer.** Set `SHOP_PORT=4320` and `SHOP_URL` to the public address, then point a tunnel such as Cloudflare Tunnel at port 4320. That port serves only the customer site. Never point a tunnel at the studio's own port. Set `TRUST_PROXY=1`, so one visitor cannot use up the tries of everyone else. The site is offline while the computer sleeps, and waiting films continue when the studio runs again.
 
-`npm run demos` redraws the example films on the site.
+`npm run demos` redraws the 3D example films on the site, and `npm run examples` the examples for each kind of business and each design. All of them end on "Your Brand", never on an invented company.
 
 ## Use it from Claude or another assistant
 

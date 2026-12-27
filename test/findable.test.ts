@@ -21,7 +21,7 @@ test('every page for search engines is linked, has its own words, and points at 
   for (const g of GUIDES) {
     const html = guideHtml(g); expect(html).toContain(`<link rel="canonical" href="https://getfilmdesk.com${g.path}">`); expect(html).not.toContain('noindex'); const words = html.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').split(/\s+/).length; expect(words, g.path).toBeGreaterThan(300); expect(html.match(/<h1/g)).toHaveLength(1); expect(html).not.toMatch(/undefined|NaN/); expect(`${g.title} | Filmdesk`.length, g.title).toBeLessThanOrEqual(65); expect(g.about.length, g.path).toBeLessThanOrEqual(160);
     for (const [, d] of html.matchAll(/ld\+json">([\s\S]*?)<\/script>/g)) expect(() => JSON.parse(d!)).not.toThrow();
-    for (const [, to] of html.matchAll(/(?:href|src|poster)="(\/[^"]*)"/g)) expect(/\.\w+$/.test(to!) ? existsSync(join(import.meta.dirname, '../web/public', to!)) : real.has(to!.split('#')[0]!), `${g.path} -> ${to}`).toBe(true);
+    for (const [, found] of html.matchAll(/(?:href|src|poster)="(\/[^"]*)"/g)) { const to = found!.split('?')[0]; expect(/\.\w+$/.test(to!) ? existsSync(join(import.meta.dirname, '../web/public', to!)) : real.has(to!.split('#')[0]!), `${g.path} -> ${to}`).toBe(true); }
   }
   const dir = mkdtempSync(join(tmpdir(), 'map-')); extraPages(dir, GUIDES); const map = readFileSync(join(dir, 'sitemap.xml'), 'utf8'); expect(map).not.toMatch(/privacy|terms/); for (const p of ['/', '/studio', ...paths]) expect(map).toContain(`<loc>https://getfilmdesk.com${p}</loc>`);
 });
