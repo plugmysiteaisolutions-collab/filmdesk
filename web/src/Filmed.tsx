@@ -14,7 +14,7 @@ export const CLIPS = SHOTS.map((s) => ({ id: s.id, name: s.name, type: 'video/mp
 export const still = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** A real footage ad with this business in it, playing by itself. */
-export function RealAd({ brand, ad = 'launch', script = 'old-way', style = 'cinema' }: { brand: Brand; ad?: string; script?: string; style?: StyleId }) {
+export function RealAd({ brand, ad = 'medicine', script = 'told', style = 'cinema' }: { brand: Brand; ad?: string; script?: string; style?: StyleId }) {
   const film = useMemo(() => { const a = adOf(ad), s = scriptOf(a, script); return realAd({ ad, script, lines: linesFor(s, brand), end: endLine(s, brand), style, clips: SAME }, brand); }, [ad, script, style, brand]);
   // Someone typing their name wants to see it, so the film jumps to the shot that says it.
   const named = film.scenes.findIndex((s) => s.headline.includes(brand.name)), [at, setAt] = useState(() => (still() ? Math.max(0, named) : 0)), first = useRef(brand.name);
@@ -33,5 +33,22 @@ export function CutDemo({ brand, clip = 'solo' }: { brand: Brand; clip?: string 
 export function Loop({ id, label }: { id: string; label?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => { const v = ref.current; if (!v || still()) return; const o = new IntersectionObserver(([e]) => { if (e!.isIntersecting) void v.play().catch(() => undefined); else v.pause(); }, { threshold: 0.4 }); o.observe(v); return () => o.disconnect(); }, [id]);
-  return <video ref={ref} src={`${clipUrl(id)}#t=0.5`} muted loop playsInline preload="metadata" aria-label={label} aria-hidden={label ? undefined : true} />;
+  return <video ref={ref} src={`${clipUrl(id)}#t=0.5`} poster={clipUrl(id).replace(/mp4$/, 'jpg')} muted loop playsInline preload="metadata" aria-label={label} aria-hidden={label ? undefined : true} />;
+}
+
+/** Films we finished for PlugMySite. `ad` is the template each one can be made from. */
+export const FILMS = [
+  { file: 'natural-habitat', name: 'Natural habitat', use: 'A nature documentary about one small business owner.', ad: 'nature' },
+  { file: 'side-effects', name: 'Side effects', use: 'A medicine ad for doing everything yourself.', ad: 'medicine' },
+  { file: 'breaking-up', name: 'Breaking up with my website', use: 'A breakup, by text message.' },
+  { file: 'stock-footage', name: 'This is stock footage', use: 'An ad that admits what it is.', ad: 'stock' },
+  { file: 'tuesday-job', name: 'Who killed the Tuesday job?', use: 'True crime about a missed call.', ad: 'crime' },
+  { file: 'breathe', name: 'Breathe', use: 'A meditation that work keeps interrupting.', ad: 'breathe' },
+  { file: 'net-thirty', name: 'Net Thirty', use: 'A movie trailer about an unpaid invoice.', ad: 'trailer' },
+];
+/** Nothing downloads until someone presses play, and only one film is heard at a time. */
+export function Films({ onMake }: { onMake: (ad: string) => void }) {
+  const list = useRef<HTMLUListElement>(null), only = (v: HTMLVideoElement) => list.current?.querySelectorAll('video').forEach((x) => { if (x !== v) x.pause(); });
+  return <ul ref={list}>{FILMS.map((f) => <li key={f.file}><video controls playsInline preload="none" src={`/films/${f.file}.mp4`} poster={`/films/${f.file}.jpg`} aria-label={`${f.name}. ${f.use}`} onPlay={(e) => only(e.currentTarget)} />
+    <b>{f.name}</b><span>{f.use}</span>{f.ad && <a href="/studio#films/real" onClick={() => onMake(f.ad!)}>Make yours from this one</a>}</li>)}</ul>;
 }

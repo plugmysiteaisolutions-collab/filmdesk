@@ -32,3 +32,13 @@ Some lost a small emblem or were blurred where text could be read. All from Cove
 | close.mp4 | https://coverr.co/videos/workers-typing-and-closing-their-laptops-y9zxynpskg |
 | team.mp4 | https://coverr.co/videos/colleagues-working-in-the-office-while-drinking-coffee-uv8lul2odc |
 | home.mp4 | https://coverr.co/videos/confident-businesswoman-walking-outdoors |
+| forest.mp4 | https://coverr.co/videos/woods-covered-by-fog-aiwkdycvd8 |
+| savanna.mp4 | https://coverr.co/videos/glade-at-sunset-wgclss8fog |
+| latenight.mp4 | https://coverr.co/videos/a-young-man-working-wyyo7emly8 |
+| lion.mp4 | https://coverr.co/videos/lion-roaming-the-field-tqcrggcejs |
+| dogfield.mp4 | https://coverr.co/videos/australian-shepherd-running-in-the-park-v4ev0v9b7r |
+| salad.mp4 | https://coverr.co/videos/woman-eating-a-lettuce-sandwich-yohuldywhe |
+| hammock.mp4 | https://coverr.co/videos/chilling-on-a-hammock-99xke1cls0 |
+| garden.mp4 | https://coverr.co/videos/a-female-gardener-smiling-at-the-camera-sz45mkywsq |
+| skyline.mp4 | https://coverr.co/videos/timelapse-of-manhattan-at-sunset-qyn4t16l9k |
+| stare.mp4 | https://coverr.co/videos/a-man-taking-in-a-view-from-his-hotel-room-xigbleyswq |

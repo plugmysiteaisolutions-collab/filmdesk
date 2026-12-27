@@ -54,6 +54,8 @@ export function score(scenes: Pick<Scene, 'visual' | 'seconds' | 'items'>[], imm
   const k = 28200 / 32767 / top; return { rate: SR, left: L.map((v) => v * k), right: Rt.map((v) => v * k) };
 }
 
+/** Written on a scene, it holds the music back while that scene plays. */
+export const STOP = 'music: stop';
 /** For the film titles look: the scene where the trouble ends, which is the first one with a light tone. Other looks get none. */
 export function turnOf(style: string, scenes: Pick<Scene, 'tone'>[]): number | undefined {
   if (!style.startsWith('cinema')) return undefined;
@@ -70,13 +72,31 @@ export function filmScore(scenes: Pick<Scene, 'seconds' | 'items'>[], turn: numb
   const add = (s: Float32Array, at: number, g: number, pan = 0) => { const o = Math.round(at * SR), l = g * Math.sqrt(1 - pan), r = g * Math.sqrt(1 + pan); for (let i = Math.max(0, -o); i < s.length && o + i < N; i++) { L[o + i]! += s[i]! * l; R[o + i]! += s[i]! * r; } };
   const notes = new Map<number, Float32Array>(), piano = (m: number) => { let n = notes.get(m); if (!n) notes.set(m, (n = make(3.2, (t) => { let v = 0; for (let k = 1; k < 8; k++) v += (Math.sin(TAU * hz(m) * k * t * (1 + 0.0002 * k * k)) * Math.exp(-t * (0.9 + k * 0.75))) / k ** 1.7; return v * Math.min(1, t / 0.006) * Math.min(1, (3.2 - t) / 0.3); }))); return n; };
   const strings = (chord: number[], sec: number) => make(sec, (t) => { let v = 0; for (const m of chord) for (const d of [0.997, 1.003]) for (let k = 1; k < 4; k++) v += Math.sin(TAU * hz(m) * d * k * t + m + k) / k ** 2; return (v * Math.min(1, t / 0.9) * Math.min(1, (sec - t) / 0.9)) / chord.length; });
-  const drop = starts[turn]!, last = starts[scenes.length - 1]!, beat = 60 / 92;
+  const last = starts[scenes.length - 1]!, mood = scenes[0]!.items.find((x) => x.startsWith('music: ') && x !== STOP)?.slice(7) ?? '', beat = 60 / (mood === 'jaunty' ? 116 : 92), drop = starts[turn]!;
+  const pluck = (m: number) => { const p = Math.round(SR / hz(m)), out = make(1.1, () => 0); for (let i = 0; i < p; i++) out[i] = noise(); for (let i = p; i < out.length; i++) out[i] = 0.4975 * (out[i - p]! + out[i - p + (i % p ? -1 : 0)]!); return out.map((v, i) => v * Math.exp((-i / SR) * 2)); };
+  const hit = make(2.4, (t) => Math.sin(TAU * (36 * t + 4 * (1 - Math.exp(-t * 9)))) * Math.exp(-t * 2)), brass = make(1.8, (t) => { let v = 0; for (const m of [33, 40, 45]) for (let k = 1; k < 9; k++) v += Math.sin(TAU * hz(m) * k * t + m) / k; return Math.tanh(v * 0.5) * Math.min(1, t / 0.03) * Math.exp(-t * 1.8); });
+  if (mood === 'jaunty') {
+    // A ukulele that has never had a bad day.
+    const ch = [[60, 64, 67, 72], [55, 59, 67, 71], [57, 60, 64, 69], [53, 60, 65, 69]], strums = new Map(ch.flat().map((m) => [m, pluck(m)])), clap = make(0.09, (t) => noise() * Math.exp(-t * 60));
+    for (let k = 0; (k * beat) / 2 < last; k++) {
+      const at = (k * beat) / 2, c = ch[(k >> 3) % 4]!; if ([0, 3, 4, 6, 7].includes(k % 8)) c.forEach((m, i) => add(strums.get(m)!, at + (k % 2 ? 3 - i : i) * 0.012, 0.1, (i - 1.5) * 0.15));
+      if (k % 8 === 2 || k % 8 === 6) add(clap, at, 0.07); if (k % 8 === 0) add(piano(c[0]! - 24), at, 0.2);
+    }
+  } else if (mood === 'nature' || mood === 'calm') {
+    const slow = mood === 'calm' ? [[48, 55, 60, 64], [45, 52, 57, 60], [41, 53, 57, 60], [43, 50, 59, 62]] : [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 59, 62], [45, 52, 57, 61]];
+    const bowl = (m: number) => make(4, (t) => (Math.sin(TAU * hz(m) * t) + 0.3 * Math.sin(TAU * hz(m) * 2.76 * t) * Math.exp(-t * 3)) * Math.exp(-t * 1.1) * Math.min(1, t / 0.01));
+    for (let b = 0; b * 6 < last; b++) { const c = slow[b % 4]!, at = b * 6; add(strings(c, Math.min(7.4, T - at)), at, 0.2); [c[2]!, c[3]!, c[1]! + 12].forEach((m, i) => add(mood === 'calm' ? bowl(m + 12) : piano(m + 12), at + 1 + i * 1.5, mood === 'calm' ? 0.05 : 0.09, (i - 1) * 0.4)); }
+    // Birds.
+    if (mood === 'nature') for (let at = 0.4; at < last - 1; at += 4.5) for (let k = 0, u = at; k < 5; k++, u += 0.13) { const f0 = 3300 + 700 * noise(), bend = 5000 * noise(); add(make(0.09, (t) => Math.sin(TAU * (f0 + bend * t) * t) * Math.sin((Math.PI * t) / 0.09) ** 2), u, 0.025, 0.5); }
+  } else {
   // Before the turn: a held low note that slowly grows, a clock, and one lonely piano note on each cut.
   if (drop > 0) {
     add(make(drop + 0.3, (t) => (Math.sin(TAU * hz(33) * t) + 0.5 * Math.sin(TAU * hz(40) * t + Math.sin(t))) * Math.min(1, t / 0.8) * (0.4 + (0.6 * t) / drop) * Math.min(1, (drop + 0.3 - t) / 0.3)), 0, 0.045);
     const tick = make(0.05, (t) => (noise() * 0.5 + Math.sin(TAU * 2300 * t)) * Math.exp(-t * 130)), tock = make(0.05, (t) => (noise() * 0.5 + Math.sin(TAU * 1700 * t)) * Math.exp(-t * 130));
-    for (let q = 0, i = 0; q < drop - 0.35; q += 0.5, i++) add(i % 2 ? tock : tick, q, 0.09, i % 2 ? 0.2 : -0.2);
-    starts.slice(0, turn).forEach((a, i) => add(piano([57, 60, 59, 64][i % 4]!), a + 0.05, 0.11));
+    for (let q = 0, i = 0; q < drop - 0.35; q += 0.5, i++) add(i % 2 ? tock : tick, q, mood === 'crime' ? 0.2 : 0.09, i % 2 ? 0.2 : -0.2);
+    // A phone speaker can't play the low note, so the crime story also gets a walking bass and dark strings it can.
+    if (mood === 'crime') for (let b = 0; b * 4 < drop - 0.5; b++) { const c = [[57, 60, 64], [53, 57, 60], [50, 57, 62], [52, 56, 62]][b % 4]!, at = b * 4; add(strings(c, Math.min(4.6, drop + 0.2 - at)), at, 0.12); [0, 7, 12, 7].forEach((n, i) => { if (at + i < drop - 0.4) add(pluck(c[0]! - 12 + n), at + i, 0.3); }); }
+    starts.slice(0, turn).forEach((a, i) => { add(piano([57, 60, 59, 64][i % 4]!), a + 0.05, 0.11); if (mood === 'trailer') { add(hit, a, 0.5); add(brass, a, 0.12); } else if (mood === 'crime' && !i) add(hit, a + 0.1, 0.5); });
   }
   // After it: warm chords, a rising pattern and a soft pulse, until the last card.
   const chords = [[53, 57, 60, 64], [48, 55, 60, 64], [55, 59, 62, 67], [57, 60, 64, 67]];
@@ -86,6 +106,9 @@ export function filmScore(scenes: Pick<Scene, 'seconds' | 'items'>[], turn: numb
     [0, 2, 1, 3, 2, 3, 1, 2].forEach((n, i) => { const u = at + (i * beat) / 2; if (u < last - 0.1) add(piano(c[n]! + 12), u, 0.13, i % 2 ? 0.35 : -0.35); });
     for (let i = 0; i < 4; i++) if (at + i * beat < last - 0.1) add(thump, at + i * beat, i % 2 ? 0.16 : 0.3);
   }
+  }
+  // A joke needs the music to stop.
+  scenes.forEach((s, i) => { if (!s.items.includes(STOP)) return; const a = Math.round(starts[i]! * SR), b = Math.min(N, Math.round(starts[i + 1]! * SR)); for (let k = a; k < b; k++) { const g = Math.max(0, 1 - (k - a) / (0.06 * SR)); L[k]! *= g; R[k]! *= g; } });
   // What the pictures would sound like. A shot names its sound in its first item, and loses it when the clip is swapped.
   const drip = make(0.22, (t) => Math.sin(TAU * (620 * t + 900 * t * t * 9)) * Math.exp(-t * 26) * Math.min(1, t / 0.002)), ring = make(1.5, (t) => (Math.sin(TAU * 440 * t) + Math.sin(TAU * 480 * t)) * Math.min(1, t / 0.02, (1.5 - t) / 0.02)), touch = make(0.05, (t) => noise() * Math.exp(-t * 150)), chime = make(1.4, (t) => (Math.sin(TAU * hz(84) * t) + 0.4 * Math.sin(TAU * hz(91) * t)) * Math.exp(-t * 4.5) * Math.min(1, t / 0.004));
   let water = 0; const pour = make(1.7, (t) => { water += 0.12 * (noise() - water); return water * (0.7 + 0.3 * Math.sin(TAU * (5 + t) * t)) * Math.min(1, t / 0.25, (1.7 - t) / 0.4); });
@@ -93,9 +116,9 @@ export function filmScore(scenes: Pick<Scene, 'seconds' | 'items'>[], turn: numb
   const hum = make(0.7, (t) => Math.tanh(3 * Math.sin(TAU * 155 * t)) * (0.7 + 0.3 * Math.sin(TAU * 27 * t)) * Math.min(1, t / 0.02, (0.7 - t) / 0.03));
   const bell = make(1.6, (t) => (Math.sin(TAU * 2093 * t) + 0.5 * Math.sin(TAU * 2093 * 2.76 * t) * Math.exp(-t * 6)) * Math.exp(-t * 3.5) * Math.min(1, t / 0.002)), tape = make(0.75, (t) => noise() * (0.55 + 0.45 * Math.sin(TAU * (60 + 90 * t) * t)) * Math.min(1, t / 0.03, (0.75 - t) / 0.03) * (0.4 + t));
   scenes.forEach((s, i) => {
-    const a = starts[i]!, sound = s.items[0];
+    const a = starts[i]!, sound = s.items.find((x) => x.startsWith('sound: '));
     if (sound === 'sound: drip') for (const at of [0.15, 1.05, 1.95]) if (at < s.seconds) add(drip, a + at, 0.3);
-    if (sound === 'sound: ringing') add(ring, a + 0.3, 0.035);
+    if (sound === 'sound: ringing') add(ring, a + 0.05, 0.15);
     if (sound === 'sound: booked') { add(touch, a + 0.5, 0.2); add(touch, a + 0.95, 0.2); add(chime, a + 1.35, 0.13); }
     if (sound === 'sound: pouring') add(pour, a + 0.1, 0.35);
     if (sound === 'sound: sizzle') add(sizzle, a + 0.1, 0.16);

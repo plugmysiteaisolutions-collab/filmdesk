@@ -5,7 +5,7 @@ import { structure } from './structures.ts';
 
 export type Check = { level: 'fix' | 'improve'; scene?: string; text: string };
 const words = (s: string) => s.replaceAll('*', '').split(/\s+/).filter(Boolean).length;
-const NUMBER = /(?:[$€£]\s?)?\d[\d,.]*\s?(?:%|\+|k\b|x\b|(?:[a-z]+\s)?(?:percent|years?|customers?|clients?|reviews?|stars?))/gi;
+const NUMBER = /(?:[$€£]\s?)?\d[\d,.]*\s?(?:%|\+|k\b|x\b|(?:[a-z]+\s)?(?:percent|years?|customers?|clients?|reviews?|stars?)\b)/gi;
 const HYPE = /\b(best|#1|number one|guaranteed?|cheapest|fastest|world[- ]class|revolutionary|unbeatable|100% safe|cures?)\b/gi;
 
 /** Reviews a film the way an editor would, before any time is spent rendering it. */

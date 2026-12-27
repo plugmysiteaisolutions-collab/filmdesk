@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a3d"/><stop offset=".45" stop-color="#2b2d3d"/><stop offset="1" stop-color="#181922"/></linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="plug" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f1e2da"/></linearGradient>
+    <linearGradient id="spark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0dfd7"/><stop offset="1" stop-color="#e42c0c"/></linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="17" fill="url(#tile)"/>
+  <path d="M2 19C2 8.6 8.6 2 19 2h26c10.4 0 17 6.6 17 17v6C46 33 18 33 2 27z" fill="url(#gloss)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="16.25" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/>
+  <g transform="translate(1.6 2.4)" fill="#0d0e13" fill-opacity=".35">
+    <rect x="20" y="10" width="6" height="14" rx="3"/><rect x="34" y="10" width="6" height="14" rx="3"/>
+    <path d="M15 22h30v7c0 8.3-6.7 15-15 15s-15-6.7-15-15z"/>
+    <path d="M30 42v5c0 4 3 7 7 7h6" fill="none" stroke="#0d0e13" stroke-opacity=".35" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <path d="M30 42v5c0 4 3 7 7 7h6" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+  <rect x="20" y="10" width="6" height="14" rx="3" fill="url(#plug)"/><rect x="34" y="10" width="6" height="14" rx="3" fill="url(#plug)"/>
+  <path d="M15 22h30v7c0 8.3-6.7 15-15 15s-15-6.7-15-15z" fill="url(#plug)"/>
+  <circle cx="49" cy="54" r="5.5" fill="url(#spark)"/>
+</svg>

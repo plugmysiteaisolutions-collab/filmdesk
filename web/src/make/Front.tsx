@@ -11,7 +11,7 @@ import { STRUCTURES } from '../../../src/core/structures.ts';
 import { sendLead } from '../lead.ts';
 import { CardStyles, CardView, cardPng, saveAs } from '../pages/Cards.tsx';
 import { ADS } from '../../../src/core/realads.ts';
-import { CutDemo, Loop, RealAd } from '../Filmed.tsx';
+import { CutDemo, Films, Loop, RealAd } from '../Filmed.tsx';
 import { Frame } from '../Preview.tsx';
 import { calm, demo, useInfo } from './api.ts';
 import { BudgetSlider, Packages, Plans } from './Budget.tsx';
@@ -41,12 +41,15 @@ export function FrontPage() {
       <form onSubmit={open}><label>Company name<input value={name} maxLength={60} autoComplete="organization" placeholder="Northwind" onChange={(e) => setName(e.target.value)} /></label><button className="btn main big">Make my ad</button></form><p className="fine">Free for 7 days. Your films stay in your browser.</p></div>
       <div className="screen"><RealAd brand={brand} /></div></section>
 
-    <section className="strip" id="ads"><header><h2>Real footage. <em>Your words.</em></h2><p>Each one is a finished edit with sound, a script and a last card. You only change what it says.</p></header>
-      <ul>{ADS.map((a) => <li key={a.id}><a href="/studio#films/real" onClick={keep}><Loop id={a.shots.at(-1)!.id} /><b>{a.name}</b><span>{a.use}</span></a></li>)}</ul></section>
+    <section className="strip watch" id="watch"><header><h2>Seven ads we made. <em>Press play.</em></h2><p>We made these for PlugMySite, the company behind Filmdesk, with stock clips, a script and a made voice. Turn your sound on.</p></header>
+      <Films onMake={(ad) => { keep(); sessionStorage.setItem('ad', ad); }} /></section>
+
+    <section className="strip" id="ads"><header><h2>Real footage. <em>Your words.</em></h2><p>Each one is a finished edit with sound and a script. Change what it says, swap any shot for your own picture or video, and add your voice.</p></header>
+      <ul>{ADS.map((a) => <li key={a.id}><a href="/studio#films/real" onClick={() => { keep(); sessionStorage.setItem('ad', a.id); }}><Loop id={a.shots.at(-1)!.id} /><b>{a.name}</b><span>{a.use}</span></a></li>)}</ul></section>
 
     <section className="yours" id="yours"><div className="screen"><CutDemo brand={brand} /></div>
       <div className="say"><h2>Or put <em>yourself</em> in it</h2><p>Film on your laptop or phone, or bring a clip you have. The studio turns it into something people watch to the end.</p>
-        <dl><div><dt>Cut</dt><dd>Take out the pauses in one press, or cut where you want.</dd></div><div><dt>Caption</dt><dd>It listens and writes the captions. You fix the words.</dd></div><div><dt>Show</dt><dd>Cover any part with your product screen while you keep talking.</dd></div><div><dt>Speak</dt><dd>Record your own voice over any film, or pick one of four.</dd></div></dl>
+        <dl><div><dt>Cut</dt><dd>Take out the pauses in one press, or cut where you want.</dd></div><div><dt>Caption</dt><dd>It listens and writes the captions. You fix the words.</dd></div><div><dt>Show</dt><dd>Cover any part with your product screen while you keep talking.</dd></div><div><dt>Speak</dt><dd>Record your own voice over any film, or pick a made voice.</dd></div></dl>
         <a className="btn main" href="/studio#films/mine" onClick={keep}>Use my own video</a></div></section>
 
     <section className="tales" id="films"><header><h2>Seven openings borrowed from X</h2><p>Each one is a full film with a script, pictures, music and a video file. There are {STRUCTURES.length} story types in the studio.</p>

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Scene } from './schema.ts';
 
-export const VOICES = [{ id: 'af_heart', name: 'Heart, woman' }, { id: 'af_bella', name: 'Bella, woman' }, { id: 'am_michael', name: 'Michael, man' }, { id: 'am_fenrir', name: 'Fenrir, man' }] as const;
+export const VOICES = [{ id: 'af_heart', name: 'Heart, woman' }, { id: 'af_bella', name: 'Bella, woman' }, { id: 'am_michael', name: 'Michael, man' }, { id: 'am_fenrir', name: 'Fenrir, man' }, { id: 'bm_george', name: 'George, British man' }, { id: 'bf_emma', name: 'Emma, British woman' }, { id: 'am_onyx', name: 'Onyx, deep voice' }, { id: 'af_nicole', name: 'Nicole, soft voice' }] as const;
 export const VOICE_IDS = VOICES.map((v) => v.id);
 export type Spoken = { samples: Float32Array; rate: number };
 
@@ -16,9 +16,11 @@ const plain = (t: string) => t.replaceAll('*', '').trim();
 export const lineFor = (s: Pick<Scene, 'voice' | 'headline' | 'sub' | 'visual'>, ownSound = false) =>
   s.voice.trim() === PAUSE ? '' : s.voice.trim() || (ownSound && s.visual === 'footage' ? '' : [s.headline, s.sub].map(plain).filter(Boolean).map((x) => (/[.!?]$/.test(x) ? x : `${x}.`)).join(' '));
 
+/** A phone rings before anyone speaks, or nobody hears it. */
+const lead = (s: { items?: string[] }) => (s.items?.includes('sound: ringing') ? 1.15 : 0.25);
 /** Gives each scene long enough for its line to be said. It never shortens a scene. */
-export const fitScenes = <S extends { seconds: number }>(scenes: S[], spoken: (Spoken | null)[]): S[] =>
-  scenes.map((s, i) => { const x = spoken[i]; return x ? { ...s, seconds: Math.max(s.seconds, Math.min(20, Math.ceil((x.samples.length / x.rate + 0.55) * 2) / 2)) } : s; });
+export const fitScenes = <S extends { seconds: number; items?: string[] }>(scenes: S[], spoken: (Spoken | null)[]): S[] =>
+  scenes.map((s, i) => { const x = spoken[i]; return x ? { ...s, seconds: Math.max(s.seconds, Math.min(20, Math.ceil((x.samples.length / x.rate + 0.3 + lead(s)) * 2) / 2)) } : s; });
 /** A recording runs over the whole film, so only the last scene waits for it to end. */
 export const fitRecording = <S extends { seconds: number }>(scenes: S[], x: Spoken): S[] => {
   const over = x.samples.length / x.rate - scenes.reduce((n, s) => n + s.seconds, 0);
@@ -27,8 +29,8 @@ export const fitRecording = <S extends { seconds: number }>(scenes: S[], x: Spok
 
 /** Something said, and the second it starts. */
 export type Talk = { at: number; spoken: Spoken };
-export function talkOf(scenes: { seconds: number }[], spoken: (Spoken | null)[]): Talk[] {
-  let at = 0; return scenes.flatMap((s, i) => { const from = at + 0.25, x = spoken[i]; at += s.seconds; return x ? [{ at: from, spoken: x }] : []; });
+export function talkOf(scenes: { seconds: number; items?: string[] }[], spoken: (Spoken | null)[]): Talk[] {
+  let at = 0; return scenes.flatMap((s, i) => { const from = at + lead(s), x = spoken[i]; at += s.seconds; return x ? [{ at: from, spoken: x }] : []; });
 }
 /** Splits a recording where the speaker pauses, so the music can come back up in between. It also evens out how loud it is. */
 export function phrases({ samples, rate }: Spoken): Talk[] {

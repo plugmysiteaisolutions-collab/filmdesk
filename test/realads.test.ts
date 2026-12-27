@@ -7,6 +7,7 @@ import { ADS, endLine, linesFor, LETTERING, realAd, type Script } from '../src/c
 import { Brand } from '../src/core/schema.ts';
 import { structure } from '../src/core/structures.ts';
 import { styled } from '../src/core/styles.ts';
+import { VOICE_IDS } from '../src/core/voice.ts';
 import { filmScore, turnOf } from '../src/render/music.ts';
 import { sceneHtml } from '../src/render/stage.ts';
 
@@ -38,4 +39,15 @@ describe('Real footage ads', () => {
     const all = ADS.flatMap((a) => a.shots); expect(new Set(all.map((s) => s.id)).size).toBe(all.length);
     for (const s of all) { expect(existsSync(join(dir, s.file)), s.file).toBe(true); expect(statSync(join(dir, s.file)).size).toBeLessThan(4_000_000); expect(credits).toContain(s.file); }
   });
+  it('drops the sound made for a clip once the customer puts their own in its place', () => {
+    const s = SCRIPTS[0]!, film = realAd({ ad: 'home', script: s.id, lines: linesFor(s, brand), end: endLine(s, brand), style: 'cinema', clips: { ...clips, tap: 'mine' }, own: ['tap'] }, brand);
+    expect(film.scenes[0]!.assets).toEqual(['mine']); expect(film.scenes[0]!.items).toEqual([]); expect(film.scenes[1]!.items).toEqual(['sound: ringing']);
+  });
+  it('gives every concept its own music, and holds it back where the joke needs quiet', () => {
+    for (const a of ADS.filter((x) => x.mood)) {
+      const film = ad(a.scripts[0]!, 'cinema', a.id), { left, rate } = filmScore(film.scenes, turnOf('cinema', film.scenes)!); expect(film.scenes[0]!.items, a.id).toContain(`music: ${a.mood}`); expect(left.every(Number.isFinite), a.id).toBe(true); expect(VOICE_IDS, a.id).toContain(a.narrator);
+      let at = 0; for (const s of film.scenes) { if (s.items.includes('music: stop') && !s.items.some((x) => x.startsWith('sound'))) expect(left.slice((at + 0.1) * rate, (at + s.seconds - 0.1) * rate).reduce((m, v) => Math.max(m, Math.abs(v)), 0), `${a.id} ${s.id}`).toBeLessThan(0.001); at += s.seconds; }
+    }
+  }, 20_000);
+  it('has a still for every clip, so nobody waits in front of an empty box', () => { for (const s of ADS.flatMap((a) => a.shots)) expect(existsSync(join(dir, s.file.replace('mp4', 'jpg'))), s.file).toBe(true); });
 });
