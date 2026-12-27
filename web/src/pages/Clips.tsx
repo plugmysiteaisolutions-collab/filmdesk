@@ -13,7 +13,7 @@ import { type Asset, type Brand, call, file, type RenderRow, type Reviewed, type
 import { agent, fitting } from '../agent.ts';
 import { Designs, filmOf, Fits, from, type Look, Looks, wear } from '../Look.tsx';
 import { type Changed, Rhythms, Said } from '../Rhythm.tsx';
-import { PostIt } from '../Share.tsx';
+import { TakeIt } from '../Share.tsx';
 import { useAi } from '../Suggest.tsx';
 import { proof } from '../trial.ts';
 import { Button, Field, Page, Pick, Problem, Waiting } from '../ui.tsx';
@@ -149,6 +149,6 @@ function Ready({ made, k, setK, again, back }: { made: Made[]; k: Look; setK: (k
   return <div className="flow"><p className="note" role="status">{moving ? `${made.length - moving} of ${made.length} ready. Keep this page open.` : made.some((m) => of(m.job.filmId)?.status === 'failed') ? 'One of the clips could not be made. You can try it again.' : 'Your clips are ready.'}</p><Problem>{error}</Problem>
     <div className="pairs">{made.map((m) => { const r = of(m.job.filmId), video = r?.files.find((f) => f.endsWith('.mp4')), url = video && file(`/renders/${r!.id}/${video}`); return <figure key={m.job.filmId}><b>{m.title}</b>
       {url ? <video src={url} poster={file(`/renders/${r!.id}/cover.jpg`)} controls playsInline /> : <p className="wait">{r?.status === 'failed' ? r.note : r?.status === 'running' ? `Making it now${r.total ? `, ${Math.round((r.done / r.total) * 100)}%` : ''}` : 'Next in line'}</p>}
-      <figcaption className="acts">{url && <><PostIt name={`${m.name}.mp4`} caption={m.caption} get={() => fetch(url).then((y) => y.blob())} /><a className="btn plain" href={url} download={`${m.name}.mp4`}>Download</a></>}{r?.status === 'failed' && <Button onClick={() => void run('again', async () => { await call('/renders', 'POST', m.job); await load(); })}>Try again</Button>}<a className="btn quiet" href={`#films/${m.job.filmId}`}>Edit</a></figcaption>{m.best && k.rhythm && <Said on={k.rhythm} best={m.best} set={(rhythm) => setK({ ...k, rhythm })} />}</figure>; })}</div>
+      <figcaption className="acts">{url && <TakeIt name={`${m.name}.mp4`} caption={m.caption} get={() => fetch(url).then((y) => y.blob())} />}{r?.status === 'failed' && <Button onClick={() => void run('again', async () => { await call('/renders', 'POST', m.job); await load(); })}>Try again</Button>}<a className="btn quiet" href={`#films/${m.job.filmId}`}>Edit</a></figcaption>{m.best && k.rhythm && <Said on={k.rhythm} best={m.best} set={(rhythm) => setK({ ...k, rhythm })} />}</figure>; })}</div>
     <div className="acts">{back && <Button onClick={back}>Back to the parts</Button>}<Button onClick={again}>Use another video</Button></div></div>;
 }
