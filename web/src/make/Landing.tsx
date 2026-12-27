@@ -5,16 +5,18 @@ import { PLAYBOOKS } from '../../../src/core/playbooks.ts';
 import { Make, makeBrand, THEMES } from '../../../src/core/shop.ts';
 import { templateOf } from '../../../src/core/talk.ts';
 import { CutDemo, OPENING, Quiet, RealAd } from '../Filmed.tsx';
+import { ROW } from '../moments.ts';
 import { DESIGN_ADS, GROUPS, NICHE_ADS } from '../Graphic.tsx';
 import { useInfo } from './api.ts';
 import { cost } from './Budget.tsx';
 import { startFrom } from './draft.ts';
+import { Moving } from './Moving.tsx';
 import './landing.css';
 
 /** The front page, as drawn in Figma: nine sections, and each one has a single job. Everything else has its own page in Front.tsx. */
 const file = (ad: string) => `/films/light/${ad.startsWith('design-') ? 'design' : 'niche'}/${ad.slice(ad.indexOf('-') + 1)}`;
 const Tile = ({ ad }: { ad: string }) => <Quiet src={`${file(ad)}.mp4`} poster={`${file(ad)}.webp`} />;
-const ROW = ['for-garden', 'for-podcast', 'for-software', '', 'for-shop', 'for-coach', 'for-travel'], WIDE = [196, 212, 228, 280, 228, 212, 196];
+const MOVING = ROW.map((id) => ({ id, still: `${file(id)}.webp`, clip: `/films/light/row/${id}.mp4` }));
 const BEST = ['for-security', 'design-grid-paper', 'for-food', 'design-yellow-tape', 'for-clinic', 'design-big-numbers', 'for-trades', 'design-orange-serif'];
 const EVERY = [...NICHE_ADS.map((a) => ({ id: a.id, name: a.name, note: a.look!.shows })), ...DESIGN_ADS.map((a) => ({ id: a.id, name: a.name, note: a.use }))];
 /** A web address has a dot and no spaces. Anything else is a name. */
@@ -45,7 +47,7 @@ export function FrontPage() {
   return <main id="main" tabIndex={-1} className="land">
     <section className="first"><h1>Your business, in <span>an ad that looks <em>filmed.</em></span></h1><p className="lead">Type your name or your website. An ad starts playing with your words in it.</p>
       <Ask id="website" value={typed} onChange={setTyped} onGo={go} /><p className="fine">Free for 7 days. Your films stay in your browser.</p>
-      <div className="fan">{ROW.map((ad, i) => <div key={ad || 'yours'} style={{ '--w': WIDE[i] } as CSSProperties} className={ad ? undefined : 'middle'}>{ad ? <Tile ad={ad} /> : <div className="stage" style={{ '--still': `url("${OPENING}")` } as CSSProperties}><RealAd brand={brand} /></div>}</div>)}</div></section>
+      <Moving films={MOVING} onPick={pick}><div className="stage" style={{ '--still': `url("${OPENING}")` } as CSSProperties}><RealAd brand={brand} /></div></Moving></section>
 
     <section id="start"><h2>Three ways <em>to start</em></h2><ul className="ways">
       <li><a href="#website" onClick={toField('website')}><Quiet src="/real/light/team.mp4" poster="/real/light/team.webp" /><h3>From your website</h3><p>Paste the address. We write a first ad from your own pictures and words.</p><b>Paste my website</b></a></li>
