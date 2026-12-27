@@ -1,6 +1,8 @@
 import { CONCEPTS } from './concepts.ts';
 import { Brief, Film, type Brand } from './schema.ts';
 import { MARK } from './cuts.ts';
+import { cardLine, type Graphic } from './graphics.ts';
+import { type Look, NICHES } from './niches.ts';
 import type { StyleId } from './styles.ts';
 import { PAUSE } from './voice.ts';
 
@@ -10,7 +12,7 @@ import { PAUSE } from './voice.ts';
  * They are cropped, graded, silent and already cut to length. The film's sound is made from its timing, like every other film.
  */
 export type Shot = { id: string; file: string; name: string; seconds: number; /** Made with the music, see `filmScore`. */ sound?: string; /** `stop` holds the music while this shot plays. */ music?: string };
-export type Line = { text: string; /** Small words above the line, such as the time on the clock. */ small: string };
+export type Line = { text: string; /** Small words above the line, such as the time on the clock. */ small: string; /** A moving graphic on this shot. */ card?: Graphic; /** Shots whose pictures the graphic shows. */ pics?: string[] };
 /** `tale` is the story type it belongs to, so the evidence and the checks stay in one place. */
 export type Script = { id: string; name: string; use: string; tale: string; lines: Line[]; end: Line; /** What the narrator says over each shot, when it should not just read the captions. */ say?: string[] };
 
@@ -18,11 +20,11 @@ const l = (text: string, small = ''): Line => ({ text, small }), blank = (n: num
 const ask = l('{action}', '{name}'), pov = (...t: string[]) => t.map((x) => l(x, 'POV'));
 const own: Script = { id: 'own', name: 'Your own words', use: 'The film with nothing on it. Write every line yourself.', tale: 'problem-solution', lines: blank(7), end: ask };
 /** One finished edit. `turn` is the shot where the trouble ends: the music holds back until there. */
-export type Ad = { id: string; name: string; use: string; turn: string; shots: Shot[]; scripts: Script[]; /** The voice the script was written for. */ narrator?: string; /** The kind of music, when it is not the usual quiet piano. */ mood?: 'nature' | 'jaunty' | 'crime' | 'calm' | 'trailer' };
+export type Ad = { id: string; name: string; use: string; turn: string; shots: Shot[]; scripts: Script[]; /** The voice the script was written for. */ narrator?: string; /** The kind of music, when it is not the usual quiet piano. */ mood?: 'nature' | 'jaunty' | 'crime' | 'calm' | 'trailer' | 'pulse' | 'warm'; /** Set on the edits made for one kind of business. */ look?: Look };
 export const END_SECONDS = 3.5;
 
 export const ADS: Ad[] = [
-  ...CONCEPTS,
+  ...NICHES, ...CONCEPTS,
   { id: 'launch', name: 'Day one', use: 'Startups, apps and founders with something to launch.', turn: 'go', shots: [
     { id: 'solo', file: 'solo.mp4', name: 'One person, one desk', seconds: 3, sound: 'typing' },
     { id: 'board', file: 'board.mp4', name: 'Drawing the plan', seconds: 2.5 },
@@ -83,7 +85,7 @@ export const ADS: Ad[] = [
     own,
   ] },
 ];
-export const adOf = (id: string) => ADS.find((a) => a.id === id) ?? ADS[0]!;
+export const adOf = (id: string) => ADS.find((a) => a.id === id) ?? CONCEPTS[0]!;
 export const scriptOf = (ad: Ad, id: string) => ad.scripts.find((s) => s.id === id) ?? ad.scripts[0]!;
 
 /** The type a real footage ad can wear. */
@@ -108,7 +110,7 @@ export function realAd(ask: { ad: string; script: string; lines: Line[]; end: Li
   const ad = adOf(ask.ad), s = scriptOf(ad, ask.script), turn = ad.shots.findIndex((x) => x.id === ad.turn);
   // A longer last line stays up long enough to read.
   const last = Math.max(END_SECONDS, Math.ceil((`${ask.end.text} ${ask.end.small}`.split(/\s+/).filter(Boolean).length / 2.7) * 2) / 2);
-  const scenes = ad.shots.map((x, i) => ({ id: `real-${x.id}`, role: x.name, headline: ask.lines[i]?.text ?? '', sub: ask.lines[i]?.small ?? '', voice: ask.say?.[i] || PAUSE, visual: 'footage', assets: ask.clips[x.id] ? [ask.clips[x.id]!] : [], items: [...(x.sound && !ask.own?.includes(x.id) ? [`sound: ${x.sound}`] : []), ...(ad.mood && !i ? [`music: ${ad.mood}`] : []), ...(x.music ? [`music: ${x.music}`] : [])], seconds: x.seconds, tone: i < turn ? 'dark' : 'light' }));
+  const scenes = ad.shots.map((x, i) => ({ id: `real-${x.id}`, role: x.name, headline: ask.lines[i]?.text ?? '', sub: ask.lines[i]?.small ?? '', voice: ask.say?.[i] || PAUSE, visual: 'footage', assets: ask.clips[x.id] ? [ask.clips[x.id]!, ...(ask.lines[i]?.card?.kind === 'photos' ? (ask.lines[i]!.pics ?? []).flatMap((p) => ask.clips[p] ?? []) : [])] : [], items: [...(x.sound && !ask.own?.includes(x.id) ? [`sound: ${x.sound}`] : []), ...(ad.mood && !i ? [`music: ${ad.mood}`] : []), ...(x.music ? [`music: ${x.music}`] : []), ...(ask.lines[i]?.card?.words.some(Boolean) ? [cardLine(ask.lines[i]!.card!)] : [])], seconds: x.seconds, tone: i < turn ? 'dark' : 'light' }));
   const shown = ask.product ? [{ id: 'real-product', role: 'Your product', headline: ask.product.text, voice: ask.product.say || spoken(ask.product.text), visual: 'demo', assets: [ask.product.asset], seconds: 4, tone: 'light' }] : [];
   return Film.parse({
     title: `${brand.name}: ${ad.name}`.slice(0, 120), style: ask.style, accent: ask.accent ?? '', ownColors: true, workflow: 'real-footage', narrator: ask.narrator ?? '',
