@@ -5,7 +5,11 @@ import { Button, Dialog, Field, PickMany, Problem } from './ui.tsx';
 import { proof } from './trial.ts';
 
 const NAMES: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', facebook: 'Facebook', linkedin: 'LinkedIn', x: 'X', threads: 'Threads' };
-const PAGES = { Instagram: 'https://www.instagram.com/', TikTok: 'https://www.tiktok.com/upload', YouTube: 'https://www.youtube.com/upload', Facebook: 'https://www.facebook.com/', LinkedIn: 'https://www.linkedin.com/feed/', X: 'https://x.com/compose/post' };
+const PAGES = { Instagram: 'https://www.instagram.com/', TikTok: 'https://www.tiktok.com/upload', YouTube: 'https://www.youtube.com/upload', Facebook: 'https://www.facebook.com/', X: 'https://x.com/compose/post', LinkedIn: 'https://www.linkedin.com/feed/', Threads: 'https://www.threads.com/' };
+type Place = keyof typeof PAGES;
+const PLACES = Object.keys(PAGES) as Place[];
+/** On a phone the apps are installed, so the file goes straight to them. On a computer it is saved and the app's page opens. */
+export const onPhone = () => matchMedia('(pointer: coarse)').matches || document.documentElement.classList.contains('phone');
 type Job = { id: string; when: string; places: string[]; title: string };
 type State = { on: boolean; locked?: string; connected?: string[]; scheduled?: Job[] };
 
@@ -16,25 +20,46 @@ async function ask<T>(action: string, more: object = {}): Promise<T> {
   return d;
 }
 
-/** "Post it": send a finished video or picture to any app, or, on a paid plan, post and schedule it from here. */
-export function PostIt({ get, name, caption = '' }: { get: () => Promise<Blob>; name: string; caption?: string }) {
+type Ready = { get: () => Promise<Blob>; name: string; caption?: string };
+const fileOf = async ({ get, name }: Ready) => { const b = await get(); return new File([b], name, { type: b.type || (name.endsWith('.png') ? 'image/png' : 'video/mp4') }); };
+const keep = (file: File) => { const a = document.createElement('a'), url = URL.createObjectURL(file); a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30_000); };
+
+/** "Post it": send a finished picture to any app, or, on a paid plan, post and schedule a video from here. */
+export function PostIt(ready: Ready) {
   const [file, setFile] = useState<File>(), { busy, error, run } = useAction();
-  return <><Button busy={!!busy} onClick={() => void run('open', async () => { const b = await get(); setFile(new File([b], name, { type: b.type || (name.endsWith('.png') ? 'image/png' : 'video/mp4') })); })}>Post it</Button><Problem>{error}</Problem>
-    {file && <Dialog title="Post it" onClose={() => setFile(undefined)}><Send file={file} first={caption} /></Dialog>}</>;
+  return <><Button busy={!!busy} onClick={() => void run('open', async () => setFile(await fileOf(ready)))}>Post it</Button><Problem>{error}</Problem>
+    {file && <Dialog title="Post it" onClose={() => setFile(undefined)}><Send file={file} first={ready.caption ?? ''} /></Dialog>}</>;
 }
 
-function Send({ file, first }: { file: File; first: string }) {
+/** What to do with a finished video: download it, or pick where to post it. */
+export function TakeIt(ready: Ready) {
+  const [file, setFile] = useState<File>(), [place, setPlace] = useState<Place>(), [said, say] = useState(''), { busy, error, run } = useAction();
+  const post = (to: Place) => void run(to, async () => { const f = await fileOf(ready); setPlace(to); setFile(f); });
+  return <div className="takeit">
+    <Button kind="main" busy={busy === 'save'} disabled={!!busy} onClick={() => void run('save', async () => { keep(await fileOf(ready)); say(document.documentElement.classList.contains('phone') ? '' : 'Look in your downloads.'); })}>Download video</Button>
+    <div role="group" aria-label="Post it to"><b>Post it to</b><div className="places">{PLACES.map((n) => <Button key={n} busy={busy === n} disabled={!!busy} onClick={() => post(n)}>{n}</Button>)}</div></div>
+    {said && <p className="dim" role="status">{said}</p>}<Problem>{error}</Problem>
+    {file && <Dialog title={`Post to ${place}`} onClose={() => setFile(undefined)}><Send file={file} first={ready.caption ?? ''} place={place} /></Dialog>}
+  </div>;
+}
+
+function Send({ file, first, place }: { file: File; first: string; place?: Place | undefined }) {
   const [text, setText] = useState(first), [said, say] = useState(''), { error, run } = useAction();
-  const sheet = !!navigator.canShare?.({ files: [file] });
-  const save = () => { const a = document.createElement('a'), url = URL.createObjectURL(file); a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30_000); };
-  const copyText = () => navigator.clipboard.writeText(text).then(() => true, () => false);
+  const can = !!navigator.canShare?.({ files: [file] }), sheet = can && onPhone();
+  const copyText = () => (text ? navigator.clipboard.writeText(text).then(() => true, () => false) : Promise.resolve(false));
+  // Sharing starts right away: a phone only allows it as part of the tap.
+  const share = () => run('share', async () => { const copied = copyText(); await navigator.share({ files: [file], text }).catch((e: Error) => { if (e.name !== 'AbortError') throw new Error('Sharing did not work here. Use Download instead.'); }); if (await copied) say('Your caption is copied too, in case the app leaves it out.'); });
+  const save = () => { keep(file); void copyText().then((ok) => say(ok ? 'Downloaded, and the caption is copied.' : 'Downloaded.')); };
+  const to = (n: Place) => { window.open(PAGES[n], '_blank', 'noopener'); };
   return <div className="flow">
     <Field label="Caption"><textarea rows={3} maxLength={2200} value={text} onChange={(e) => setText(e.target.value)} /></Field>
-    <div className="acts">{sheet && <Button kind="main" onClick={() => void run('share', async () => { await copyText(); await navigator.share({ files: [file], text }).catch((e: Error) => { if (e.name !== 'AbortError') throw new Error('Sharing did not work here. Use Download instead.'); }); })}>Share to an app</Button>}
-      <Button kind={sheet ? 'plain' : 'main'} onClick={() => { save(); void copyText().then((ok) => say(ok ? 'Downloaded, and the caption is copied.' : 'Downloaded.')); }}>Download and copy caption</Button></div>
-    {said && <p className="note" role="status">{said} Now add it here:</p>}
-    <p className="acts">{Object.entries(PAGES).map(([n, url]) => <a key={n} className="btn quiet" href={url} target="_blank" rel="noreferrer">{n}</a>)}</p>
-    <Problem>{error}</Problem>
+    {sheet ? <><p>{place ? `Tap Share, then pick ${place}.` : 'Tap Share, then pick an app.'} You check the post there before it goes out.</p>
+        <div className="acts"><Button kind="main" onClick={() => void share()}>Share</Button><Button onClick={save}>Download</Button></div></>
+      : place ? <><p>This saves the video, copies your caption and opens {place}. Add the video there and paste the caption.</p>
+        <div className="acts"><Button kind="main" onClick={() => { save(); to(place); }}>Download and open {place}</Button>{can && <Button onClick={() => void share()}>Share another way</Button>}</div></>
+        : <><div className="acts"><Button kind="main" onClick={save}>Download and copy caption</Button>{can && <Button onClick={() => void share()}>Share to an app</Button>}</div>
+          <p className="acts">{PLACES.map((n) => <a key={n} className="btn quiet" href={PAGES[n]} target="_blank" rel="noreferrer">{n}</a>)}</p></>}
+    {said && <p className="note" role="status">{said}</p>}<Problem>{error}</Problem>
     {backend.live && file.type === 'video/mp4' && <Auto file={file} caption={text} />}
   </div>;
 }
