@@ -1,15 +1,24 @@
 import { useState } from 'react';
 import { styled } from '../../../src/core/styles.ts';
 import { Brief } from '../../../src/core/schema.ts';
-import { backend, type Brand, call, type Film, go, type Home, type Options, type Reviewed, type Saved, secs, useAction, useData } from '../api.ts';
+import { backend, type Brand, call, type Film, go, type Home, type Options, file, type RenderRow, type Reviewed, type Saved, secs, useAction, useData } from '../api.ts';
+import { PostIt, fileOf, keep } from '../Share.tsx';
+import { captionFor } from '../../../src/core/voice.ts';
 import { Frame } from '../Preview.tsx';
 import { Button, Field, Page, Pick, PickMany, Problem, Waiting } from '../ui.tsx';
 
+/** Download and Share under each film. A film with no finished video yet opens at the place that makes one. */
+function Take({ film, last }: { film: Saved<Film>; last: RenderRow | undefined }) {
+  const { busy, error, run } = useAction(); if (!last) return <div className="acts"><Button onClick={() => { sessionStorage.setItem('take', 'save'); go(`films/${film.id}`); }}>Download</Button><Button onClick={() => { sessionStorage.setItem('take', 'share'); go(`films/${film.id}`); }}>Share</Button></div>;
+  const ready = { name: `${film.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'film'}.mp4`, caption: captionFor(film.caption, last.voice, film), get: () => fetch(file(`/renders/${last.id}/film.mp4`)).then((x) => x.blob()) };
+  return <div className="acts"><Button busy={!!busy} onClick={() => void run('save', async () => keep(await fileOf(ready)))}>Download</Button><PostIt {...ready} /><Problem>{error}</Problem></div>;
+}
+
 export function FilmsPage({ options }: { options: Options }) {
-  const { data, error } = useData<(Saved<Film> & { score: number })[]>('/films'), { data: brand } = useData<Brand | null>('/brand');
+  const { data, error } = useData<(Saved<Film> & { score: number })[]>('/films'), { data: brand } = useData<Brand | null>('/brand'), { data: made } = useData<RenderRow[]>('/renders');
   return <Page title="Films" action={<><a className="btn plain" href="#films/site">Website to ad</a><a className="btn plain" href="#films/real">Real footage ad</a><a className="btn plain" href="#films/stories">Stories, scene by scene</a><a className="btn plain" href="#films/workflows">Workflows</a><a className="btn plain" href="#films/mine">Your own video</a><a className="btn plain" href="#films/clips">Long video into clips</a><a className="btn main" href="#films/new">New film</a></>}>
     {!data ? <Waiting error={error} /> : !data.length ? <div className="empty"><h2>No films yet</h2><p>Pick a story, say what it is about, and get a full script with pictures in a minute.</p><a className="btn main" href="#films/new">Make your first film</a></div>
-      : <ul className="films">{data.map((f) => { const fmt = options.formats.find((x) => x.id === f.brief.formats[0])!; return <li key={f.id}><a href={`#films/${f.id}`}><div className="thumb">{brand && <Frame scene={f.scenes[0]!} brand={styled(brand, f)} format={fmt} />}</div><b>{f.title}</b><span className="dim">{fmt.name}, {secs(f)} s. {f.score === 100 ? 'Ready to make' : 'Has notes to fix'}</span></a></li>; })}</ul>}
+      : <ul className="films">{data.map((f) => { const fmt = options.formats.find((x) => x.id === f.brief.formats[0])!; return <li key={f.id}><a href={`#films/${f.id}`}><div className="thumb">{brand && <Frame scene={f.scenes[0]!} brand={styled(brand, f)} format={fmt} />}</div><b>{f.title}</b><span className="dim">{fmt.name}, {secs(f)} s. {f.score === 100 ? 'Ready to make' : 'Has notes to fix'}</span></a><Take film={f} last={made?.find((r) => r.filmId === f.id && r.files.includes('film.mp4') && r.created >= f.updatedAt)} /></li>; })}</ul>}
   </Page>;
 }
 

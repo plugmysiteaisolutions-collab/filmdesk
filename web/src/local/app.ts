@@ -6,6 +6,7 @@ import { type Env, studioRoutes } from '../../../src/server/routes.ts';
 import { type Render, type Renderer, Studio, UserError } from '../../../src/server/service.ts';
 import { type Backend, useBackend } from '../api.ts';
 import { needAccess } from '../trial.ts';
+import { needMark } from './mark.ts';
 import { needAd } from '../ticket.ts';
 import { AiError } from './ai.ts';
 import { settled, files, load, records, trouble } from './files.ts';
@@ -30,8 +31,8 @@ class TabRenderer implements Renderer {
       // A website ad is paid for once, for one website. That holds for its pictures too.
       if (r.film.site) await needAd(r.film.site);
       this.save(id, { status: 'running', note: 'Starting' });
-      const { makeFilm } = await import('./film.ts'), names = await makeFilm({ ...r, asset: (a) => { const x = this.studio.asset(HOME, a), blob = files.get(x.path); if (!blob) throw new Error('One of your pictures is missing. Add it again.'); return { blob, type: x.type }; } }, (name, body) => files.put(`${dir}/${name}`, body), (done, total, note) => { const t = Date.now(); if (t - last > 500) { last = t; this.save(id, { done, total, note, left: done > 20 ? Math.round(((total - done) * (t - began)) / done / 1000) : undefined }); } }, stop.signal);
-      this.save(id, { status: 'done', done: 1, total: 1, note: 'Ready', left: 0, files: names });
+      const marked = await needMark(r.film), { makeFilm } = await import('./film.ts'), names = await makeFilm({ ...r, marked, asset: (a) => { const x = this.studio.asset(HOME, a), blob = files.get(x.path); if (!blob) throw new Error('One of your pictures is missing. Add it again.'); return { blob, type: x.type }; } }, (name, body) => files.put(`${dir}/${name}`, body), (done, total, note) => { const t = Date.now(); if (t - last > 500) { last = t; this.save(id, { done, total, note, left: done > 20 ? Math.round(((total - done) * (t - began)) / done / 1000) : undefined }); } }, stop.signal);
+      this.save(id, { status: 'done', done: 1, total: 1, note: 'Ready', left: 0, files: names, marked });
     } catch (e) { files.drop(dir); if (!stop.signal.aborted) console.error(e); this.save(id, stop.signal.aborted ? { status: 'stopped', note: 'Stopped' } : { status: 'failed', note: e instanceof Error && e.message ? e.message : 'This video could not be made in this browser.' }); }
     finally { this.now = null; void this.next(); }
   }
