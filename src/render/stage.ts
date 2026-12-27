@@ -1,4 +1,4 @@
-import { DEPTH_CSS, depthHtml, poseDepth } from './depth.ts';
+import { DEPTH_CSS, depthHtml, fitDepth, poseDepth } from './depth.ts';
 import { readCard } from '../core/graphics.ts';
 import { GRAPHIC_CSS, graphicHtml, poseGraphics } from './graphics.ts';
 import { HOLD, MARK, SAID } from '../core/cuts.ts';
@@ -213,7 +213,7 @@ function place(st: HTMLElement) {
 }
 /** Shrinks the words until they fit the safe area. Runs in the page after the fonts load. */
 export function fitText(root: ParentNode) {
-  root.querySelectorAll<HTMLElement>('[data-clip]').forEach(place);
+  root.querySelectorAll<HTMLElement>('[data-clip]').forEach(place); fitDepth(root);
   for (const box of root.querySelectorAll<HTMLElement>('[data-fit]')) {
     const h = box.querySelector<HTMLElement>('.hl'), sub = box.querySelector<HTMLElement>('.sb'), logo = box.querySelector<HTMLElement>('.mk'); if (!h) continue;
     let px = Number(h.dataset.size); const least = px * 0.42;
