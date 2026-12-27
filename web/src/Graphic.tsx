@@ -20,7 +20,8 @@ export const NICHE_ADS = ADS.filter((a) => a.look), DESIGN_ADS = ADS.filter((a) 
 /** A finished example for each kind of business. They play silently while someone can see them. */
 export const NicheWall = (w: Wall) => <Tiles {...w} from="niche" ads={NICHE_ADS.map((a) => ({ id: a.id, name: a.name, note: a.look!.shows }))} />;
 
-const groupOf = (ad?: string) => templateOf(ad?.replace(/^design-/, '') ?? '')?.group, GROUPS = [...new Set(TEMPLATES.map((t) => t.group))];
+const groupOf = (ad?: string) => templateOf(ad?.replace(/^design-/, '') ?? '')?.group;
+export const GROUPS = [...new Set(TEMPLATES.map((t) => t.group))];
 /** Every design, each on a finished example, sorted by the kind of business it suits. */
 export function DesignWall({ start, ...w }: Wall & { start?: string | undefined }) {
   const [group, setGroup] = useState(groupOf(w.picked) ?? (GROUPS.includes(start ?? '') ? start! : GROUPS[0]!));
