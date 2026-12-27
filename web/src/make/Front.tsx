@@ -13,7 +13,7 @@ import { CardStyles, CardView, cardPng, saveAs } from '../pages/Cards.tsx';
 import { ADS } from '../../../src/core/realads.ts';
 import { Films, Loop, Quiet } from '../Filmed.tsx';
 import { Frame } from '../Preview.tsx';
-import { DESIGN_ADS, DesignWall, NICHE_ADS, NicheWall } from '../Graphic.tsx';
+import { DESIGN_ADS, DesignWall, NICHE_ADS, NicheWall, WAY_ADS, WayWall } from '../Graphic.tsx';
 import { calm, demo, useInfo } from './api.ts';
 import { BudgetSlider, Packages, Plans } from './Budget.tsx';
 import { openNext, startFrom, keepDraft, readDraft } from './draft.ts';
@@ -51,11 +51,14 @@ export function MorePage({ page }: { page: (typeof MORE)[number] }) {
     <section className="niches-front" id="designs"><header><h2>{DESIGN_ADS.length} designs. <em>Put any of them on your video.</em></h2><p>Each one changes the paper, the cards and the lettering. They work on filmed ads and on your own talking videos. They end on “Your Brand”, and the prices are samples.</p></header>
       <DesignWall href="/studio#films/real" onPick={(ad) => { keep(); openNext(ad); }} /></section>
 
+    <section className="niches-front" id="effects"><header><h2>{WAY_ADS.length} effects. <em>For any photo or clip.</em></h2><p>Fish eye, glowing circle, counted list, photo in photo and more. Pick one, bring your own pictures, and change the words. For the ones you film yourself, read <a href="/video-effects">how to film them</a>.</p></header>
+      <WayWall href="/studio#films/real" onPick={(ad) => { keep(); openNext(ad); }} /></section>
+
     <section className="strip finished" id="watch"><header><h2>Ten ads we made. <em>Press play.</em></h2><p>We made these for PlugMySite, the company behind GetFilmdesk, with stock clips and a script. Most have a made voice. Turn your sound on.</p></header>
       <Films onMake={(ad) => { keep(); openNext(ad); }} /></section>
 
     <section className="strip" id="ads"><header><h2>Real footage. <em>Your words.</em></h2><p>Each one is a finished edit with sound and a script. Change what it says, swap any shot for your own picture or video, and add your voice.</p></header>
-      <ul>{ADS.filter((a) => !a.look && !a.design).map((a) => <li key={a.id}><a href={`/studio#films/real/${a.id}`} onClick={() => { keep(); openNext(a.id); }}><Loop id={a.shots.at(-1)!.id} /><b>{a.name}</b><span>{a.use}</span></a></li>)}</ul></section>
+      <ul>{ADS.filter((a) => !a.look && !a.design && !a.way).map((a) => <li key={a.id}><a href={`/studio#films/real/${a.id}`} onClick={() => { keep(); openNext(a.id); }}><Loop id={a.shots.at(-1)!.id} /><b>{a.name}</b><span>{a.use}</span></a></li>)}</ul></section>
 
     </> : page === 'openings' ? <section className="tales" id="films"><header><h2>Seven openings borrowed from X</h2><p>Each one is a full film with a script, pictures, music and a video file. There are {STRUCTURES.length} story types in the studio.</p>
       <fieldset className="dabs"><legend>Your colors</legend>{THEMES.map((t, i) => <label key={t.id} title={t.name}><input type="radio" name="dab" aria-label={t.name} checked={i === theme} onChange={() => setTheme(i)} /><span style={{ background: `linear-gradient(120deg,${t.colors.primary} 0 58%,${t.colors.accent} 58%)` }} /></label>)}</fieldset></header>
