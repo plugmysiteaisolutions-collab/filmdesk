@@ -152,6 +152,8 @@ export function dress(pieces: Piece[], tpl: Template, cues: Cue[], seen: Seen[] 
     if (lay === 'away' && (seconds > 4 || c.first === 0)) lay = tpl.lays.find((l) => l !== 'away') ?? 'over'; if (c.first === 0 && lay === 'corner') lay = 'over';
     // A card never covers the face. Without room for it above, the picture moves down instead.
     const captions = c.gfx.kind === 'stat' || c.gfx.kind === 'list' || c.gfx.kind === 'versus' || c.gfx.kind === 'shot'; if (lay === 'over' && face && (captions ? face.top < ROOM + 0.1 : face.bottom > 0.56)) lay = 'split';
+    // A wide picture of someone's own is shown whole, so nothing goes on top of it.
+    if (own.some((i) => pieces[i]!.source && pieces[i]!.wide) && (lay === 'over' || lay === 'corner')) lay = 'split';
     let since = 0; for (const i of own) { const p = pieces[i]!; if (!p.cover) out[i] = [layItem(lay, tpl.skin), insertItem(c.gfx.kind, ...(c.gfx.kind === 'hook' || c.gfx.kind === 'word' || c.gfx.kind === 'ask' ? c.gfx.parts.map(lit) : c.gfx.parts)), sinceItem(since)]; since += p.to - p.from; }
   }
   let close = false; pieces.forEach((p, i) => { if (p.cover) return; if (!out[i]!.length) { close = !close; out[i] = [layItem(tpl.rest, tpl.skin, close ? tpl.punch : 1)]; } const f = faceIn(seen, p.from, p.to); out[i]!.push(faceItem(f ? (f.top + f.bottom) / 2 : 0.36)); });

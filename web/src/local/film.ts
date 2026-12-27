@@ -6,10 +6,11 @@ import { styled } from '../../../src/core/styles.ts';
 import type { Brand, Film, Scene } from '../../../src/core/schema.ts';
 import { addMoments, filmScore, score, turnOf } from '../../../src/render/music.ts';
 import { addClips, addVoice, AI_VOICE, fitRecording, fitScenes, isMade, OWN, phrases, type Talk, talkOf } from '../../../src/core/voice.ts';
-import { momentOf, zoomAt } from '../../../src/core/dna.ts';
+import { behindOf, momentOf, zoomAt } from '../../../src/core/dna.ts';
 import { insertOf, layOf } from '../../../src/core/inserts.ts';
 import { cropOf, stageOf } from '../../../src/render/inserts.ts';
 import { fitText, pose, sceneHtml, STAGE_CSS } from '../../../src/render/stage.ts';
+import type { Behind, Spot } from './behind.ts';
 import { inline, Painter, toBlob } from './raster.ts';
 
 export type Job = { film: Film; brand: Brand; format: string; quality: 'storyboard' | 'draft' | 'final' | '4k'; music: boolean; /** Keep the clips' own sound. */ sound?: boolean; voice?: string; asset: (id: string) => { blob: Blob; type: string } };
@@ -90,8 +91,18 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
       if (sound) { report(0, total, 'Writing the sound'); await new Promise((r) => setTimeout(r, 30)); const made = soundtrack(job.film.style, scenes, talk, job.music, clips);
         const at48 = new OfflineAudioContext(2, Math.ceil(made.duration * 48_000), 48_000), node = at48.createBufferSource(); node.buffer = made; node.connect(at48.destination); node.start(); await sound.add(await at48.startRendering()); sound.close(); }
     }
-    for (const [i, s] of scenes.entries()) {
-      const own = (s.visual === 'footage' || s.visual === 'demo') && s.assets[0] ? job.asset(s.assets[0]) : null, clip = own?.type.startsWith('video/') ? await film(own.blob) : null, n = still ? 1 : Math.round(s.seconds * FPS);
+    let stand: Behind | undefined;
+    for (const [i, planned] of scenes.entries()) {
+      let s = planned; const own = (s.visual === 'footage' || s.visual === 'demo') && s.assets[0] ? job.asset(s.assets[0]) : null, clip = own?.type.startsWith('video/') ? await film(own.blob) : null, n = still ? 1 : Math.round(s.seconds * FPS);
+      // Words behind the person need room around the head. Without it the caption says it alone.
+      let standing: Spot | null = null; const words = clip ? behindOf(s.items) : '', said = momentOf(s)?.at ?? 0.1;
+      if (clip && words) {
+        if (!seat(W, H, clip.track.displayWidth, clip.track.displayHeight) && !stageOf(s, f)?.paper) {
+          stand ??= await import('./behind.ts').then((m) => m.behind()).catch(() => undefined); stand?.cut();
+          const seen = stand && (await new CanvasSink(clip.track, { width: W, height: H, fit: 'cover' }).getCanvas(((s.from ?? 0) + Math.min(said + 0.3, s.seconds - 0.05)) % clip.length)); if (stand && seen) { c.drawImage(seen.canvas, 0, 0, W, H); standing = stand.spot(c, words, f.safe); stand.cut(); }
+        }
+        if (!standing) s = { ...s, items: s.items.filter((x) => behindOf([x]) === '') };
+      }
       const page = await painter.show(sceneHtml(s, brand, f, (id) => pictures.get(id) ?? '', clip && s.visual === 'footage' ? { html: '', shade: true } : undefined).replace(' data-clip', clip ? ` data-clip="${clip.track.displayWidth},${clip.track.displayHeight}"` : ' data-clip'), STAGE_CSS, fitText); if (clip && s.visual === 'footage') (page.firstElementChild as HTMLElement).style.background = 'none';
       const at = clip && s.visual === 'footage' && !stageOf(s, f)?.paper ? seat(W, H, clip.track.displayWidth, clip.track.displayHeight) : null, soft = at && softener(W, H);
       // A screen recording plays inside the demo window, so its picture there is swapped on every frame.
@@ -108,6 +119,7 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
         if (screen && shot) { screen.src = (shot.canvas as HTMLCanvasElement).toDataURL('image/jpeg', 0.9); await screen.decode().catch(() => {}); }
         pose(page, t, still ? t : s.seconds);
         if (shot && !screen) { const nearer = moment ? zoomAt(moment, t) : 1, z = near * nearer * (s.items[0] === HOLD ? 1 : 1 + 0.05 * (q / n)), X = spot.x + (spot.w - spot.w * z) / 2, Y = spot.y + (spot.h - (spot.h * z) / nearer) / 2 - (spot.h * z * (1 - 1 / nearer)) * 0.36; if (at && soft) { soft(c, shot.canvas); c.drawImage(shot.canvas, X + at.x * z, Y, at.width * z, H * z); } else if (tall) { const h = shot.canvas.height, part = (spot.h / long) * h; c.drawImage(shot.canvas, 0, (h - part) * down, shot.canvas.width, part, X, Y, spot.w * z, spot.h * z); } else c.drawImage(shot.canvas, X, Y, spot.w * z, spot.h * z); }
+        if (standing) stand!.draw(c, standing, t - said);
         // A fast move drawn once looks like a slide show. Drawn six times within the frame and mixed, it blurs as a camera does.
         const deep = !still && job.quality !== 'draft' && depthOf(s.items) && rushes(t, s.seconds) ? 6 : 1;
         for (let m = 0; m < deep; m++) { if (m) pose(page, Math.min(s.seconds - 0.002, t + (m * 0.5) / FPS / deep), s.seconds); c.globalAlpha = 1 / (m + 1); await painter.paint(c); } c.globalAlpha = 1;

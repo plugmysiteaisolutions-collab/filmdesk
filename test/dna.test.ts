@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { captioned, cutFilm, sentenced, type Word } from '../src/core/cuts.ts';
 import { check, direct, DirectAsk } from '../src/core/direct.ts';
-import { beatOf, beats, lettered, momentOf, rolesOf, starred, struck, suits, zoomAt } from '../src/core/dna.ts';
+import { beatOf, beats, behindOf, lettered, momentOf, rolesOf, standing, starred, struck, suits, zoomAt } from '../src/core/dna.ts';
 import { TALKS } from '../src/core/dna-talks.ts';
 import { format } from '../src/core/formats.ts';
 import { insertOf } from '../src/core/inserts.ts';
@@ -67,5 +67,17 @@ describe('the word that matters', () => {
   it('is heard at the right second, without clipping, and only there', () => {
     const L = new Float32Array(48_000 * 4).fill(0.9), R = L.slice(), quiet = new Float32Array(48_000 * 4), s = [said([], 'Just talking'), said(['said: 0.10 0.40 0.90 1.20', 'beat: number'], 'We saved *12* hours')];
     addMoments(L, R, 48_000, s); expect(L.reduce((n, v) => Math.max(n, Math.abs(v)), 0)).toBeLessThanOrEqual(0.951); addMoments(quiet, quiet.slice(), 48_000, s); const first = quiet.findIndex((v) => Math.abs(v) > 0.001) / 48_000; expect(first).toBeGreaterThan(2.89); expect(first).toBeLessThan(2.95);
+  });
+});
+
+describe('words behind the person', () => {
+  const piece = (text: string, more = {}) => ({ from: 0, to: 2, text, ...more }), on = (r: string) => [`beat: ${r}`];
+  it('takes the key words of an opening, a point or a number, and never two in a row', () => {
+    const out = standing([piece('We lost *$4,000* a month'), piece('It is *simple.*'), piece('Keep it *short.*'), piece('Do you *know?*')], [on('number'), on('point'), on('point'), on('question')]).map(behindOf); expect(out).toEqual(['$4,000', '', 'SHORT', '']);
+  });
+  it('leaves covers, cards and long phrases alone', () => expect(standing([piece('*Hello*', { cover: 'a' }), piece('*This one is far too long to fit*'), piece('Plain')], [on('hook'), on('hook'), []]).map(behindOf)).toEqual(['', '', '']));
+  it('keeps the caption quiet only where the words can stand', () => {
+    const b = Brand.parse({ name: 'Northline' }), film = cutFilm({ clip: 'c', pieces: [{ from: 0, to: 2, text: 'We lost *$4,000*' }], items: [['beat: number', 'behind: $4,000']], style: 'captions', title: '', voice: '', end: null }, b), draw = (back?: { html: string; shade: boolean }) => sceneHtml(film.scenes[0]!, styled(b, film), format('reel'), (x) => x, back);
+    expect(draw({ html: '', shade: true })).toContain('data-words="$4,000"'); expect(draw({ html: '', shade: true })).not.toContain('bt-number'); expect(draw()).toContain('bt-number'); expect(draw()).not.toContain('canvas');
   });
 });

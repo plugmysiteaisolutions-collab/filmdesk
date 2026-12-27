@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captioned, cutFilm, type Word } from '../src/core/cuts.ts';
+import { captioned, cutFilm, gallery, type Word } from '../src/core/cuts.ts';
 import { check, direct, DirectAsk, score, step, unsaid, weak } from '../src/core/direct.ts';
 import { faceOf, insertOf, layOf } from '../src/core/inserts.ts';
 import { format } from '../src/core/formats.ts';
@@ -44,4 +44,11 @@ describe('the director', () => {
   it('does not call a plan good when nobody checked it', async () => { const m = plays([good], [new Error('busy')]); expect(await direct(ask(), m.write)).toMatchObject({ cards: good, done: false }); });
   it('chooses one of the designs, and only one that exists', async () => { const m = plays([[{ design: 'report' }, ...good]]), r = await step(ask({ template: 'auto' }), m.write); expect(r).toMatchObject({ template: 'report', cards: good }); expect(m.log[0]!.prompt).toContain('front-desk:'); expect((await step(ask({ template: 'auto' }), plays([[{ design: 'made-up' }, ...good]]).write)).template).toBe('auto'); });
   it('scores a plan', () => { const a = score(check(good, pieces), pieces), b = score(check([{ first: 3, last: 3, show: 'word', words: ['made up'] }], pieces), pieces); expect(a.opens).toBe(1); expect(b.true).toBe(0); });
+});
+
+describe('designs on your own pictures', () => {
+  const LINES = ['Most teams reply in two days', 'We reply in 9 minutes', '', 'Inbox, calendar, and billing in one place'], shots = gallery(LINES.map((text, i) => ({ source: `p${i}`, text, wide: i === 1 })));
+  it('shows each picture long enough to read its line', () => { expect(shots.map((p) => p.source)).toEqual(['p0', 'p1', 'p2', 'p3']); for (const p of shots) expect(p.to - p.from).toBeGreaterThanOrEqual(2.4); expect(shots[1]!.from).toBe(shots[0]!.to); });
+  it('wears every design in every size, with a wide picture shown whole', () => { const read = shots.map((p) => ({ ...p, text: p.text && `${p.text}.` })); for (const t of TEMPLATES) { const film = cutFilm({ clip: 'p0', pieces: shots, items: dress(read, t, cuesFrom(read)), style: t.look, title: '', voice: '', end: null }, brand); expect(film.scenes.map((s) => s.assets[0])).toEqual(['p0', 'p1', 'p2', 'p3']); expect(film.scenes.every((s) => s.visual === 'footage')).toBe(true); expect(film.scenes[1]!.voice).toBe(LINES[1]); for (const f of ['reel', 'wide'] as const) expect(sceneHtml(film.scenes[1]!, styled(brand, film), format(f), (x) => x), t.id).toContain('object-fit:contain'); } });
+  it('keeps the product window for a wide picture without a design', () => { const film = cutFilm({ clip: 'p0', pieces: shots, style: 'captions', title: '', voice: '', end: null }, brand); expect(film.scenes.map((s) => s.visual)).toEqual(['footage', 'demo', 'footage', 'footage']); });
 });

@@ -4,6 +4,17 @@ import { type Asset, type Brand, type Film, file, type Format } from './api.ts';
 import { Button } from './ui.tsx';
 import './player.css';
 
+type Stand = Awaited<ReturnType<typeof import('./local/behind.ts')['behind']>>;
+let cutter: Promise<Stand | null> | undefined; const spots = new WeakMap<Element, { spot: ReturnType<Stand['spot']>; drawn: number }>();
+/** Words behind the person, in the preview. The canvas shows the same picture as the clip under it, with the words in between. */
+async function standBehind(el: HTMLElement, t: number, safe: Format['safe']) {
+  const at = el.querySelector<HTMLCanvasElement>('canvas.bh'), v = el.querySelector<HTMLVideoElement>('.bg video'); if (!at || !v) return; const since = t - Number(at.dataset.at); at.style.visibility = since < 0 ? 'hidden' : 'visible'; if (since < 0) return;
+  const cut = await (cutter ??= import('./local/behind.ts').then((m) => m.behind()).catch(() => null)); if (!cut || !at.isConnected || v.readyState < 2 || el.querySelector('[data-soft]')) return;
+  const was = spots.get(at), now = performance.now(); if (was && (!was.spot || now - was.drawn < 60)) return; const c = at.getContext('2d')!; if (!was) { at.width = el.offsetWidth / 2; at.height = el.offsetHeight / 2; cut.cut(); }
+  const k = Math.max(at.width / v.videoWidth, at.height / v.videoHeight), w = v.videoWidth * k, h = v.videoHeight * k; c.drawImage(v, (at.width - w) / 2, (at.height - h) / 2, w, h);
+  const spot = was ? was.spot : cut.spot(c, at.dataset.words!, safe); spots.set(at, { spot, drawn: now }); if (spot) cut.draw(c, spot, since); else c.clearRect(0, 0, at.width, at.height);
+}
+
 export const StageStyles = () => <style>{STAGE_CSS}</style>;
 /** Where pictures come from. The customer site swaps this for files that have not been sent yet. */
 export const Pictures = createContext((id: string) => file(`/assets/${encodeURIComponent(id)}`));
@@ -21,10 +32,10 @@ export const Frame = memo(function Frame({ scene, brand, format, at, assets, lab
     el.querySelectorAll<HTMLImageElement>('img[data-pic]').forEach((m) => { const id = m.dataset.pic!, url = src(id); if (url.startsWith('/real/')) m.src = url.replace(/mp4$/, 'jpg'); else if ((assets as (Asset & { id: string })[] | undefined)?.find((a) => a.id === id)?.type.startsWith('video/')) { const v = document.createElement('video'); v.src = `${url}#t=0.5`; v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.style.cssText = m.style.cssText; m.replaceWith(v); } });
     fitText(el); let live = true; void document.fonts.ready.then(() => { if (live) fitText(el); }); return () => { live = false; }; }, [html]);
   useLayoutEffect(() => {
-    const el = inner.current!, draw = () => pose(el, at ?? scene.seconds, scene.seconds), arrived = () => { fitText(el); draw(); }; draw();
+    const el = inner.current!, draw = () => { pose(el, at ?? scene.seconds, scene.seconds); void standBehind(el, at ?? scene.seconds, format.safe); }, arrived = () => { fitText(el); draw(); }; draw();
     // A demo is measured from its picture, and a tall clip moves the words, so draw again once it has arrived.
-    const media = [...el.querySelectorAll('.shot img, .shot video, .bg img, .bg video, .dp img')]; media.forEach((m) => { m.addEventListener('load', arrived); m.addEventListener('loadedmetadata', arrived); });
-    return () => media.forEach((m) => { m.removeEventListener('load', arrived); m.removeEventListener('loadedmetadata', arrived); });
+    const media = [...el.querySelectorAll('.shot img, .shot video, .bg img, .bg video, .dp img')]; media.forEach((m) => { m.addEventListener('load', arrived); m.addEventListener('loadedmetadata', arrived); m.addEventListener('loadeddata', draw); m.addEventListener('seeked', draw); });
+    return () => media.forEach((m) => { m.removeEventListener('load', arrived); m.removeEventListener('loadedmetadata', arrived); m.removeEventListener('loadeddata', draw); m.removeEventListener('seeked', draw); });
   }, [html, at, scene.seconds]);
   useEffect(() => {
     if (playing === undefined) return; const from = scene.from ?? 0, off: (() => void)[] = [];

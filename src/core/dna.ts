@@ -90,6 +90,17 @@ export function momentOf(s: { items: string[]; headline: string; seconds: number
 /** How close the picture is at `t`. It gets there in a quarter of a second and stays, so the next cut lets it go. */
 export function zoomAt(m: { at: number; nearer: number } | null, t: number) { return m ? 1 + m.nearer * (1 - (1 - Math.max(0, Math.min(1, (t - m.at + 0.05) / 0.26))) ** 3) : 1; }
 
+const BEHIND = 'behind: ';
+/** Big words that stand behind the person while this caption is on. */
+export const behindOf = (items: string[]): string => items.find((i) => i.startsWith(BEHIND))?.slice(BEHIND.length) ?? '';
+/** Puts the key words of an opening, a point or a number behind the person. Never on two pieces in a row, and never where a card or a cover already is. */
+export function standing(pieces: Piece[], items: string[][]): string[][] {
+  let before = false; return pieces.map((p, i) => {
+    const own = items[i] ?? [], r = beatOf(own)?.role, lit = [...p.text.matchAll(/\*([^*]+)\*/g)].map((m) => m[1]!).join(' ').replace(/[^\p{L}\p{N}%$€£' .,]/gu, '').replace(/[.,]+(?=\s|$)/g, '').trim();
+    const go = !before && !p.cover && !insertOf(own) && ['hook', 'point', 'number'].includes(r ?? '') && lit.length > 1 && lit.length <= 16; before = go; return go ? [...own, BEHIND + lit.toUpperCase()] : own;
+  });
+}
+
 export type Fit = { id: string; why: string };
 const GROUP: Record<string, string> = { saas: 'Tech and SaaS', ai: 'Tech and SaaS', fitness: 'Health and fitness', realestate: 'Real estate', ecommerce: 'Online shops', restaurant: 'Local business' };
 /** The designs that suit a script, best first: who is talking, what they say a lot of, and how fast. */
@@ -97,7 +108,7 @@ export function suits(pieces: Piece[], about = ''): Fit[] {
   const lines = talk(pieces).map((s) => s.text), roles = rolesOf(lines), many = (r: Role) => roles.filter((x) => x === r).length, seconds = pieces.reduce((n, p) => n + p.to - p.from, 0) || 1, pace = pieces.reduce((n, p) => n + p.text.split(/\s+/).filter(Boolean).length, 0) / seconds;
   const niche = guessFrom([about, lines.join(' ')]), home = GROUP[niche.id] ?? (TEMPLATES.some((t) => t.group === niche.group) ? niche.group : ''), numbers = many('number'), lists = many('steps'), asks = many('question'), fast = pace > 2.9, slow = pace < 2.1;
   const rate = (t: Template) => { const why: string[] = []; let n = 0;
-    if (home && t.group === home) { n += 3; why.push(`made for ${home.toLowerCase()}`); }
+    if (home && t.group === home) { n += 3; why.push(`made for ${home.toLowerCase().replace('saas', 'SaaS')}`); }
     if (numbers > 1 && /number|stat|countdown/i.test(`${t.name} ${t.about}`)) { n += 2.5; why.push(`you say ${numbers} numbers`); }
     if (lists && /list|card|panel|window/i.test(`${t.name} ${t.about}`)) { n += 1.2; why.push('you list things'); }
     if (asks > 1 && /line|note|talk|serif/i.test(t.name)) { n += 1; why.push('you ask questions'); }
