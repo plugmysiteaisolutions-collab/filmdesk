@@ -1,8 +1,10 @@
 import { upload } from '@vercel/blob/client';
 import { useEffect, useState } from 'react';
-import { backend, useAction } from './api.ts';
+import { backend, call, type RenderRow, useAction } from './api.ts';
 import { Button, Dialog, Field, PickMany, Problem } from './ui.tsx';
+import { needMark } from './local/mark.ts';
 import { proof } from './trial.ts';
+import { APP } from './where.ts';
 
 const NAMES: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', facebook: 'Facebook', linkedin: 'LinkedIn', x: 'X', threads: 'Threads' };
 const PAGES = { Instagram: 'https://www.instagram.com/', TikTok: 'https://www.tiktok.com/upload', YouTube: 'https://www.youtube.com/upload', Facebook: 'https://www.facebook.com/', X: 'https://x.com/compose/post', LinkedIn: 'https://www.linkedin.com/feed/', Threads: 'https://www.threads.com/' };
@@ -21,29 +23,45 @@ async function ask<T>(action: string, more: object = {}): Promise<T> {
 }
 
 type Ready = { get: () => Promise<Blob>; name: string; caption?: string };
-const fileOf = async ({ get, name }: Ready) => { const b = await get(); return new File([b], name, { type: b.type || (name.endsWith('.png') ? 'image/png' : 'video/mp4') }); };
-const keep = (file: File) => { const a = document.createElement('a'), url = URL.createObjectURL(file); a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30_000); };
+export const fileOf = async ({ get, name }: Ready) => { const b = await get(); return new File([b], name, { type: b.type || (name.endsWith('.png') ? 'image/png' : 'video/mp4') }); };
+export const keep = (file: File) => { const a = document.createElement('a'), url = URL.createObjectURL(file); a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30_000); };
 
-/** "Post it": send a finished picture to any app, or, on a paid plan, post and schedule a video from here. */
+/** "Share": send a finished picture to any app, or, on a paid plan, post and schedule a video from here. */
 export function PostIt(ready: Ready) {
   const [file, setFile] = useState<File>(), { busy, error, run } = useAction();
-  return <><Button busy={!!busy} onClick={() => void run('open', async () => setFile(await fileOf(ready)))}>Post it</Button><Problem>{error}</Problem>
-    {file && <Dialog title="Post it" onClose={() => setFile(undefined)}><Send file={file} first={ready.caption ?? ''} /></Dialog>}</>;
+  return <><Button busy={!!busy} onClick={() => void run('open', async () => setFile(await fileOf(ready)))}>Share</Button><Problem>{error}</Problem>
+    {file && <Dialog title="Share" onClose={() => setFile(undefined)}><Send file={file} first={ready.caption ?? ''} /></Dialog>}</>;
 }
 
-/** What to do with a finished video: download it, or pick where to post it. */
-export function TakeIt(ready: Ready) {
+/** Whether files made now carry our mark. Undefined until we know. */
+export function useMark(film?: { site?: string | undefined }) {
+  const [on, set] = useState<boolean>(), site = film?.site;
+  useEffect(() => { if (!backend.live) { set(false); return; } let live = true; const ask = () => void needMark({ site: site ?? '' }).then((m) => { if (live) set(m); }); ask(); addEventListener('access', ask); return () => { live = false; removeEventListener('access', ask); }; }, [site]);
+  return on;
+}
+
+/** Under a video that carries our mark: how to get it without, and, once that is paid for, the button that makes it. */
+function Marked({ made, onAgain }: { made: RenderRow; onAgain?: (() => void) | undefined }) {
+  const still = useMark(), { busy, error, run } = useAction();
+  if (still === undefined) return null;
+  if (still) return <p className="note">This free version says “Made with GetFilmdesk”.{!APP && <> Paid access downloads it without. <a href="#account">Get it without the mark</a></>}</p>;
+  return <div className="acts"><Button busy={!!busy} onClick={() => void run('again', async () => { const { filmId, format, look, quality, music, sound, voice } = made; await call('/renders', 'POST', { filmId, format, look, quality, music, sound, voice }); onAgain?.(); })}>Make it again without the mark</Button><Problem>{error}</Problem></div>;
+}
+
+/** What to do with a finished video: download it, share it, or pick where to post it. */
+export function TakeIt({ made, onAgain, ...ready }: Ready & { made?: RenderRow | undefined; onAgain?: () => void }) {
   const [file, setFile] = useState<File>(), [place, setPlace] = useState<Place>(), [said, say] = useState(''), { busy, error, run } = useAction();
   const post = (to: Place) => void run(to, async () => { const f = await fileOf(ready); setPlace(to); setFile(f); });
   return <div className="takeit">
-    <Button kind="main" busy={busy === 'save'} disabled={!!busy} onClick={() => void run('save', async () => { keep(await fileOf(ready)); say(document.documentElement.classList.contains('phone') ? '' : 'Look in your downloads.'); })}>Download video</Button>
+    <div className="acts"><Button kind="main" busy={busy === 'save'} disabled={!!busy} onClick={() => void run('save', async () => { keep(await fileOf(ready)); say(document.documentElement.classList.contains('phone') ? '' : 'Look in your downloads.'); })}>Download</Button><Button busy={busy === 'share'} disabled={!!busy} onClick={() => void run('share', async () => { const f = await fileOf(ready); setPlace(undefined); setFile(f); })}>Share</Button></div>
+    {made?.marked && <Marked made={made} onAgain={onAgain} />}
     <div role="group" aria-label="Post it to"><b>Post it to</b><div className="places">{PLACES.map((n) => <Button key={n} busy={busy === n} disabled={!!busy} onClick={() => post(n)}>{n}</Button>)}</div></div>
     {said && <p className="dim" role="status">{said}</p>}<Problem>{error}</Problem>
-    {file && <Dialog title={`Post to ${place}`} onClose={() => setFile(undefined)}><Send file={file} first={ready.caption ?? ''} place={place} /></Dialog>}
+    {file && <Dialog title={place ? `Post to ${place}` : 'Share'} onClose={() => setFile(undefined)}><Send file={file} first={ready.caption ?? ''} place={place} /></Dialog>}
   </div>;
 }
 
-function Send({ file, first, place }: { file: File; first: string; place?: Place | undefined }) {
+export function Send({ file, first, place }: { file: File; first: string; place?: Place | undefined }) {
   const [text, setText] = useState(first), [said, say] = useState(''), { error, run } = useAction();
   const can = !!navigator.canShare?.({ files: [file] }), sheet = can && onPhone();
   const copyText = () => (text ? navigator.clipboard.writeText(text).then(() => true, () => false) : Promise.resolve(false));

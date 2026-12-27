@@ -16,10 +16,13 @@ export const ticketFor = (url: string) => { const k = read(); return (covered(ur
 export const spent = (url: string) => { const k = read(), t = ticketFor(url), h = host(url); if (!t) return 0; const end = k.sites[h] === t && k.ends?.[h] ? k.ends[h] : Date.now() + AD_DAYS * 864e5; write({ sites: { ...k.sites, [h]: t }, ends: { ...k.ends, [h]: end }, ...(k.fresh && k.fresh !== t ? { fresh: k.fresh } : {}) }); return end; };
 export const covered = (url: string) => (read().ends?.[host(url)] ?? 0) > Date.now();
 export type Gate = 'open' | 'locked' | /** We could not find out, so nothing is given away. */ 'unknown';
+/** Our own team. The server says so, and it is asked once a visit. */
+let owner: Promise<boolean> | undefined;
+export const isOwner = () => (owner ??= !proof().pass ? Promise.resolve(false) : fetch('/api/research', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...proof(), action: 'status' }) }).then((r) => r.json()).then((me: { admin?: boolean } | null) => !!me?.admin).catch(() => { owner = undefined; return false; }));
 /** Whether this website's ad may be made here. Asked again each time a video is made, not only on the page that sells it. */
 export async function adGate(url: string): Promise<Gate> {
   if (covered(url)) return 'open';
-  if (proof().pass) { const me = (await fetch('/api/research', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...proof(), action: 'status' }) }).then((r) => r.json()).catch(() => null)) as { admin?: boolean } | null; if (me?.admin) return 'open'; }
+  if (await isOwner()) return 'open';
   return (await offer()).ad ? 'locked' : 'unknown';
 }
 export async function needAd(url: string) {
