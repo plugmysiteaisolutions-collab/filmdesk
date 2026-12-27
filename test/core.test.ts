@@ -29,6 +29,7 @@ describe('drafts', () => {
 });
 describe('checks', () => {
   const film = (x: object) => Film.parse({ title: 't', brief: {}, scenes: [{ id: 'a', role: 'Hook', headline: 'Call us today', seconds: 4, visual: 'words', ...x }] });
+  it('does not read a day count followed by a word like "starts" as a star rating', () => { expect(checkFilm(film({ headline: 'Day 1 it starts' }), brand).filter((c) => /not in your facts/.test(c.text))).toEqual([]); });
   it('flags claims that are not in the facts, and accepts the ones that are', () => { expect(checkFilm(film({ headline: 'Over 500 customers' }), brand).some((c) => c.text.includes('500 customers'))).toBe(true); expect(checkFilm(film({ headline: 'With 12 years behind us' }), brand).some((c) => /not in your facts/.test(c.text))).toBe(false); });
   it('flags text too long to read, missing footage and placeholder reviews', () => { const all = [{ headline: 'one two three four five six seven eight nine ten', seconds: 1 }, { visual: 'footage' }, { visual: 'review', items: ['Paste the exact review here'] }]; for (const x of all) expect(checkFilm(film(x), brand).some((c) => c.level === 'fix')).toBe(true); });
 });

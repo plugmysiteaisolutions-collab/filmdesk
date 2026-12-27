@@ -38,4 +38,8 @@ describe('Real footage ads', () => {
     const all = ADS.flatMap((a) => a.shots); expect(new Set(all.map((s) => s.id)).size).toBe(all.length);
     for (const s of all) { expect(existsSync(join(dir, s.file)), s.file).toBe(true); expect(statSync(join(dir, s.file)).size).toBeLessThan(4_000_000); expect(credits).toContain(s.file); }
   });
+  it('drops the sound made for a clip once the customer puts their own in its place', () => {
+    const s = SCRIPTS[0]!, film = realAd({ ad: 'home', script: s.id, lines: linesFor(s, brand), end: endLine(s, brand), style: 'cinema', clips: { ...clips, tap: 'mine' }, own: ['tap'] }, brand);
+    expect(film.scenes[0]!.assets).toEqual(['mine']); expect(film.scenes[0]!.items).toEqual([]); expect(film.scenes[1]!.items).toEqual(['sound: ringing']);
+  });
 });

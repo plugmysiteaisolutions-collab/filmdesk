@@ -101,9 +101,9 @@ export function endLine(s: Script, brand: Pick<Brand, 'name' | 'action'>): Line 
 /** The customer's own screen, shown right after the turn. Startups sell a product people have to see. */
 export type Product = { asset: string; text: string; say?: string };
 /** Builds the film. `clips` gives the stored file for each shot. */
-export function realAd(ask: { ad: string; script: string; lines: Line[]; end: Line; style: StyleId; clips: Record<string, string>; product?: Product | undefined; /** One line for each shot, then the last card. */ say?: string[]; narrator?: string }, brand: Pick<Brand, 'name'>): Film {
+export function realAd(ask: { ad: string; script: string; lines: Line[]; end: Line; style: StyleId; clips: Record<string, string>; product?: Product | undefined; /** One line for each shot, then the last card. */ say?: string[]; narrator?: string; /** Shots that show the customer's own picture or video. They lose the sound made for the clip they replace. */ own?: string[] }, brand: Pick<Brand, 'name'>): Film {
   const ad = adOf(ask.ad), s = scriptOf(ad, ask.script), turn = ad.shots.findIndex((x) => x.id === ad.turn);
-  const scenes = ad.shots.map((x, i) => ({ id: `real-${x.id}`, role: x.name, headline: ask.lines[i]?.text ?? '', sub: ask.lines[i]?.small ?? '', voice: ask.say?.[i] || PAUSE, visual: 'footage', assets: ask.clips[x.id] ? [ask.clips[x.id]!] : [], items: x.sound ? [`sound: ${x.sound}`] : [], seconds: x.seconds, tone: i < turn ? 'dark' : 'light' }));
+  const scenes = ad.shots.map((x, i) => ({ id: `real-${x.id}`, role: x.name, headline: ask.lines[i]?.text ?? '', sub: ask.lines[i]?.small ?? '', voice: ask.say?.[i] || PAUSE, visual: 'footage', assets: ask.clips[x.id] ? [ask.clips[x.id]!] : [], items: x.sound && !ask.own?.includes(x.id) ? [`sound: ${x.sound}`] : [], seconds: x.seconds, tone: i < turn ? 'dark' : 'light' }));
   const shown = ask.product ? [{ id: 'real-product', role: 'Your product', headline: ask.product.text, voice: ask.product.say || spoken(ask.product.text), visual: 'demo', assets: [ask.product.asset], seconds: 4, tone: 'light' }] : [];
   return Film.parse({
     title: `${brand.name}: ${ad.name}`.slice(0, 120), style: ask.style, ownColors: true, workflow: 'real-footage', narrator: ask.narrator ?? '',

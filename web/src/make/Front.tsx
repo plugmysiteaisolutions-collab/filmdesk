@@ -41,7 +41,7 @@ export function FrontPage() {
       <form onSubmit={open}><label>Company name<input value={name} maxLength={60} autoComplete="organization" placeholder="Northwind" onChange={(e) => setName(e.target.value)} /></label><button className="btn main big">Make my ad</button></form><p className="fine">Free for 7 days. Your films stay in your browser.</p></div>
       <div className="screen"><RealAd brand={brand} /></div></section>
 
-    <section className="strip" id="ads"><header><h2>Real footage. <em>Your words.</em></h2><p>Each one is a finished edit with sound, a script and a last card. You only change what it says.</p></header>
+    <section className="strip" id="ads"><header><h2>Real footage. <em>Your words.</em></h2><p>Each one is a finished edit with sound and a script. Change what it says, swap any shot for your own picture or video, and add your voice.</p></header>
       <ul>{ADS.map((a) => <li key={a.id}><a href="/studio#films/real" onClick={keep}><Loop id={a.shots.at(-1)!.id} /><b>{a.name}</b><span>{a.use}</span></a></li>)}</ul></section>
 
     <section className="yours" id="yours"><div className="screen"><CutDemo brand={brand} /></div>
