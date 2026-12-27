@@ -1,3 +1,4 @@
+import { ReviewsAsk } from '../core/reviews.ts';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { FORMATS } from '../core/formats.ts';
@@ -62,6 +63,7 @@ export function mcpServer(studio: Studio, ws: string) {
   tool('plan_posts', 'Suggest a posting plan. Nothing is added until you call save_post.', PlanAsk.shape, { open: true }, (a) => studio.plan(ws, a));
   tool('list_posts', 'The content calendar, with tracked links and clicks.', {}, { read: true }, () => studio.posts(ws));
   tool('save_post', 'Add a post to the calendar, or replace one by id. A destination gets a tracked link. This does not publish anything.', { id: id.optional(), post: Post }, { destroys: true }, (a) => studio.savePost(ws, a.post, a.id));
+  tool('make_review_posts', 'Turn real customer reviews into a video, a picture and planned posts each. Use only reviews the owner gave you, word for word: `line` must be an exact part of `text`. Ask the owner before setting mayUse. Nothing is published.', ReviewsAsk.shape, {}, (a) => studio.makeReviewPosts(ws, a));
   tool('add_result', 'Record how a post is doing. Numbers are running totals on that date.', Result.shape, { destroys: true }, (a) => studio.addResult(ws, a));
   tool('get_analysis', 'What is working, what to fix and what to make next, from recorded results.', {}, { read: true }, () => studio.analysis(ws));
   tool('list_orders', 'Film orders from the customer site, with their status, price, storyboard and what still needs a look.', {}, { read: true }, () => studio.desk.desk(ws));

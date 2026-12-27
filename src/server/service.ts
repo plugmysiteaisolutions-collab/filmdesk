@@ -23,6 +23,7 @@ import { Autopilot } from './autopilot.ts';
 import { Hooks } from './hooks.ts';
 import { ShopDesk } from './shop.ts';
 import { Card } from '../core/cards.ts';
+import { reviewCard, reviewFilm, reviewPosts, ReviewsAsk, WORKFLOW as REVIEW } from '../core/reviews.ts';
 import { Play, playbook, playPosts } from '../core/playbooks.ts';
 import type { Store } from './db.ts';
 
@@ -154,7 +155,7 @@ export class Studio {
   // Calendar
   posts(ws: string) { const links = this.store.links(ws); return this.store.list<Post>(ws, 'post').sort((a, b) => a.date.localeCompare(b.date)).map((p) => { const l = links.get(p.id); return { ...p, link: l ? `${this.publicUrl}/l/${l.code}` : '', clicks: l?.clicks ?? 0 }; }); }
   savePost(ws: string, data: unknown, id?: string) {
-    const p = Post.parse(data); if (p.filmId) this.film(ws, p.filmId); if (id) this.must(this.store.get(ws, 'post', id), 'post');
+    const p = Post.parse(data); if (p.filmId) this.film(ws, p.filmId); if (p.cardId) this.must(this.store.get(ws, 'card', p.cardId), 'picture'); if (id) this.must(this.store.get(ws, 'post', id), 'post');
     const saved = this.store.put(ws, 'post', id ?? randomUUID(), p); let to = '';
     if (p.destination) { const u = new URL(p.destination); for (const [k, v] of [['utm_source', p.channel], ['utm_medium', 'video'], ['utm_campaign', p.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60)]] as const) if (!u.searchParams.has(k)) u.searchParams.set(k, v); to = u.href; }
     this.store.setLink(ws, saved.id, to); return this.posts(ws).find((x) => x.id === saved.id)!;
@@ -176,7 +177,19 @@ export class Studio {
   // Posts and memes
   cards(ws: string) { return this.store.list<Card>(ws, 'card'); }
   saveCard(ws: string, data: unknown, id?: string) { if (id) this.must(this.store.get(ws, 'card', id), 'post'); return this.store.put(ws, 'card', id ?? randomUUID(), Card.parse(data)); }
-  removeCard(ws: string, id: string) { if (!this.store.remove(ws, 'card', id)) this.must(null, 'post'); }
+  removeCard(ws: string, id: string) { if (!this.store.remove(ws, 'card', id)) this.must(null, 'post'); for (const p of this.store.list<Post>(ws, 'post')) if (p.cardId === id) this.store.put(ws, 'post', p.id, Post.parse({ ...p, cardId: '' })); }
+  /** A video, a picture and planned posts from each real review. Everything is checked before anything is saved, and nothing is published. */
+  makeReviewPosts(ws: string, data: unknown) {
+    const ask = ReviewsAsk.parse(data), brand = this.needBrand(ws), had = new Set(this.films(ws).filter((f) => f.workflow === REVIEW).map((f) => f.brief.notes));
+    const plans = ask.reviews.map((r) => { const film = reviewFilm(r, brand, ask.tone); if (had.has(film.brief.notes)) throw new UserError(`You already made posts from the review by ${r.name}. Look on your calendar.`, 409); had.add(film.brief.notes); return { r, film, card: reviewCard(r, brand, ask.tone) }; });
+    let note = '';
+    const made = plans.map(({ r, film: f, card: c }, i) => {
+      const film = this.store.put(ws, 'film', randomUUID(), f), card = this.saveCard(ws, c), posts = reviewPosts(r, i, ask, brand, film.id, card.id).map((p) => this.savePost(ws, p));
+      if (this.renderer && !note) try { this.render(ws, { filmId: film.id, format: 'reel', look: 'motion', quality: 'final', music: true }); } catch (e) { if (!(e instanceof UserError)) throw e; note = e.message; }
+      return { name: r.name, filmId: film.id, cardId: card.id, posts: posts.length };
+    });
+    return { made, note };
+  }
 
   // Playbooks
   plays(ws: string) { return this.store.list<Play>(ws, 'play').sort((a, b) => b.start.localeCompare(a.start)); }
