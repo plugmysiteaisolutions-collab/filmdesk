@@ -105,3 +105,11 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:12px 10p
 .yours{background:var(--card);border-radius:16px;padding:16px;margin:0 0 16px}.yours h2{margin:0 0 10px;font-size:18px}
 .real .shots{border:0;padding:0;margin:0;display:grid;gap:10px}.real .shots ol{list-style:none;margin:0;padding:0;display:grid;gap:14px}.real .shots li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;align-items:start}.real .shots li>div{display:grid;gap:6px}.real .shots b{font-size:14px}.real .shots .small{font-size:14px}.shotpic{display:block;width:72px;aspect-ratio:9/16;padding:0;border:0;border-radius:10px;overflow:hidden;background:#1d2220;cursor:pointer}.shotpic video{width:100%;height:100%;object-fit:cover;display:block}.shotpic[aria-pressed=true]{outline:3px solid var(--green);outline-offset:2px}span.shotpic{cursor:default}
 .ways .look video{height:300px;width:169px;object-fit:cover;border-radius:14px;background:#1d2220}@media(min-width:901px) and (max-width:1300px){.ways{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* The finished film: video on one side, what to do next on the other. */
+.ready{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:center;margin-top:22px;padding:clamp(16px,2.4vw,26px);border-radius:20px;background:var(--mist);box-shadow:0 1px 0 rgba(0,0,0,.04),0 18px 40px -24px rgba(0,0,0,.28)}
+.ready video{max-height:min(560px,70vh);max-width:100%;border-radius:14px;background:#000;display:block}
+.ready-side{display:grid;gap:12px;align-content:center;min-width:0}.ready-side h3{margin:0;font-size:clamp(24px,3vw,32px);letter-spacing:-.02em;text-wrap:balance}.ready-side h3:focus{outline:none}.ready-side p{margin:0}
+.ready-kick{font:600 12px/1 Inter;letter-spacing:.08em;text-transform:uppercase;color:var(--green,#12805c)}
+.ready-apps{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px}.ready-apps a{font-weight:600}
+@media(max-width:760px){.ready{grid-template-columns:minmax(0,1fr)}.ready video{margin-inline:auto}.ready .acts>.btn{flex:1 1 auto}}
