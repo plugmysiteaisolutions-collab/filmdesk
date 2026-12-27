@@ -38,6 +38,15 @@ export function Moving({ films, onPick, onTurn, hold = false, under, children }:
 
   useEffect(() => { busy.current = hold; run(); }, [hold]);
 
+  /* Two fingers sideways on a trackpad, or Shift and the wheel, move the row. Up and down still move the page. React's own wheel handler cannot stop the browser from going back a page. */
+  useEffect(() => {
+    const el = box.current!, wheel = (e: WheelEvent) => {
+      if (!glide.current || e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      e.preventDefault(); cancelAnimationFrame(slide.current); go(Number(glide.current.currentTime ?? 0) + ((e.deltaX * (e.deltaMode ? 16 : 1)) / step()) * PACE * 1000);
+    };
+    el.addEventListener('wheel', wheel, { passive: false }); return () => el.removeEventListener('wheel', wheel);
+  }, [all]);
+
   const down = (e: PointerEvent) => { if (!glide.current || e.button) return; cancelAnimationFrame(slide.current); drag.current = { x: e.clientX, at: Number(glide.current.currentTime ?? 0), moved: false, last: e.clientX, time: e.timeStamp, speed: 0 }; held.current = true; run(); };
   const pull = (e: PointerEvent) => {
     const d = drag.current; if (!d) return; const dx = e.clientX - d.x;
