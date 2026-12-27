@@ -51,7 +51,7 @@ describe('what listening writes down', () => {
 describe('the director and the captions', () => {
   const pieces = cut('Most teams answer too late. We reply in nine minutes. What would you do?');
   it('takes a caption job only where the words allow it', () => { const { roles, faults } = check([{ sentence: 0, caption: 'problem' }, { sentence: 0, caption: 'question' }, { sentence: 2, caption: 'number' }, { sentence: 9, caption: 'ask' }], pieces); expect(roles).toEqual({ 0: 'problem' }); expect(faults).toHaveLength(3); });
-  it('asks for them', async () => { let system = ''; await direct(DirectAsk.parse({ template: 'stat-cards', lines: sentencesOf(pieces) }), templateOf('stat-cards')!, async (s) => { system = s; return '[]'; }); expect(system).toContain('"caption":"hook|problem'); });
+  it('asks for them', async () => { let system = ''; await direct(DirectAsk.parse({ template: 'stat-cards', lines: sentencesOf(pieces) }), async (s) => { system ||= s; return '[]'; }); expect(system).toContain('"caption":"hook|problem'); });
 });
 
 it('suggests designs from what is said, each with a reason', () => { const fits = suits(cut(GYM.text), 'Gym and personal training'); expect(fits.length).toBeGreaterThan(0); expect(templateOf(fits[0]!.id)!.group).toBe('Health and fitness'); for (const f of fits) expect(f.why).not.toBe(''); });

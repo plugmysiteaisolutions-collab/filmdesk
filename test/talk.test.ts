@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { captioned, cutFilm, type Word } from '../src/core/cuts.ts';
-import { check, direct, DirectAsk, score, unsaid } from '../src/core/direct.ts';
+import { check, direct, DirectAsk, score, step, unsaid, weak } from '../src/core/direct.ts';
 import { faceOf, insertOf, layOf } from '../src/core/inserts.ts';
 import { format } from '../src/core/formats.ts';
 import { Brand } from '../src/core/schema.ts';
@@ -31,9 +31,17 @@ describe('the director', () => {
   it('reads number words as figures', () => { expect(tokens('Nine minutes, 1,240 crews.')).toEqual(['9', 'minutes', '1240', 'crews']); });
   it('takes cards that were said, at the moment they are said', () => { const { cues, faults } = check(good, pieces); expect(faults).toEqual([]); expect(kinds(cues)).toEqual(['hook', 'list', 'stat']); const t = cues[1]!.gfx.parts.map((p) => Number(p.split('~')[0])); expect(t[1]).toBeGreaterThan(t[0]!); expect(t[2]).toBeGreaterThan(t[1]!); });
   it('throws out anything that was not said', () => { const { cues, faults } = check([{ first: 2, last: 2, show: 'stat', words: ['12', 'minutes per reply'] }, { first: 0, last: 0, show: 'word', words: ['Trusted by thousands'] }, { first: 50, last: 50, show: 'word', words: ['x'] }, { first: 3, last: 3, show: 'shot', picture: 4 }], pieces); expect(cues).toEqual([]); expect(faults).toHaveLength(4); expect(faults.join()).toContain('trusted, thousands'); });
-  it('tries once more with the reasons, and keeps the better answer', async () => {
-    const seen: string[] = [], ask = DirectAsk.parse({ template: 'stat-cards', lines: sentencesOf(pieces) }), answers = [JSON.stringify([...good.slice(0, 1), { first: 2, last: 2, show: 'stat', words: ['40%', 'faster'] }]), JSON.stringify(good)];
-    const r = await direct(ask, templateOf('stat-cards')!, async (_, p) => { seen.push(p); return answers[seen.length - 1]!; }); expect(r).toMatchObject({ tries: 2, cards: good }); expect(seen[1]).toContain('faster'); expect(r.score.true).toBe(1);
+  const ask = (x: object = {}) => DirectAsk.parse({ template: 'stat-cards', lines: sentencesOf(pieces), ...x }), bad = [{ first: 2, last: 2, show: 'stat', words: ['40%', 'faster'] }];
+  /** Plays the model: the reader and the writer each answer from their own list, and the last answer repeats. */
+  const plays = (writes: unknown[], reads: unknown[] = [[]]) => { const log: { reader: boolean; prompt: string }[] = []; return { log, write: async (sys: string, prompt: string) => { const reader = sys.startsWith('You check'), from = reader ? reads : writes, n = log.filter((x) => x.reader === reader).length; log.push({ reader, prompt }); const a = from[Math.min(n, from.length - 1)]; if (a instanceof Error) throw a; return JSON.stringify(a); } }; };
+  it('names what is weak in words the model can use', () => { expect(weak(check(good, pieces), pieces)).toEqual([]); const w = weak(check(bad, pieces), pieces).join('\n'); expect(w).toContain('faster'); expect(w).toContain('opens without a hook'); });
+  it('fixes a weak plan and stops when it passes', async () => { const m = plays([bad, good]), r = await direct(ask(), m.write); expect(r).toMatchObject({ cards: good, rounds: 3, done: true }); expect(m.log.filter((x) => !x.reader)[1]!.prompt).toContain('faster'); });
+  it('works in what the second reader noticed', async () => { const other = [...good.slice(0, 2), { first: 4, last: 4, show: 'ask', words: ['What happens when nobody answers'] }], m = plays([good, other], [[{ sentence: 4, why: 'The question has no card.' }], []]), r = await direct(ask(), m.write); expect(r).toMatchObject({ cards: other, done: true }); expect(m.log[2]!.prompt).toContain('The question has no card'); });
+  it('never swaps a plan for a worse one, and does not go on for ever', async () => {
+    const worse = plays([good, bad], [[{ sentence: 1, why: 'Shorten this list.' }]]); expect(await direct(ask(), worse.write)).toMatchObject({ cards: good, rounds: 2, done: false });
+    const a = good, b = [...good].slice(0, 2).concat({ first: 2, last: 2, show: 'stat', words: ['9', 'minutes'] }), fussy = plays([a, b, a, b, a, b], [[{ sentence: 2, why: 'Say it another way.' }]]); expect((await direct(ask(), fussy.write)).rounds).toBe(4);
   });
+  it('does not call a plan good when nobody checked it', async () => { const m = plays([good], [new Error('busy')]); expect(await direct(ask(), m.write)).toMatchObject({ cards: good, done: false }); });
+  it('chooses one of the designs, and only one that exists', async () => { const m = plays([[{ design: 'report' }, ...good]]), r = await step(ask({ template: 'auto' }), m.write); expect(r).toMatchObject({ template: 'report', cards: good }); expect(m.log[0]!.prompt).toContain('front-desk:'); expect((await step(ask({ template: 'auto' }), plays([[{ design: 'made-up' }, ...good]]).write)).template).toBe('auto'); });
   it('scores a plan', () => { const a = score(check(good, pieces), pieces), b = score(check([{ first: 3, last: 3, show: 'word', words: ['made up'] }], pieces), pieces); expect(a.opens).toBe(1); expect(b.true).toBe(0); });
 });
