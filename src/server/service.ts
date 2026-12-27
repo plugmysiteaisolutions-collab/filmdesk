@@ -119,7 +119,8 @@ export class Studio {
   }
   /** A film that follows one of the six stories scene by scene, with its storyboard already being drawn. */
   createFromStory(ws: string, id: string, version: Version = {}) {
-    const brand = this.needBrand(ws), s = story(id); if (s.id !== id) throw new UserError('Pick one of the stories.');
+    // A business name typed on the page is enough to start, before anything is saved under "Your business".
+    const brand = version.name && !this.brand(ws) ? Brand.parse({ name: version.name.slice(0, 80) }) : this.needBrand(ws), s = story(id); if (s.id !== id) throw new UserError('Pick one of the stories.');
     const film = this.store.put(ws, 'film', randomUUID(), Film.parse(storyFilm(s.id, brand, version)));
     let note = '';
     if (this.renderer) try { this.render(ws, { filmId: film.id, format: 'reel', look: this.renderer.has3d ? 'immersive' : 'motion', quality: 'storyboard', music: true }); } catch (e) { if (!(e instanceof UserError)) throw e; note = e.message; }
