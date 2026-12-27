@@ -7,4 +7,6 @@ xcrun simctl install booted build/ios/Build/Products/Debug-iphonesimulator/App.a
 xcrun simctl launch --stdout="$PWD/out/app.log" --stderr="$PWD/out/app.err" booted com.getfilmdesk.app
 ok=0; watch || ok=1
 home=$(xcrun simctl get_app_container booted com.getfilmdesk.app data); ls -lR "$home/Library/Caches/share" | tee out/files.txt || true; cp -R "$home/Library/Caches/share" out/saved || true
+tail -c 3000 out/app.log out/app.err || true
+npx tsx test/phone/sheet.ts || true
 exit $ok
