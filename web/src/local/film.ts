@@ -1,37 +1,62 @@
-import { ALL_FORMATS, AudioBufferSource, BlobSource, BufferTarget, CanvasSink, CanvasSource, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output, QUALITY_HIGH } from 'mediabunny';
+import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSink, CanvasSource, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output, QUALITY_HIGH } from 'mediabunny';
 import { HOLD } from '../../../src/core/cuts.ts';
 import { format } from '../../../src/core/formats.ts';
 import { styled } from '../../../src/core/styles.ts';
 import type { Brand, Film, Scene } from '../../../src/core/schema.ts';
 import { filmScore, score, turnOf } from '../../../src/render/music.ts';
-import { addVoice, fitRecording, fitScenes, OWN, phrases, type Talk, talkOf } from '../../../src/core/voice.ts';
+import { addClips, addVoice, AI_VOICE, fitRecording, fitScenes, isMade, OWN, phrases, type Talk, talkOf } from '../../../src/core/voice.ts';
 import { fitText, pose, sceneHtml, STAGE_CSS } from '../../../src/render/stage.ts';
 import { inline, Painter, toBlob } from './raster.ts';
 
-export type Job = { film: Film; brand: Brand; format: string; quality: 'storyboard' | 'draft' | 'final' | '4k'; music: boolean; voice?: string; asset: (id: string) => { blob: Blob; type: string } };
+export type Job = { film: Film; brand: Brand; format: string; quality: 'storyboard' | 'draft' | 'final' | '4k'; music: boolean; /** Keep the clips' own sound. */ sound?: boolean; voice?: string; asset: (id: string) => { blob: Blob; type: string } };
 const FPS = 24, even = (n: number) => Math.round(n / 2) * 2;
 const film = async (b: Blob) => { const input = new Input({ source: new BlobSource(b), formats: ALL_FORMATS }), track = await input.getPrimaryVideoTrack(); if (!track || !(await track.canDecode())) throw new Error('Your browser cannot open one of your videos. Save it as an MP4 and add it again.'); return { input, track, length: Math.max(0.1, await track.computeDuration()) }; };
 
 /** The voice, made or recorded, and the scenes with enough time for it. */
-export async function voiced(scenes: Scene[], voice: string, file: (id: string) => Promise<Blob>, report: (done: number, total: number, note: string) => void, stop: AbortSignal): Promise<{ scenes: Scene[]; talk: Talk[] }> {
+export async function voiced(scenes: Scene[], voice: string, ownSound: boolean, file: (id: string) => Promise<Blob>, report: (done: number, total: number, note: string) => void, stop: AbortSignal): Promise<{ scenes: Scene[]; talk: Talk[] }> {
   if (!voice) return { scenes, talk: [] };
   report(0, 1, 'Getting the voice ready');
   if (voice.startsWith(OWN)) {
     const sound = await new OfflineAudioContext(1, 1, 24_000).decodeAudioData(await (await file(voice.slice(OWN.length))).arrayBuffer()).catch(() => { throw new Error('Your browser cannot open that recording. Record it again.'); });
     const own = { samples: sound.getChannelData(0), rate: sound.sampleRate }; return { scenes: fitRecording(scenes, own), talk: phrases(own) };
   }
-  const spoken = await (await import('./voice.ts')).narrate(scenes, voice, report, stop), long = fitScenes(scenes, spoken); return { scenes: long, talk: talkOf(long, spoken) };
+  const spoken = await (await import('./voice.ts')).narrate(scenes, voice, ownSound, report, stop), long = fitScenes(scenes, spoken); return { scenes: long, talk: talkOf(long, spoken) };
 }
-/** Music, effects and voice together, as the finished film has them. */
-export function soundtrack(style: string, scenes: Scene[], talk: Talk[], music: boolean) {
-  const turn = turnOf(style, scenes), m = turn === undefined ? score(scenes, false) : filmScore(scenes, turn); if (!music) { m.left.fill(0); m.right.fill(0); } addVoice(m.left, m.right, m.rate, talk);
+/** What a clip sounds like while its scene plays. It starts again when the clip does, so it stays with the picture. */
+async function heard(b: Blob, from: number, seconds: number, stop: AbortSignal): Promise<Talk['spoken'] | null> {
+  const input = new Input({ source: new BlobSource(b), formats: ALL_FORMATS });
+  try {
+    const track = await input.getPrimaryAudioTrack(); if (!track) return null;
+    if (!(await track.canDecode())) throw new Error('Your browser cannot open the sound of one of your clips. Switch off "Keep the sound from my clips", or save the clip as an MP4 and add it again.');
+    const picture = await input.getPrimaryVideoTrack(), length = Math.max(0.1, await (picture ?? track).computeDuration()), sink = new AudioBufferSink(track); let rate = 0, samples = new Float32Array(0);
+    for (let done = 0, at = from % length; done < seconds - 0.001;) {
+      const part = Math.min(seconds - done, length - at);
+      for await (const { buffer, timestamp } of sink.buffers(at, at + part)) {
+        stop.throwIfAborted(); if (!rate) { rate = buffer.sampleRate; samples = new Float32Array(Math.round(seconds * rate)); }
+        const sides = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i)), first = Math.round((done + timestamp - at) * rate), low = Math.max(0, Math.round(done * rate)), high = Math.min(samples.length, Math.round((done + part) * rate));
+        for (let k = Math.max(0, low - first); k < buffer.length && first + k < high; k++) samples[first + k] = sides.reduce((n, x) => n + x[k]!, 0) / sides.length;
+      }
+      done += part; at = 0;
+    }
+    return rate ? { rate, samples } : null;
+  } finally { input.dispose(); }
+}
+/** The clips' own sound, each at the second its scene starts. Pictures and silent clips have none. */
+export async function clipSounds(scenes: Scene[], file: (id: string) => Promise<Blob | null>, stop: AbortSignal): Promise<Talk[]> {
+  const out: Talk[] = []; let at = 0;
+  for (const s of scenes) { const b = s.visual === 'footage' && s.assets[0] ? await file(s.assets[0]) : null, spoken = b?.type.startsWith('video/') ? await heard(b, s.from ?? 0, s.seconds, stop) : null; if (spoken) out.push({ at, spoken }); at += s.seconds; }
+  return out;
+}
+/** Music, effects, the clips' own sound and the voice together, as the finished film has them. */
+export function soundtrack(style: string, scenes: Scene[], talk: Talk[], music: boolean, clips: Talk[] = []) {
+  const turn = turnOf(style, scenes), m = turn === undefined ? score(scenes, false) : filmScore(scenes, turn); if (!music) { m.left.fill(0); m.right.fill(0); } addClips(m.left, m.right, m.rate, clips); addVoice(m.left, m.right, m.rate, talk);
   const made = new AudioBuffer({ length: m.left.length, numberOfChannels: 2, sampleRate: m.rate }); made.copyToChannel(new Float32Array(m.left), 0); made.copyToChannel(new Float32Array(m.right), 1); return made;
 }
 
 /** Makes the film, or one picture for each scene, in the visitor's own browser. Nothing is uploaded. */
 export async function makeFilm(job: Job, save: (name: string, body: Blob) => void, report: (done: number, total: number, note: string) => void, stop: AbortSignal): Promise<string[]> {
   // The voice is made first, because a scene lasts at least as long as its line.
-  const { scenes, talk } = job.quality === 'storyboard' ? { scenes: job.film.scenes, talk: [] } : await voiced(job.film.scenes, job.voice ?? '', async (id) => job.asset(id).blob, report, stop), speaking = talk.length > 0;
+  const { scenes, talk } = job.quality === 'storyboard' ? { scenes: job.film.scenes, talk: [] } : await voiced(job.film.scenes, job.voice ?? '', !!job.sound, async (id) => job.asset(id).blob, report, stop), speaking = talk.length > 0;
   const brand = styled(job.brand, job.film), f = format(job.format), still = job.quality === 'storyboard', k = { storyboard: 0.5, draft: 2 / 3, final: 1, '4k': 2 }[job.quality], W = even(f.w * k), H = even(f.h * k), total = still ? scenes.length : scenes.reduce((n, s) => n + Math.round(s.seconds * FPS), 0);
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; const c = canvas.getContext('2d', { alpha: false })!, painter = new Painter(f.w, f.h), pictures = new Map<string, string>(), names: string[] = []; let done = 0, out: Output<Mp4OutputFormat, BufferTarget> | null = null;
   try {
@@ -41,12 +66,15 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
       const v = await film(a.blob), shot = await new CanvasSink(v.track, { width: sharp }).getCanvas(Math.min(0.5, v.length / 2)); if (shot) pictures.set(id, await inline(await new Promise<Blob>((ok) => (shot.canvas as HTMLCanvasElement).toBlob((b) => ok(b!), 'image/jpeg', 0.9)), sharp)); v.input.dispose();
     }
     let picture: CanvasSource | null = null;
+    const clips = !still && job.sound ? await clipSounds(scenes, async (id) => { const a = job.asset(id); return a.type.startsWith('video/') ? a.blob.slice(0, a.blob.size, a.type) : null; }, stop) : [];
     if (!still) {
       const video = await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1', 'vp8'], { width: W, height: H }); if (!video) throw new Error(job.quality === '4k' ? 'This browser cannot make a 4K video. Choose a smaller size.' : 'This browser cannot make videos. Use a recent Chrome, Edge or Safari.');
       out = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() }); picture = new CanvasSource(canvas, { codec: video, bitrate: QUALITY_HIGH, keyFrameInterval: 2 }); out.addVideoTrack(picture, { frameRate: FPS });
-      const audio = job.music || speaking ? await getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: 48_000 }) : null, sound = audio && new AudioBufferSource({ codec: audio, bitrate: 192_000 }); if (sound) out.addAudioTrack(sound);
+      const audio = job.music || speaking || clips.length ? await getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: 48_000 }) : null, sound = audio && new AudioBufferSource({ codec: audio, bitrate: 192_000 }); if (sound) out.addAudioTrack(sound);
+      // Has to be set before the file is started.
+      if (speaking && isMade(job.voice)) out.setMetadataTags({ comment: AI_VOICE });
       await out.start();
-      if (sound) { report(0, total, 'Writing the sound'); await new Promise((r) => setTimeout(r, 30)); const made = soundtrack(job.film.style, scenes, talk, job.music);
+      if (sound) { report(0, total, 'Writing the sound'); await new Promise((r) => setTimeout(r, 30)); const made = soundtrack(job.film.style, scenes, talk, job.music, clips);
         const at48 = new OfflineAudioContext(2, Math.ceil(made.duration * 48_000), 48_000), node = at48.createBufferSource(); node.buffer = made; node.connect(at48.destination); node.start(); await sound.add(await at48.startRendering()); sound.close(); }
     }
     for (const [i, s] of scenes.entries()) {

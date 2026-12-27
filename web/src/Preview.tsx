@@ -1,7 +1,8 @@
-import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, type CSSProperties, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fitText, pose, sceneHtml, STAGE_CSS } from '../../src/render/stage.ts';
 import { type Asset, type Brand, type Film, file, type Format } from './api.ts';
 import { Button } from './ui.tsx';
+import './player.css';
 
 export const StageStyles = () => <style>{STAGE_CSS}</style>;
 /** Where pictures come from. The customer site swaps this for files that have not been sent yet. */
@@ -10,7 +11,7 @@ export const Pictures = createContext((id: string) => file(`/assets/${encodeURIC
 /** Our own clips come with a still, so a slow connection shows a picture and not an empty box. */
 const posterOf = (url: string) => (url.startsWith('/real/') ? ` poster="${url.replace(/mp4$/, 'jpg')}"` : '');
 /** One scene, drawn by the same code that renders the video. `at` is the time shown, in seconds. */
-export const Frame = memo(function Frame({ scene, brand, format, at, assets, label }: { scene: Film['scenes'][number]; brand: Brand; format: Format; at?: number; assets?: Asset[] | (Asset & { id: string })[]; label?: string }) {
+export const Frame = memo(function Frame({ scene, brand, format, at, assets, label, playing, jump = 0 }: { /** False holds a clip still. Left out, a clip simply loops. */ playing?: boolean; /** A new number moves the clip to `at`. */ jump?: number; scene: Film['scenes'][number]; brand: Brand; format: Format; at?: number; assets?: Asset[] | (Asset & { id: string })[]; label?: string }) {
   const box = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), [w, setW] = useState(0), src = useContext(Pictures);
   const clip = (scene.visual === 'footage' || scene.visual === 'demo') && (assets as (Asset & { id: string })[] | undefined)?.find((a) => a.id === scene.assets[0] && a.type.startsWith('video/'));
   const html = useMemo(() => sceneHtml(scene, brand, format, src, clip ? { html: `<video src="${src(clip.id)}#t=${scene.from ?? 0}"${posterOf(src(clip.id))} muted playsinline autoplay loop></video>`, shade: true } : undefined), [scene, brand, format, clip, src]);
@@ -22,21 +23,55 @@ export const Frame = memo(function Frame({ scene, brand, format, at, assets, lab
     const media = [...el.querySelectorAll('.shot img, .shot video')]; media.forEach((m) => { m.addEventListener('load', draw); m.addEventListener('loadedmetadata', draw); });
     return () => media.forEach((m) => { m.removeEventListener('load', draw); m.removeEventListener('loadedmetadata', draw); });
   }, [html, at, scene.seconds]);
+  useEffect(() => {
+    if (playing === undefined) return; const from = scene.from ?? 0, off: (() => void)[] = [];
+    for (const v of inner.current!.querySelectorAll('video')) {
+      const place = () => { const to = (from + (at ?? 0)) % (v.duration || Infinity); if (Math.abs(v.currentTime - to) > 0.3 || !playing) v.currentTime = to; };
+      if (v.readyState) place(); else { v.addEventListener('loadedmetadata', place, { once: true }); off.push(() => v.removeEventListener('loadedmetadata', place)); }
+      if (playing) void v.play().catch(() => undefined); else v.pause();
+    }
+    return () => off.forEach((f) => f());
+  }, [html, playing, jump]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div ref={box} className="frame" role="img" aria-label={label ?? `Preview: ${scene.headline.replaceAll('*', '')}`} style={{ aspectRatio: `${format.w} / ${format.h}` }}><div ref={inner} aria-hidden="true" style={{ width: format.w, height: format.h, transform: `scale(${w / format.w})`, transformOrigin: '0 0' }} /></div>;
 });
 
-export function Player({ film, brand, format, assets, scene, onScene, auto = false, run = 0 }: { /** A new number plays it from the start, and 0 stops it. */ run?: number; /** Starts by itself and keeps looping. */ auto?: boolean; film: Film; brand: Brand; format: Format; assets: (Asset & { id: string })[]; scene: number; onScene: (n: number) => void }) {
-  const [on, setOn] = useState(auto), [t, setT] = useState<number>(), i = Math.min(scene, film.scenes.length - 1), s = film.scenes[i]!;
+/** Sound that plays along with the preview, so both can be paused and moved together. */
+export type Sound = { from: (second: number) => void; hold: () => void };
+type PlayerProps = {
+  film: Film; brand: Brand; format: Format; assets: (Asset & { id: string })[]; scene: number; onScene: (n: number) => void;
+  /** A new number plays it from the start, and 0 stops it. */ run?: number; sound?: Sound;
+  /** Someone is being recorded while it plays, so it can't be paused or moved. */ locked?: boolean;
+  /** Starts by itself and keeps looping. */ auto?: boolean;
+};
+export function Player({ film, brand, format, assets, scene, onScene, auto = false, run = 0, sound, locked = false }: PlayerProps) {
+  const [on, setOn] = useState(auto), [t, setT] = useState<number>(), [jump, setJump] = useState(0), i = Math.min(scene, film.scenes.length - 1), s = film.scenes[i]!;
+  // `now` is the second within the scene, and `ours` the scene we moved to ourselves. Any other scene was picked in the script beside it.
+  const now = useRef(0), ours = useRef(i), wasOn = useRef(false);
+  const starts = film.scenes.reduce<number[]>((a, x) => [...a, a.at(-1)! + x.seconds], [0]), total = starts.at(-1)!, second = Math.min(total, starts[i]! + (t ?? 0));
+  const put = (k: number, at: number | undefined) => { now.current = at ?? 0; ours.current = k; setT(at); if (k !== i) onScene(k); };
   // One that starts by itself rests off screen, so its clips don't slow down what someone is looking at.
-  const box = useRef<HTMLDivElement>(null), [seen, setSeen] = useState(true);
+  const box = useRef<HTMLDivElement>(null), [seen, setSeen] = useState(true), playing = on && (!auto || seen);
   useEffect(() => { if (!auto || !box.current) return; const o = new IntersectionObserver(([e]) => setSeen(e!.isIntersecting), { threshold: 0.25 }); o.observe(box.current); return () => o.disconnect(); }, [auto]);
+  useEffect(() => { if (ours.current === i) return; put(i, on ? 0 : undefined); setJump((n) => n + 1); if (on) sound?.from(starts[i]!); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!on || (auto && !seen)) return; const start = performance.now(); let id = 0;
-    const tick = (now: number) => { const at = (now - start) / 1000; if (at < s.seconds) { setT(at); id = requestAnimationFrame(tick); } else if (i + 1 < film.scenes.length) { setT(0); onScene(i + 1); } else if (auto) { setT(0); onScene(0); } else { setT(undefined); setOn(false); } };
+    if (!playing) return; const start = performance.now() - now.current * 1000; let id = 0;
+    const tick = (time: number) => {
+      const at = Math.max(0, (time - start) / 1000);
+      if (at < s.seconds) { now.current = at; setT(at); id = requestAnimationFrame(tick); } else if (i + 1 < film.scenes.length) put(i + 1, 0); else if (auto) { put(0, 0); setJump((n) => n + 1); } else { put(i, s.seconds); setOn(false); }
+    };
     id = requestAnimationFrame(tick); return () => cancelAnimationFrame(id);
-  }, [on, i, s.seconds, film.scenes.length, onScene, auto, seen]);
-  useEffect(() => { if (run) { onScene(0); setT(0); setOn(true); } else if (!auto) { setT(undefined); setOn(false); } }, [run, auto]); // eslint-disable-line react-hooks/exhaustive-deps
-  const before = film.scenes.slice(0, i).reduce((n, x) => n + x.seconds, 0), total = before + film.scenes.slice(i).reduce((n, x) => n + x.seconds, 0);
-  return <div className="player" ref={box}><Frame scene={s} brand={brand} format={format} assets={assets} at={on ? t : undefined} />
-    <div className="bar"><Button kind="main" onClick={() => { if (on) { setOn(false); setT(undefined); } else { if (i === film.scenes.length - 1) onScene(0); setT(0); setOn(true); } }}>{on ? 'Stop' : 'Play preview'}</Button><progress max={total} value={before + (on ? t ?? 0 : 0)} aria-label="Preview progress" /><span className="n">{Math.round(total * 10) / 10} s</span></div></div>;
+  }, [playing, i, jump, s.seconds, film.scenes.length, onScene, auto]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (run) { put(0, 0); setJump((n) => n + 1); setOn(true); } else if (!auto) { put(i, undefined); setOn(false); } }, [run, auto]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Moves to a second of the whole film. */
+  const seek = (to: number) => { let k = film.scenes.length - 1; while (k > 0 && starts[k]! > to + 0.001) k--; put(k, Math.max(0, to - starts[k]!)); setJump((n) => n + 1); if (on) sound?.from(to); };
+  const play = () => { const again = second > total - 0.05 || (t === undefined && i === film.scenes.length - 1), from = again ? 0 : second; seek(from); sound?.from(from); setOn(true); }, hold = () => { setOn(false); sound?.hold(); };
+  const drop = () => { if (wasOn.current) { wasOn.current = false; if (second < total - 0.05) play(); } };
+  const clock = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
+  return <div className="player" ref={box}><Frame scene={s} brand={brand} format={format} assets={assets} at={t} jump={jump} playing={t === undefined && !on ? undefined : playing} />
+    <div className="bar"><input type="range" min={0} max={total} step={0.1} value={second} disabled={locked} aria-label="Place in the film" aria-valuetext={`${clock(second)} of ${clock(total)}, scene ${i + 1}`} style={{ '--at': `${(second / total) * 100}%` } as CSSProperties}
+      onPointerDown={() => { if (on) { wasOn.current = true; hold(); } }} onPointerUp={drop} onPointerCancel={drop} onChange={(e) => seek(Number(e.target.value))} />
+      <div className="keys"><button type="button" className="btn plain" aria-label="Previous scene" disabled={locked || i === 0} onClick={() => seek(starts[i - 1]!)}>←</button>
+        <Button kind="main" disabled={locked} onClick={() => (on ? hold() : play())}>{on ? 'Pause' : 'Play'}</Button>
+        <button type="button" className="btn plain" aria-label="Next scene" disabled={locked || i === film.scenes.length - 1} onClick={() => seek(starts[i + 1]!)}>→</button>
+        <span className="n">{clock(second)} / {clock(total)}</span></div></div></div>;
 }

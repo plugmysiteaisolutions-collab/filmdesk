@@ -108,6 +108,8 @@ export type Film = z.infer<typeof Film>;
 
 export const Post = z.object({
   filmId: z.string().default(''),
+  /** The picture to post, when it is not a film. */
+  cardId: z.string().default(''),
   title: line(160).min(1),
   channel: z.enum(['x', 'instagram', 'tiktok', 'youtube', 'facebook', 'linkedin', 'google', 'website', 'email', 'whatsapp', 'in-store']),
   date: z.iso.date(),

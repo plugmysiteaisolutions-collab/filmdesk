@@ -97,10 +97,16 @@ export function studioRoutes(a: Hono<Env>, studio: Studio, sendFile: SendFile, b
   a.get('/ai', (c) => c.json(studio.ai(c.get('ws'))));
   a.put('/ai', async (c) => c.json(studio.saveAi(c.get('ws'), await body(c))));
   a.delete('/ai', (c) => c.json(studio.removeAi(c.get('ws'))));
+  a.post('/reviews/make', async (c) => c.json(studio.makeReviewPosts(c.get('ws'), await body(c))));
   a.get('/cards', (c) => c.json(studio.cards(c.get('ws'))));
   a.post('/cards', async (c) => c.json(studio.saveCard(c.get('ws'), await body(c))));
   a.put('/cards/:id', async (c) => c.json(studio.saveCard(c.get('ws'), await body(c), c.req.param('id'))));
   a.delete('/cards/:id', (c) => { studio.removeCard(c.get('ws'), c.req.param('id')); return c.json({ ok: true }); });
+  a.get('/reach', (c) => c.json(studio.reach(c.get('ws'))));
+  a.put('/reach/finder', async (c) => c.json(studio.saveFinder(c.get('ws'), await body(c))));
+  a.post('/spots', async (c) => c.json(studio.saveSpot(c.get('ws'), await body(c))));
+  a.put('/spots/:id', async (c) => c.json(studio.saveSpot(c.get('ws'), await body(c), c.req.param('id'))));
+  a.delete('/spots/:id', (c) => { studio.removeSpot(c.get('ws'), c.req.param('id')); return c.json({ ok: true }); });
   a.get('/plays', (c) => c.json(studio.plays(c.get('ws'))));
   a.post('/plays', async (c) => c.json(studio.startPlay(c.get('ws'), await body(c))));
   a.put('/plays/:id/steps/:step', async (c) => c.json(studio.tickPlay(c.get('ws'), c.req.param('id'), c.req.param('step'), z.boolean().parse((await body(c)).done))));

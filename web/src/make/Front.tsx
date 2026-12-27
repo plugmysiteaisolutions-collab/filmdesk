@@ -11,7 +11,7 @@ import { STRUCTURES } from '../../../src/core/structures.ts';
 import { sendLead } from '../lead.ts';
 import { CardStyles, CardView, cardPng, saveAs } from '../pages/Cards.tsx';
 import { ADS } from '../../../src/core/realads.ts';
-import { CutDemo, Films, Loop, Quiet, RealAd } from '../Filmed.tsx';
+import { still, CutDemo, Films, Loop, Quiet, RealAd } from '../Filmed.tsx';
 import { Frame } from '../Preview.tsx';
 import { calm, demo, useInfo } from './api.ts';
 import { BudgetSlider, Packages, Plans } from './Budget.tsx';
@@ -31,19 +31,29 @@ function Reel() {
     <div className="steps"><button type="button" className="btn" aria-label="Previous film" onClick={() => move(-1)}>←</button><button type="button" className="btn" aria-label="Next film" onClick={() => move(1)}>→</button></div></div>;
 }
 
+/** The first line keeps changing, so a shop or a salon sees itself there as much as a startup does. */
+const WHO = ['business', 'startup', 'shop', 'salon', 'café', 'agency', 'team'];
+function Headline() {
+  const [at, setAt] = useState(0);
+  useEffect(() => { if (still()) return; const t = setInterval(() => setAt((n) => (n + 1) % WHO.length), 2200); return () => clearInterval(t); }, []);
+  const word = (w: string, i: number, key = w) => <span key={key} style={{ '--i': i } as CSSProperties}>{w} </span>;
+  // Read out once as a whole sentence, so a screen reader is not interrupted each time the word changes.
+  return <h1 aria-label="Your business, in an ad that looks filmed.">{word('Your', 0)}{word(`${WHO[at]},`, 1)}<br />{['in', 'an', 'ad', 'that', 'looks'].map((w, i) => word(w, i + 2))}<em style={{ '--i': 7 } as CSSProperties}>filmed.</em></h1>;
+}
+
 export function FrontPage() {
   const info = useInfo(), [name, setName] = useState(''), [theme, setTheme] = useState(0), [budget, setBudget] = useState(500), [tale, setTale] = useState('old-way');
   const mine = useMemo(() => Make.parse({ story: 'local', name: name.trim() || 'Your business', colors: THEMES[theme]!.colors, font: 'outfit' }), [name, theme]), brand = useMemo(() => makeBrand(mine), [mine]);
   const film = useMemo(() => draftFilm(brand, Brief.parse({ structure: tale, formats: ['reel'] })), [brand, tale]), keep = () => startFrom({ name: name.trim(), colors: THEMES[theme]!.colors }, '', budget), open = (e: FormEvent) => { e.preventDefault(); keep(); location.href = '/studio'; };
   const order = (pack = '') => { startFrom({ name: name.trim(), colors: THEMES[theme]!.colors }, pack, budget); location.hash = 'create'; };
   return <main id="main" tabIndex={-1} className="front"><CardStyles />
-    <section className="open"><div className="say"><h1>{['Your', 'startup,', 'in', 'an', 'ad', 'that', 'looks'].map((w, i) => <span key={w} style={{ '--i': i } as CSSProperties}>{w} </span>)}<em style={{ '--i': 7 } as CSSProperties}>filmed.</em></h1><p>Type your name and watch it land in the film. Then change the words, add your voice and download it.</p>
+    <section className="open"><div className="say"><Headline /><p>Type your name and watch it land in the film. Then change the words, add your voice and download it.</p>
       <form onSubmit={open}><label>Company name<input value={name} maxLength={60} autoComplete="organization" placeholder="Northwind" onChange={(e) => setName(e.target.value)} /></label><button className="btn main big">Make my ad</button></form><p className="fine">Free for 7 days. Your films stay in your browser.</p></div>
       <div className="screen"><RealAd brand={brand} /></div></section>
     <section className="paste" id="website"><div><h2>Have a website? <em>That is enough.</em></h2><p>We build a first ad from your own pictures and words. You check every line before it is made.</p></div>
       <form onSubmit={(e) => { e.preventDefault(); sessionStorage.setItem('site', String(new FormData(e.currentTarget).get('site')).trim()); location.href = '/studio#films/site'; }}><label>Your website<input name="site" required maxLength={500} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="yourbusiness.com" /></label><button className="btn main big">Get my ad</button></form></section>
 
-    <section className="strip watch" id="watch"><header><h2>Ten ads we made. <em>Press play.</em></h2><p>We made these for PlugMySite, the company behind Filmdesk, with stock clips and a script. Most have a made voice. Turn your sound on.</p></header>
+    <section className="strip finished" id="watch"><header><h2>Ten ads we made. <em>Press play.</em></h2><p>We made these for PlugMySite, the company behind Filmdesk, with stock clips and a script. Most have a made voice. Turn your sound on.</p></header>
       <Films onMake={(ad) => { keep(); sessionStorage.setItem('ad', ad); }} /></section>
 
     <section className="strip" id="ads"><header><h2>Real footage. <em>Your words.</em></h2><p>Each one is a finished edit with sound and a script. Change what it says, swap any shot for your own picture or video, and add your voice.</p></header>

@@ -6,8 +6,8 @@ const said = new Map<string, Spoken>(), MANY = 80;
 /** Whether the voice is already in this browser. */
 const saved = async () => { try { return (await (await caches.open('transformers-cache')).keys()).some((r) => r.url.includes('Kokoro') && r.url.endsWith('.onnx')); } catch { return false; } };
 
-export async function narrate(scenes: Scene[], voice: string, report: (done: number, total: number, note: string) => void, stop: AbortSignal): Promise<(Spoken | null)[]> {
-  const lines = scenes.map((s) => lineFor(s)), key = (l: string) => `${voice}|${l}`, out = lines.map((l) => said.get(key(l)) ?? null), missing = lines.map((l, i) => (l && !out[i] ? i : -1)).filter((i) => i >= 0);
+export async function narrate(scenes: Scene[], voice: string, ownSound: boolean, report: (done: number, total: number, note: string) => void, stop: AbortSignal): Promise<(Spoken | null)[]> {
+  const lines = scenes.map((s) => lineFor(s, ownSound)), key = (l: string) => `${voice}|${l}`, out = lines.map((l) => said.get(key(l)) ?? null), missing = lines.map((l, i) => (l && !out[i] ? i : -1)).filter((i) => i >= 0);
   if (!missing.length) return out;
   const had = await saved(); stop.throwIfAborted();
   const worker = new Worker(new URL('./voice.worker.ts', import.meta.url), { type: 'module' });
