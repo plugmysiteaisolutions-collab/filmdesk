@@ -4,7 +4,7 @@ import { BEAT_CSS, BEAT_SIZE, poseBeats } from './beats.ts';
 import { DEPTH_CSS, depthHtml, fitDepth, poseDepth } from './depth.ts';
 import { readCard } from '../core/graphics.ts';
 import { GRAPHIC_CSS, graphicHtml, poseGraphics } from './graphics.ts';
-import { HOLD, MARK, SAID } from '../core/cuts.ts';
+import { DRIFT, HOLD, MARK, SAID } from '../core/cuts.ts';
 import { type Format, seat } from '../core/formats.ts';
 import type { Brand, Scene } from '../core/schema.ts';
 import { style as styleOf } from '../core/styles.ts';
@@ -43,6 +43,9 @@ const STYLE_CSS = `
 .on-clip.s-captions-serif .hl{letter-spacing:-.01em;line-height:1.04!important;text-shadow:0 .03em .4em rgba(0,0,0,.55)}.s-captions-serif .hl [data-hl]{font-style:italic}
 .on-clip.s-captions-code .hl{letter-spacing:-.04em;line-height:1.36!important;background:rgba(7,10,9,.9);border:2px solid rgba(255,255,255,.16);border-radius:.4em;padding:.6em .75em;align-self:stretch}.on-clip.s-captions-code .hl::before{content:'> ';color:var(--a)}
 .on-clip.s-captions-glow .hl{letter-spacing:-.03em;line-height:1.12!important;text-shadow:0 0 .55em rgba(0,0,0,.7),0 0 .3em rgba(0,0,0,.5)}.on-clip.s-captions-glow .hl [data-hl]{text-shadow:0 0 .5em var(--a),0 0 .14em rgba(0,0,0,.35)}
+.on-clip.s-captions-sing .tx,.on-clip.s-captions-chase .tx{align-items:center;text-align:center}.on-clip.s-captions-sing .hl,.on-clip.s-captions-chase .hl{font-weight:800;letter-spacing:-.02em;line-height:1.24!important;text-shadow:0 .03em .12em rgba(0,0,0,.85),0 0 .5em rgba(0,0,0,.45)}
+.on-clip.s-captions-sing .hl .w span{color:rgba(255,255,255,.5)!important}.on-clip.s-captions-sing .hl .w span[data-past]{color:#fff!important}.on-clip.s-captions-sing .hl .w span[data-past][data-hl],.on-clip.s-captions-sing .hl .w span[data-now]{color:var(--a)!important}
+.on-clip.s-captions-chase .hl{position:relative;z-index:0}.chase{position:absolute;left:0;top:0;z-index:-1;border-radius:.2em;background:var(--a);display:block}.on-clip.s-captions-chase .hl .w span[data-now]{color:#14120e!important;text-shadow:none}
 .on-clip.s-captions-tag .hl{letter-spacing:-.05em;word-spacing:-.34em;line-height:1.38!important}.on-clip.s-captions-tag .hl .w span{background:#f6f2e8;color:#17150f!important;padding:.05em .22em;box-shadow:0 .06em .14em rgba(0,0,0,.4)}.on-clip.s-captions-tag .hl [data-hl]{background:var(--a)!important}
 .s-receipt .fx-l{background:repeating-linear-gradient(0deg,transparent 0 62px,rgba(18,161,80,.18) 62px 64px)}.s-receipt .hl{letter-spacing:-.05em;font-size:.86em}.s-receipt .sb{border-top:4px dashed currentColor;padding-top:20px}
 .s-editorial .tx,.s-glow .tx{align-items:center;text-align:center}.s-editorial .sb{align-self:center}
@@ -170,7 +173,7 @@ function headline(text: string, mark: string, said: string[] = [], no: [number, 
   let lit = false; return text.split(/\s+/).filter(Boolean).map((w, i) => { if (w.startsWith('*')) lit = true; const out = `<span class="w"${no && i >= no[0] && i < no[1] ? ' data-no' : ''}><span data-word${said[i] ? ` data-t="${Number(said[i])}"` : ''}${lit ? ' data-hl' : ''}${lit ? ` style="color:${mark}"` : ''}>${esc(clean(w))}</span></span>`; if (/\*\W*$/.test(w)) lit = false; return out; }).join(' ');
 }
 /** How large each caption look is. The words change every second or two, so they stay smaller than a headline. */
-const CLIP_SIZE: Record<string, number> = { 'captions-bold': 1.12, 'captions-marker': 0.86, 'captions-box': 0.8, 'captions-clean': 0.66, 'captions-serif': 1.02, 'captions-code': 0.56, 'captions-glow': 0.82, 'captions-tag': 0.72 };
+const CLIP_SIZE: Record<string, number> = { 'captions-bold': 1.12, 'captions-marker': 0.86, 'captions-box': 0.8, 'captions-clean': 0.66, 'captions-serif': 1.02, 'captions-code': 0.56, 'captions-glow': 0.82, 'captions-tag': 0.72, 'captions-sing': 0.8, 'captions-chase': 0.8 };
 /** `back` is a rendered 3D frame or footage. Without it, the props are drawn flat. */
 export function sceneHtml(scene: Scene, brand: Brand, f: Pick<Format, 'w' | 'h' | 'safe'>, src: Src, back?: { html: string; shade: boolean; tint?: string }) {
   const deep = depthHtml(scene, brand, f, src); if (deep) return deep;
@@ -200,8 +203,8 @@ export function sceneHtml(scene: Scene, brand: Brand, f: Pick<Format, 'w' | 'h' 
   const beat = low && scene.visual === 'footage' && scene.headline && !insertOf(scene.items) ? beatOf(scene.items) : null;
   const base = Math.min(f.w, f.h) / 1080, card = scene.visual === 'footage' && !cards ? readCard(scene.items) : null;
   if (card) { const top = f.h * Math.max(f.safe.top, 0.1); art += graphicHtml(card, { esc, font: FONT[brand.font], accent: mark, frame: contrast(brand.colors.primary, '#ffffff') >= 7 ? brand.colors.primary : blend(brand.colors.primary, '#000000', 0.6), pic: src, pics: scene.assets.slice(1), f, base, zone: z.wide ? { x: f.w * 0.52, y: top, w: f.w * 0.42, h: f.h * 0.8 } : { x: f.w * 0.06, y: scene.headline ? top : f.h * 0.34, w: f.w * 0.88, h: scene.headline ? f.h * 0.54 - top : f.h * (0.66 - Math.max(0, f.safe.bottom - 0.2)) } }); }
-  const moment = scene.visual === 'footage' && scene.items[0] === HOLD && !cards?.paper && !insertOf(scene.items) ? momentOf(scene) : null;
-  return `<div class="st s-${x.id}${x.id.startsWith('loop-') ? ' s-loop' : ''}${cinema ? ` s-film v-${scene.visual}` : ''}${caps && low ? ' on-clip' : ''}${carded ? ' s-card' : ''}${beat ? ` bt bt-${beat.role}` : ''}${card?.kind === 'window' && !z.wide ? ' on-color' : ''} t-${scene.tone}" data-anim="${x.anim}"${scene.visual === 'footage' && !cards?.paper ? ' data-clip' : ''} style="width:${f.w}px;height:${f.h}px;background:${pal.bg}${caps || beat ? `;--a:${mark}` : ''}"><div class="bg${cards ? ' face' : ''}"${cards ? ` style="--face:${(cropOf(scene.items, cards.picture) * 100).toFixed(1)}%;inset:auto;left:${cards.picture.x}px;top:${cards.picture.y}px;width:${cards.picture.w}px;height:${cards.picture.h}px${cards.zoom > 1 ? `;scale:${cards.zoom}` : ''}"` : ''}${moment ? ` data-near="${moment.at},${moment.nearer}"` : scene.items[0] === HOLD && media ? '' : ' data-push'}>${demo ? '' : back?.html ?? (behind || own)}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${cards?.html ?? ''}${art}
+  const drift = scene.items.find((i) => i.startsWith(DRIFT))?.slice(DRIFT.length), moment = !drift && scene.visual === 'footage' && scene.items[0] === HOLD && !cards?.paper && !insertOf(scene.items) ? momentOf(scene) : null;
+  return `<div class="st s-${x.id}${x.id.startsWith('loop-') ? ' s-loop' : ''}${cinema ? ` s-film v-${scene.visual}` : ''}${caps && low ? ' on-clip' : ''}${carded ? ' s-card' : ''}${beat ? ` bt bt-${beat.role}` : ''}${card?.kind === 'window' && !z.wide ? ' on-color' : ''} t-${scene.tone}" data-anim="${x.anim}"${scene.visual === 'footage' && !cards?.paper ? ' data-clip' : ''} style="width:${f.w}px;height:${f.h}px;background:${pal.bg}${caps || beat ? `;--a:${mark}` : ''}"><div class="bg${cards ? ' face' : ''}"${cards ? ` style="--face:${(cropOf(scene.items, cards.picture) * 100).toFixed(1)}%;inset:auto;left:${cards.picture.x}px;top:${cards.picture.y}px;width:${cards.picture.w}px;height:${cards.picture.h}px${cards.zoom > 1 ? `;scale:${cards.zoom}` : ''}"` : ''}${moment ? ` data-near="${moment.at},${moment.nearer}"` : drift ? ` data-push="${esc(drift)}"` : scene.items[0] === HOLD && media ? '' : ' data-push'}>${demo ? '' : back?.html ?? (behind || own)}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${cards?.html ?? ''}${art}
 <div class="tx" data-fit style="${cards && !cards.words ? 'display:none;' : ''}left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;justify-content:${set !== null ? 'center' : low ? 'flex-end' : z.wide || only ? 'center' : 'flex-start'};color:${text}">${(cinema || carded) && only && brand.logo ? `<img class="mk" style="height:${150 * base}px" src="${esc(src(brand.logo))}" alt="">` : ''}${beat?.role === 'steps' && beat.n ? `<b class="bn" style="font-size:${64 * base}px">${beat.n}</b>` : ''}<h2 class="hl" data-size="${(only ? 150 : z.wide ? 104 : 112) * base * (x.id === 'bigtype' ? 1.5 : x.id === 'editorial' ? 1.16 : x.id === 'typed' || x.id === 'assemble' ? 1.3 : x.id === 'cinema' ? 1.3 : x.id === 'cinema-clean' ? 0.75 : x.id === 'cinema-poster' ? 1.45 : caps && low ? (CLIP_SIZE[x.id] ?? 1) * (card?.kind === 'window' ? 1.25 : 1) * (beat ? BEAT_SIZE[beat.role] : 1) : beat ? BEAT_SIZE[beat.role] : 1)}" style="font:${FONT[brand.font]};font-size:${(only ? 150 : 104) * base}px;line-height:1.02">${headline(scene.headline, mark, scene.items.find((i) => i.startsWith(SAID))?.slice(SAID.length).split(' '), beat?.role === 'contrast' ? struck(scene.headline) : null)}</h2>${scene.sub ? `<p class="sb" data-sub style="font-size:${(cinema && film ? 36 : 44) * base}px;${only && scene.role === 'Review' ? `margin-top:${44 * base}px;` : ''}color:${film ? '#fff' : pal.soft}">${esc(clean(scene.sub))}</p>` : ''}</div></div>`;
 }
 
@@ -227,12 +230,25 @@ export function fitText(root: ParentNode) {
     h.style.fontSize = `${px}px`; while (px > least && over()) h.style.fontSize = `${(px *= 0.95)}px`;
   }
 }
+/** The whole line stays, and the voice moves through it. Words nobody said, on a silent clip, go at reading pace. */
+function poseVoice(root: ParentNode, t: number, total: number, box: boolean) {
+  const words = [...root.querySelectorAll<HTMLElement>('.hl [data-word]')]; if (!words.length) return; const n = words.length, each = Math.min(0.42, (total * 0.85) / n), at = (i: number) => (words[i]!.dataset.t === undefined ? i * each : Number(words[i]!.dataset.t) - 0.05);
+  let now = -1; words.forEach((w, i) => { if (at(i) <= t) now = i; }); words.forEach((w, i) => { w.toggleAttribute('data-past', i <= now); w.toggleAttribute('data-now', i === now); });
+  const h = words[0]!.closest<HTMLElement>('.hl')!; h.style.opacity = String(Math.min(1, 0.2 + t / 0.12)); if (!box) return;
+  let b = h.querySelector<HTMLElement>('.chase'); if (!b) { b = document.createElement('i'); b.className = 'chase'; h.prepend(b); }
+  b.style.opacity = now < 0 ? '0' : '1'; if (now < 0) return;
+  // The word before is where the box comes from. On a new line it does not cross the whole picture.
+  const place = (i: number) => { const w = words[i]!.parentElement!; return { x: w.offsetLeft, y: w.offsetTop, w: w.offsetWidth, h: w.offsetHeight }; }, c = place(now), from = now ? place(now - 1) : c, p = Math.abs(from.y - c.y) > c.h * 0.5 ? { ...c, w: c.w * 0.7, x: c.x + c.w * 0.15 } : from, k = 1 - (1 - Math.max(0, Math.min(1, (t - at(now)) / 0.12))) ** 3, mix = (a: number, z: number) => a + (z - a) * k, side = c.h * 0.13;
+  // A word turns dark only once the box is behind it.
+  words[now]!.toggleAttribute('data-now', k > 0.85);
+  b.style.width = `${mix(p.w, c.w) + side * 2}px`; b.style.height = `${mix(p.h, c.h)}px`; b.style.transform = `translate(${mix(p.x, c.x) - side}px,${mix(p.y, c.y)}px) scale(${1 + 0.06 * Math.sin(Math.PI * k)})`;
+}
 /** Puts every moving part where it belongs `t` seconds into a scene that lasts `total` seconds. */
 export function pose(root: ParentNode, t: number, total: number) {
   const cl = (x: number) => Math.max(0, Math.min(1, x)), out = (x: number) => 1 - (1 - cl(x)) ** 4, back = (x: number) => { const y = cl(x) - 1; return 1 + 2.2 * y ** 3 + 1.2 * y ** 2; };
   if (root.querySelector('[data-depth]')) return poseDepth(root, t, total);
   const anim = root.querySelector<HTMLElement>('.st')?.dataset.anim ?? 'rise';
-  root.querySelectorAll<HTMLElement>('[data-word]').forEach((w, i) => {
+  if (anim !== 'sing' && anim !== 'chase') root.querySelectorAll<HTMLElement>('[data-word]').forEach((w, i) => {
     // A word that was really said comes up as it is said, a blink early.
     const said = w.dataset.t === undefined ? undefined : t - Number(w.dataset.t) + 0.05, u = said === undefined ? (t - 0.04 - i * 0.07) / 0.5 : said / 0.24, k = out(u), st = w.style;
     if (said !== undefined && (anim === 'type' || anim === 'fade')) { st.opacity = anim === 'type' ? (said >= 0 ? '1' : '0') : String(k); st.transform = ''; }
@@ -246,6 +262,7 @@ export function pose(root: ParentNode, t: number, total: number) {
     else if (anim === 'slide') { st.transform = `translateX(${(1 - k) * -105}%)`; st.opacity = String(cl(u * 2)); }
     else st.transform = `translateY(${(1 - k) * 118}%)`;
   });
+  if (anim === 'sing' || anim === 'chase') poseVoice(root, t, total, anim === 'chase');
   root.querySelectorAll<HTMLElement>('[data-sub]').forEach((s) => { s.style.opacity = String(s.closest('.s-film:not(.v-words)') ? out((t - 0.02) / 0.3) : out((t - 0.55) / 0.5)); });
   // Product demo: the camera moves to each marked spot, the cursor follows and clicks.
   root.querySelectorAll<HTMLElement>('[data-demo]').forEach((d) => {
@@ -287,7 +304,7 @@ export function pose(root: ParentNode, t: number, total: number) {
   const along = cl(t / total);
   root.querySelectorAll<HTMLElement>('.hl').forEach((h) => { const mid = getComputedStyle(h).textAlign === 'center'; h.style.transform = `scale(${1 + (mid ? 0.07 : 0.03) * along})`; h.style.transformOrigin = mid ? '50% 50%' : '0 50%'; });
   root.querySelectorAll<HTMLElement>('.fx-l').forEach((l) => { l.style.transform = `translateY(${-60 * along}px) scale(1.12)`; });
-  root.querySelectorAll<HTMLElement>('[data-push]').forEach((b) => { b.style.transform = `scale(${1 + 0.05 * cl(t / total)})`; });
+  root.querySelectorAll<HTMLElement>('[data-push]').forEach((b) => { const [a, z] = (b.dataset.push || '0 0.5').split(' ').map(Number) as [number, number]; b.style.transform = `scale(${1 + 0.1 * (a + (z - a) * cl(t / total))})`; });
   root.querySelectorAll<HTMLElement>('.pc').forEach((el) => {
     const d = el.dataset, n = (k: string) => Number(d[k]), u = (t - n('at')) / 0.6, k = d.from === 'pop' ? back(u) : out(u), j = 1 - k, drift = cl(t / total);
     const dx = d.from === 'left' ? -900 * j : d.from === 'right' ? 900 * j : 0, dy = d.from === 'up' ? 900 * j : d.from === 'drop' ? -900 * j : 0, s = n('s') * (d.from === 'pop' ? Math.max(0.001, k) : 1) * (1 + 0.03 * drift);

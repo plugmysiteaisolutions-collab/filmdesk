@@ -5,7 +5,7 @@ import { format, seat } from '../../../src/core/formats.ts';
 import { styled } from '../../../src/core/styles.ts';
 import type { Brand, Film, Scene } from '../../../src/core/schema.ts';
 import { addMoments, filmScore, score, turnOf } from '../../../src/render/music.ts';
-import { addClips, addVoice, AI_VOICE, fitRecording, fitScenes, isMade, OWN, phrases, type Talk, talkOf } from '../../../src/core/voice.ts';
+import { addClips, addVoice, AI_VOICE, fitRecording, fitScenes, madeIn, OWN, phrases, type Talk, talkOf } from '../../../src/core/voice.ts';
 import { momentOf, zoomAt } from '../../../src/core/dna.ts';
 import { insertOf, layOf } from '../../../src/core/inserts.ts';
 import { cropOf, stageOf } from '../../../src/render/inserts.ts';
@@ -85,7 +85,7 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
       out = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() }); picture = new CanvasSource(canvas, { codec: video, bitrate: QUALITY_HIGH, keyFrameInterval: 2 }); out.addVideoTrack(picture, { frameRate: FPS });
       const audio = job.music || speaking || clips.length ? await getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: 48_000 }) : null, sound = audio && new AudioBufferSource({ codec: audio, bitrate: 192_000 }); if (sound) out.addAudioTrack(sound);
       // Has to be set before the file is started.
-      if (speaking && isMade(job.voice)) out.setMetadataTags({ comment: AI_VOICE });
+      if (speaking && madeIn(job.film, job.voice)) out.setMetadataTags({ comment: AI_VOICE });
       await out.start();
       if (sound) { report(0, total, 'Writing the sound'); await new Promise((r) => setTimeout(r, 30)); const made = soundtrack(job.film.style, scenes, talk, job.music, clips);
         const at48 = new OfflineAudioContext(2, Math.ceil(made.duration * 48_000), 48_000), node = at48.createBufferSource(); node.buffer = made; node.connect(at48.destination); node.start(); await sound.add(await at48.startRendering()); sound.close(); }

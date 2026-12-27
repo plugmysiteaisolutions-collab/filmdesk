@@ -1,19 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { captioned, cutFilm, joined, type Piece, type Word } from '../../../src/core/cuts.ts';
+import { captioned, joined, type Piece, type Word } from '../../../src/core/cuts.ts';
 import { check } from '../../../src/core/direct.ts';
 import { type Refined, refine } from '../../../src/core/rhythm.ts';
-import { beats, type Fit, lettered, ROLE_NAMES, type Roles, rolesOf, suits } from '../../../src/core/dna.ts';
-import { closing, type Cue, cuesFrom, dress, type Seen, sentencesOf, type Template, templateOf, TEMPLATES } from '../../../src/core/talk.ts';
+import { type Fit, ROLE_NAMES, type Roles, rolesOf, suits } from '../../../src/core/dna.ts';
+import { type Cue, cuesFrom, type Seen, sentencesOf, templateOf } from '../../../src/core/talk.ts';
 import { format } from '../../../src/core/formats.ts';
 import { checkPicks, findMoments, LENGTHS, type LengthId, lengthOf, type Moment, type Sentence, sentences, titleOf, wordsBetween } from '../../../src/core/moments.ts';
-import { guessPreset, lit, LOOKS, MOODS, type MoodId, PRESETS, type Preset, presetOf } from '../../../src/core/presets.ts';
-import { styled, type StyleId } from '../../../src/core/styles.ts';
+import { guessPreset } from '../../../src/core/presets.ts';
 import type { Step } from '../../../src/core/follow.ts';
 import type { Framing, Long } from '../local/long.ts';
 import { type Asset, type Brand, call, file, type RenderRow, type Reviewed, type Saved, useAction, useData } from '../api.ts';
-import { clipUrl } from '../Filmed.tsx';
-import { Frame, Pictures } from '../Preview.tsx';
-import { type Chosen, type Changed, Rhythms, Said } from '../Rhythm.tsx';
+import { Designs, filmOf, from, type Look, Looks, wear } from '../Look.tsx';
+import { type Changed, Rhythms, Said } from '../Rhythm.tsx';
 import { PostIt } from '../Share.tsx';
 import { useAi } from '../Suggest.tsx';
 import { proof } from '../trial.ts';
@@ -26,11 +24,6 @@ const clock = (t: number) => { const s = Math.round(t); return `${Math.floor(s /
 const wait = (s: number) => (s < 75 ? 'about a minute' : `about ${Math.round(s / 60)} minutes`);
 const add = (name: string, b: Blob) => call<Saved<Asset>>(`/assets?name=${encodeURIComponent(name)}`, 'POST', b);
 
-/** What someone chose for all their clips. A preset fills it in, and each part can be changed. */
-type Look = { preset: string; /** A designed template, or empty for captions only. */ template: string; look: StyleId; accent: string; music: MoodId; length: LengthId; end: string; /** Captions change with what each sentence does. */ shape: boolean; /** The rhythm the agent works towards, or none. */ rhythm?: Chosen | undefined; /** The agent picks the design too. */ free: boolean };
-const from = (p: Preset): Look => ({ preset: p.id, template: '', look: p.look, accent: p.accent, music: p.music, length: p.length, end: p.end, shape: true, free: true });
-const wear = (k: Look, t: Template): Look => ({ ...k, free: false, template: t.id, look: t.look, accent: t.accent, music: t.music, end: t.end });
-const filmOf = (k: Look, brand: Brand, x: { clip: string; pieces: Piece[]; title: string; voice: string; cues?: Cue[] | undefined; faces?: Seen[] | undefined; roles?: Roles | undefined; /** What the agent already placed on each piece. */ items?: string[][] | undefined }) => { const t = templateOf(k.template), dressed = x.items ?? (t ? dress(x.pieces, t, x.cues ?? cuesFrom(x.pieces), x.faces) : undefined), items = k.shape ? beats(x.pieces, rolesOf(sentencesOf(x.pieces).map((s) => s.text), x.roles), dressed) : dressed; return cutFilm({ ...x, ...(items ? { items } : {}), ...(t ? { endItems: closing(t) } : {}), pieces: k.shape ? lettered(x.pieces, items!) : x.pieces.map((p) => ({ ...p, text: lit(p.text) })), style: k.look, accent: k.accent, mood: k.music, end: k.end.trim() ? { text: k.end, small: brand.website || brand.name } : null }, brand); };
 /** An AI model picks the cards for one clip. Without one, or when it fails, the words decide. Only the words are sent. */
 async function directed(pieces: Piece[], template: string, brand: Brand, ai: boolean): Promise<{ cues: Cue[]; roles?: Roles; /** The AI's own answer, to check against other cuts of the same words. */ raw?: unknown[] }> {
   const own = () => ({ cues: cuesFrom(pieces) }); if (!ai) return own();
@@ -47,25 +40,6 @@ export function ClipsPage() {
   if (made) return <Page title="Your clips" lead="Nothing is posted until you post it."><Ready made={made} k={k} setK={setK} again={() => { setMade(undefined); setHeard(undefined); }} back={heard ? () => setMade(undefined) : undefined} /></Page>;
   if (heard) return <Choose key={heard.long.file.name} heard={heard} brand={brand} k={k} setK={setK} again={() => setHeard(undefined)} done={setMade} />;
   return <Page title={TITLE} lead={lead}><Bring brand={brand} k={k} setK={setK} done={setHeard} /></Page>;
-}
-
-/** Pick what you do, and see the look at once. */
-const PARTS = [...new Set(TEMPLATES.map((t) => t.group))].map((id) => ({ id, name: id }));
-const SAMPLE: Piece[] = [{ from: 0, to: 3, text: 'Reply time went from two days to 9 minutes.' }];
-/** Whole designs: cards, layouts and captions that go together, each shown on a person talking. */
-function Designs({ k, setK, brand, still }: { k: Look; setK: (k: Look) => void; brand: Brand; still?: string | undefined }) {
-  const [group, setGroup] = useState(templateOf(k.template)?.group ?? PARTS[0]!.id), on = templateOf(k.template);
-  return <div className="niches"><Pick label="Designed scenes" options={PARTS} value={group} onChange={setGroup} />
-    <ul><li><button type="button" aria-pressed={!on} onClick={() => setK({ ...from(presetOf(k.preset)), rhythm: k.rhythm })}><span className="plain-look">Captions only</span><b>Captions only</b><span>No cards</span></button></li>
-      {TEMPLATES.filter((t) => t.group === group).map((t) => { const film = filmOf(wear(k, t), brand, { clip: 'look', pieces: SAMPLE, title: '', voice: '', cues: [{ first: 0, last: 0, gfx: { kind: 'stat', parts: ['9', 'minutes to reply', '0'] }, lay: t.lays[0] }] }); return <li key={t.id}><button type="button" aria-pressed={k.template === t.id} onClick={() => setK(wear(k, t))}><Pictures.Provider value={() => still ?? clipUrl('solo').replace(/mp4$/, 'jpg')}><Frame scene={film.scenes[0]!} brand={styled(brand, film)} format={reel} label={`${t.name} design`} /></Pictures.Provider><b>{t.name}</b><span>{t.about}</span></button></li>; })}</ul></div>;
-}
-function Looks({ k, setK, brand, still, line = 'We shipped it in *14 days*' }: { k: Look; setK: (k: Look) => void; brand: Brand; still?: string; line?: string }) {
-  const film = useMemo(() => cutFilm({ clip: 'look', pieces: [{ from: 0, to: 2, text: line }], style: k.look, accent: k.accent, title: '', voice: '', end: k.end.trim() ? { text: k.end, small: brand.website || brand.name } : null }, brand), [k.look, k.accent, k.end, line, brand]), worn = styled(brand, film), groups = [...new Set(PRESETS.map((p) => p.group))];
-  return <div className="lookpick"><div className="pairs2" aria-hidden="true"><Pictures.Provider value={() => still ?? clipUrl('solo').replace(/mp4$/, 'jpg')}>{film.scenes.map((s) => <Frame key={s.id} scene={s} brand={worn} format={reel} />)}</Pictures.Provider></div>
-    <div className="flow tight"><Field label="Made for" hint={presetOf(k.preset).why}><select value={k.preset} onChange={(e) => setK({ ...from(presetOf(e.target.value)), rhythm: k.rhythm })}>{groups.map((g) => <optgroup key={g} label={g}>{PRESETS.filter((p) => p.group === g).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>)}</select></Field>
-      <details><summary>Change the look</summary><div className="flow tight"><Pick label="Captions" options={LOOKS} value={k.look} onChange={(look) => setK({ ...k, look })} />
-        <Pick label="Music" options={[...MOODS]} value={k.music} onChange={(music) => setK({ ...k, music })} />
-        <div className="grid"><Field label="Key words"><input type="color" value={k.accent} onChange={(e) => setK({ ...k, accent: e.target.value })} /></Field><Field label="Last card" hint="Leave it empty for no last card."><input maxLength={80} value={k.end} onChange={(e) => setK({ ...k, end: e.target.value })} /></Field></div></div></details></div></div>;
 }
 
 async function pickParts(words: Word[], s: Sentence[], length: LengthId, brand: Brand, ai: boolean): Promise<{ moments: Moment[]; note: string }> {

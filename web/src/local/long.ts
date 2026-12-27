@@ -83,6 +83,11 @@ export async function findSpeaker(long: Long, from: number, to: number, stop: Ab
   } finally { input.dispose(); }
 }
 
+/** How high a face is in a photo, or nothing when there is none. */
+export async function faceIn(photo: Blob): Promise<{ top: number; bottom: number } | null> {
+  const f = await watcher().catch(() => { faces = undefined; return null; }); if (!f) return null; const img = await createImageBitmap(photo), k = Math.min(1, 720 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height); img.close();
+  const main = (await f.detectAllFaces(c, f.options)).sort((a, b) => b.box.width - a.box.width)[0]; return main ? { top: Math.max(0, main.box.y / c.height), bottom: Math.min(1, (main.box.y + main.box.height) / c.height) } : null;
+}
 /** How the tall picture is cut from the video: following the person, fixed at one place, or the whole picture with bars. */
 export type Framing = { kind: 'follow'; steps: Step[] } | { kind: 'fixed'; x: number } | { kind: 'whole' };
 export const windowAt = (long: { w: number; h: number }, f: Framing, t: number) => { const part = Math.min(1, (long.h * 9) / 16 / long.w); return { part, left: edge(f.kind === 'fixed' ? f.x : f.kind === 'follow' ? lookAt(f.steps, t) : 0.5, part) }; };

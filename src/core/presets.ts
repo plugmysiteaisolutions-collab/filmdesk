@@ -8,6 +8,7 @@ import type { StyleId } from './styles.ts';
 export const LOOKS: { id: StyleId; name: string }[] = [
   { id: 'captions-bold', name: 'Bold' }, { id: 'captions-marker', name: 'Highlighter' }, { id: 'captions-box', name: 'Boxed' }, { id: 'captions-clean', name: 'Clean' },
   { id: 'captions-serif', name: 'Magazine' }, { id: 'captions-code', name: 'Terminal' }, { id: 'captions-glow', name: 'Glow' }, { id: 'captions-tag', name: 'Label tape' },
+  { id: 'captions-sing', name: 'Word lights up' }, { id: 'captions-chase', name: 'Moving box' },
 ];
 export const MOODS = [{ id: 'pulse', name: 'Electronic' }, { id: 'warm', name: 'Warm piano' }, { id: 'jaunty', name: 'Cheerful' }, { id: 'calm', name: 'Calm' }, { id: '', name: 'No music' }] as const;
 export type MoodId = (typeof MOODS)[number]['id'];
@@ -22,9 +23,9 @@ export const PRESETS: Preset[] = [
   p(T, 'devtools', 'Developer tools', 'captions-code', '#5cf598', 'pulse', 'medium', 'Read the *docs*', 'Code lettering that types itself out.'),
   p(T, 'security', 'IT and security', 'captions-code', '#6fe3ff', 'calm', 'medium', 'Talk to an *engineer*', 'Code lettering in cool blue, with quiet music.'),
   p(T, 'fintech', 'Finance software', 'captions-clean', '#7fe0b0', 'warm', 'medium', 'See how it *works*', 'Plain and steady. Money needs calm.'),
-  p(T, 'shop-online', 'Online brand', 'captions-marker', '#ffd84d', 'jaunty', 'short', 'Find *yours*', 'A highlighter over the words that sell the product.'),
+  p(T, 'shop-online', 'Online brand', 'captions-chase', '#ffd84d', 'jaunty', 'short', 'Find *yours*', 'A bright box that moves with the voice, word by word.'),
   p(T, 'agency', 'Agency or studio', 'captions-serif', '#ffb199', 'pulse', 'medium', 'Tell us what you’re *making*', 'Magazine lettering with a modern beat.'),
-  p(T, 'creator', 'Podcast or creator', 'captions-bold', '#ffe14d', '', 'medium', 'Hear the *whole thing*', 'Loud yellow words and no music, so the talk leads.'),
+  p(T, 'creator', 'Podcast or creator', 'captions-sing', '#ffe14d', '', 'medium', 'Hear the *whole thing*', 'Each word lights up as it is said, without music, so the talk leads.'),
   p(H, 'hvac', 'Heating, cooling and plumbing', 'captions-tag', '#ffc933', 'warm', 'short', 'Tell us what’s *broken*', 'Labels like the ones on a toolbox.'),
   p(H, 'construction', 'Construction and remodeling', 'captions-tag', '#ff9a3d', 'pulse', 'medium', 'Show us *your space*', 'Site-orange labels over the work.'),
   p(H, 'landscaping', 'Landscaping', 'captions-tag', '#b5e36b', 'jaunty', 'short', 'Send us *a photo*', 'Leaf-green labels and cheerful music.'),
