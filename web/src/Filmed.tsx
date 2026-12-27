@@ -5,6 +5,7 @@ import { ADS, adOf, endLine, linesFor, realAd, scriptOf } from '../../src/core/r
 import type { Brand } from '../../src/core/schema.ts';
 import { styled, type StyleId } from '../../src/core/styles.ts';
 import type { Asset } from './api.ts';
+import { fromStill } from './moments.ts';
 import { behindClip, Pictures, Player, stillOf } from './Preview.tsx';
 
 /** The filmed clips every visitor can look at, before anything is saved. Pages play the light copies, and a finished video uses the full ones. */
@@ -40,7 +41,7 @@ function useNear(ref: { current: HTMLElement | null }) {
 /** A silent clip that plays only while someone can see it, and is not downloaded before that. */
 export function Quiet({ src, poster, label }: { src: string; poster: string; label?: string }) {
   const ref = useRef<HTMLVideoElement>(null), near = useNear(ref);
-  useEffect(() => { const v = ref.current; if (!v || still()) return; const o = new IntersectionObserver(([e]) => { if (e!.isIntersecting) { if (v.getAttribute('src') !== src) v.src = src; void v.play().catch(() => undefined); } else v.pause(); }, { threshold: 0.4 }); o.observe(v); return () => o.disconnect(); }, [src]);
+  useEffect(() => { const v = ref.current; if (!v || still()) return; const o = new IntersectionObserver(([e]) => { if (e!.isIntersecting) { if (v.dataset.on !== src) { v.dataset.on = src; v.src = fromStill(src); } void v.play().catch(() => undefined); } else v.pause(); }, { threshold: 0.4 }); o.observe(v); return () => o.disconnect(); }, [src]);
   return <video ref={ref} poster={near ? poster : undefined} style={near ? behindClip(poster) : undefined} muted loop playsInline preload="none" aria-label={label} aria-hidden={label ? undefined : true} />;
 }
 export const Loop = ({ id, label }: { id: string; label?: string }) => <Quiet src={clipUrl(id)} poster={stillOf(clipUrl(id))} label={label} />;
