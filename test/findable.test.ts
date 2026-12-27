@@ -7,6 +7,8 @@ import { filmsOf, guideHtml, GUIDES } from '../scripts/guides.ts';
 import { existsSync } from 'node:fs';
 import { GUIDE_LINKS, TRADE_LINKS } from '../src/core/guides.ts';
 import { FAQ } from '../src/core/faq.ts';
+import { PACKAGES } from '../src/core/shop.ts';
+import { PRICE } from '../src/site/ticket.ts';
 
 test('search engines and assistants get the answers, the map of pages and permission to read', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pages-')); extraPages(dir);
@@ -31,4 +33,12 @@ test('the sitemap names every film that is on a page, once, and only films that 
   expect([...map.matchAll(/<video:video>/g)].length).toBe(GUIDES.reduce((n, g) => n + (g.films?.length ?? 0), 0));
   for (const [, at] of map.matchAll(/https:\/\/getfilmdesk\.com(\/films\/[^<]+)/g)) expect(existsSync(join(import.meta.dirname, '../web/public', at!)), at).toBe(true);
   expect(map).not.toMatch(/&(?!#\d+;)/); expect(readFileSync(join(dir, `${INDEXNOW}.txt`), 'utf8')).toBe(INDEXNOW);
+});
+
+test('the prices search engines read are the prices people pay', () => {
+  const said = FAQ.find(([q]) => q.startsWith('How much'))![1], tags = head('/', 'GetFilmdesk'), least = Math.min(...PACKAGES.map((p) => p.price));
+  expect(said).toContain(`${PRICE}, paid once`); expect(said).toContain(`start at $${least}`); for (const p of [PRICE.slice(1), least]) expect(tags).toContain(`"price":"${p}"`);
+});
+test('every page has its own picture for shared links, and it exists', () => {
+  for (const p of ['/', '/studio', ...GUIDES.map((g) => g.path)]) { const url = /og:image" content="https:\/\/getfilmdesk\.com(\/share\/[\w-]+\.jpg)"/.exec(head(p, 'x'))?.[1]; expect(url, p).toBeTruthy(); expect(existsSync(join(import.meta.dirname, '../web/public', url!)), url).toBe(true); }
 });

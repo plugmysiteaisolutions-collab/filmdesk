@@ -6,7 +6,7 @@ import { momentOf, ROW } from '../web/src/moments.ts';
 
 /** npm run light   Makes the small silent copies and stills that pages play. The full clips stay for finished videos. Files that are up to date are left alone. */
 const web = resolve(import.meta.dirname, '../web/public'), all = process.argv.includes('--all');
-const SETS: { from: string; to: string; width: number; crf: number }[] = [{ from: 'real', to: 'real/light', width: 540, crf: 29 }, { from: 'films/niche', to: 'films/light/niche', width: 360, crf: 28 }, { from: 'films/design', to: 'films/light/design', width: 360, crf: 28 }];
+const SETS: { from: string; to: string; width: number; crf: number }[] = [{ from: 'real', to: 'real/light', width: 540, crf: 29 }, { from: 'films/niche', to: 'films/light/niche', width: 360, crf: 28 }, { from: 'films/way', to: 'films/light/way', width: 360, crf: 28 }, { from: 'films/design', to: 'films/light/design', width: 360, crf: 28 }];
 const run = (args: string[]) => new Promise<void>((ok, fail) => { const p = spawn('ffmpeg', ['-v', 'error', '-y', ...args]); let bad = ''; p.stderr.on('data', (d: Buffer) => { bad += d; }); p.on('error', fail); p.on('close', (c) => (c ? fail(new Error(bad)) : ok())); });
 const old = (from: string, to: string) => all || !existsSync(to) || statSync(to).mtimeMs < statSync(from).mtimeMs;
 const still = async (from: string, to: string, width: number) => { if (existsSync(from) && old(from, to)) { mkdirSync(dirname(to), { recursive: true }); await sharp(from).resize({ width, withoutEnlargement: true }).webp({ quality: 74 }).toFile(to); } };

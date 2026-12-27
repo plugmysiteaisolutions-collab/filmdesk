@@ -10,6 +10,9 @@ import { behindOf, momentOf, zoomAt } from '../../../src/core/dna.ts';
 import { insertOf, layOf } from '../../../src/core/inserts.ts';
 import { cropOf, stageOf } from '../../../src/render/inserts.ts';
 import { fitText, pose, sceneHtml, STAGE_CSS } from '../../../src/render/stage.ts';
+import { drawn, innerOf, relist, trickOn } from '../../../src/core/tricks.ts';
+import { drawTrick, type Pic } from '../../../src/render/tricks.ts';
+import { faceOf } from '../../../src/core/inserts.ts';
 import type { Behind, Spot } from './behind.ts';
 import { inline, Painter, toBlob } from './raster.ts';
 
@@ -70,7 +73,7 @@ function softener(W: number, H: number) {
 /** Makes the film, or one picture for each scene, in the visitor's own browser. Nothing is uploaded. */
 export async function makeFilm(job: Job, save: (name: string, body: Blob) => void, report: (done: number, total: number, note: string) => void, stop: AbortSignal): Promise<string[]> {
   // The voice is made first, because a scene lasts at least as long as its line.
-  const { scenes, talk } = job.quality === 'storyboard' ? { scenes: job.film.scenes, talk: [] } : await voiced(job.film.scenes, job.voice ?? '', !!job.sound, async (id) => job.asset(id).blob, report, stop), speaking = talk.length > 0;
+  const plan = relist(job.film.scenes), { scenes, talk } = job.quality === 'storyboard' ? { scenes: plan, talk: [] } : await voiced(plan, job.voice ?? '', !!job.sound, async (id) => job.asset(id).blob, report, stop), speaking = talk.length > 0;
   const brand = styled(job.brand, job.film), f = format(job.format), still = job.quality === 'storyboard', k = { storyboard: 0.5, draft: 2 / 3, final: 1, '4k': 2 }[job.quality], W = even(f.w * k), H = even(f.h * k), total = still ? scenes.length : scenes.reduce((n, s) => n + Math.round(s.seconds * FPS), 0);
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; const c = canvas.getContext('2d', { alpha: false })!, painter = new Painter(f.w, f.h), pictures = new Map<string, string>(), names: string[] = []; let done = 0, out: Output<Mp4OutputFormat, BufferTarget> | null = null;
   try {
@@ -103,22 +106,26 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
         }
         if (!standing) s = { ...s, items: s.items.filter((x) => behindOf([x]) === '') };
       }
-      const page = await painter.show(sceneHtml(s, brand, f, (id) => pictures.get(id) ?? '', clip && s.visual === 'footage' ? { html: '', shade: true } : undefined).replace(' data-clip', clip ? ` data-clip="${clip.track.displayWidth},${clip.track.displayHeight}"` : ' data-clip'), STAGE_CSS, fitText); if (clip && s.visual === 'footage') (page.firstElementChild as HTMLElement).style.background = 'none';
-      const at = clip && s.visual === 'footage' && !stageOf(s, f)?.paper ? seat(W, H, clip.track.displayWidth, clip.track.displayHeight) : null, soft = at && softener(W, H);
+      // Tricks redraw the whole picture on every frame, so a photo is handled like a clip that stands still.
+      const trick = trickOn(s), over = drawn(trick) && own ? trick : null, open = async (id: string, face?: number): Promise<Pic> => { const el = Object.assign(new Image(), { src: pictures.get(id) }); await el.decode(); return { el, w: el.naturalWidth, h: el.naturalHeight, ...(face ? { face } : {}) }; };
+      const inner = over === 'pull' ? innerOf(s.items) : null, photo = over && (!clip || inner) ? await open(s.assets[0]!, faceOf(s.items) ?? undefined) : null; if (photo && inner) Object.assign(photo, { n: inner.n, still: inner.still, before: await Promise.all(inner.before.map((x) => open(x.id, x.face))) });
+      const page = await painter.show(sceneHtml(s, brand, f, (id) => pictures.get(id) ?? '', (clip && s.visual === 'footage') || photo ? { html: '', shade: true } : undefined).replace(' data-clip', clip ? ` data-clip="${clip.track.displayWidth},${clip.track.displayHeight}"` : ' data-clip'), STAGE_CSS, fitText); if ((clip && s.visual === 'footage') || photo) (page.firstElementChild as HTMLElement).style.background = 'none';
+      const at = clip && !over && s.visual === 'footage' && !stageOf(s, f)?.paper ? seat(W, H, clip.track.displayWidth, clip.track.displayHeight) : null, soft = at && softener(W, H);
       // A screen recording plays inside the demo window, so its picture there is swapped on every frame.
       const screen = s.visual === 'demo' ? page.querySelector<HTMLImageElement>('.shot img') : null;
       // A designed scene has a hole in its page for the clip, often smaller than the frame.
       const stage = clip && !screen ? stageOf(s, f) : null, spot = stage?.paper ? { x: stage.picture.x * k, y: stage.picture.y * k, w: even(stage.picture.w * k), h: even(stage.picture.h * k) } : { x: 0, y: 0, w: W, h: H }, near = layOf(s.items)?.zoom ?? 1;
       // A tall clip in a shorter window is cropped around the face.
       const long = clip && stage?.paper ? (spot.w * clip.track.displayHeight) / clip.track.displayWidth : 0, tall = long > spot.h + 1, down = tall ? cropOf(s.items, stage!.picture, clip!.track.displayHeight / clip!.track.displayWidth) : 0;
-      const shots = clip && new CanvasSink(clip.track, s.visual === 'demo' ? { width: job.quality === '4k' ? 2560 : 1280, poolSize: 2 } : tall ? { width: spot.w, poolSize: 2 } : { width: at ? even(at.width) : spot.w, height: spot.h, fit: 'cover', poolSize: 2 }).canvasesAtTimestamps(Array.from({ length: n }, (_, q) => ((s.from ?? 0) + q / FPS) % clip.length));
+      const shots = clip && new CanvasSink(clip.track, over ? { width: Math.min(clip.track.displayWidth, job.quality === '4k' ? 2560 : 1440), poolSize: 2 } : s.visual === 'demo' ? { width: job.quality === '4k' ? 2560 : 1280, poolSize: 2 } : tall ? { width: spot.w, poolSize: 2 } : { width: at ? even(at.width) : spot.w, height: spot.h, fit: 'cover', poolSize: 2 }).canvasesAtTimestamps(Array.from({ length: n }, (_, q) => ((s.from ?? 0) + q / FPS) % clip.length));
       // The picture comes closer on the word that matters, towards the face.
       const moment = s.items[0] === HOLD && !stage?.paper && !insertOf(s.items) ? momentOf(s) : null;
       for (let q = 0; q < n; q++) {
         stop.throwIfAborted(); const t = still ? Math.max(3, s.seconds) : q / FPS, shot = shots ? (await shots.next()).value : null;
         if (screen && shot) { screen.src = (shot.canvas as HTMLCanvasElement).toDataURL('image/jpeg', 0.9); await screen.decode().catch(() => {}); }
         pose(page, t, still ? t : s.seconds);
-        if (shot && !screen) { const nearer = moment ? zoomAt(moment, t) : 1, z = near * nearer * (s.items[0] === HOLD ? 1 : 1 + 0.05 * (q / n)), X = spot.x + (spot.w - spot.w * z) / 2, Y = spot.y + (spot.h - (spot.h * z) / nearer) / 2 - (spot.h * z * (1 - 1 / nearer)) * 0.36; if (at && soft) { soft(c, shot.canvas); c.drawImage(shot.canvas, X + at.x * z, Y, at.width * z, H * z); } else if (tall) { const h = shot.canvas.height, part = (spot.h / long) * h; c.drawImage(shot.canvas, 0, (h - part) * down, shot.canvas.width, part, X, Y, spot.w * z, spot.h * z); } else c.drawImage(shot.canvas, X, Y, spot.w * z, spot.h * z); }
+        const pic: Pic | null = !over ? null : photo ?? (shot ? { el: shot.canvas, w: shot.canvas.width, h: shot.canvas.height, face: faceOf(s.items) ?? undefined } : null);
+        if (pic) drawTrick(c, over!, pic, W, H, t, s.seconds); else if (shot && !screen) { const nearer = moment ? zoomAt(moment, t) : 1, z = near * nearer * (s.items[0] === HOLD ? 1 : 1 + 0.05 * (q / n)), X = spot.x + (spot.w - spot.w * z) / 2, Y = spot.y + (spot.h - (spot.h * z) / nearer) / 2 - (spot.h * z * (1 - 1 / nearer)) * 0.36; if (at && soft) { soft(c, shot.canvas); c.drawImage(shot.canvas, X + at.x * z, Y, at.width * z, H * z); } else if (tall) { const h = shot.canvas.height, part = (spot.h / long) * h; c.drawImage(shot.canvas, 0, (h - part) * down, shot.canvas.width, part, X, Y, spot.w * z, spot.h * z); } else c.drawImage(shot.canvas, X, Y, spot.w * z, spot.h * z); }
         if (standing) stand!.draw(c, standing, t - said);
         // A fast move drawn once looks like a slide show. Drawn six times within the frame and mixed, it blurs as a camera does.
         const deep = !still && job.quality !== 'draft' && depthOf(s.items) && rushes(t, s.seconds) ? 6 : 1;

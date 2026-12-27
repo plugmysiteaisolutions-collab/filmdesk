@@ -1,0 +1,129 @@
+import { rowsOf, type TrickId } from '../core/tricks.ts';
+import { type Format } from '../core/formats.ts';
+import type { Scene } from '../core/schema.ts';
+
+/** The picture of one moment, whole. */
+export type Pic = { el: CanvasImageSource; w: number; h: number; /** The middle of the face, 0 at the top. */ face?: number; /** The pictures before this one, nearest first, and which one this is. */ before?: Pic[]; n?: number; /** The camera is already here. */ still?: boolean };
+type Media = HTMLImageElement & HTMLVideoElement;
+type C = CanvasRenderingContext2D;
+type Box = { x: number; y: number; w: number; h: number; r?: number };
+const TAU = Math.PI * 2, cl = (x: number) => Math.max(0, Math.min(1, x)), ease = (x: number) => { const u = cl(x); return u < 0.5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2; };
+
+/** Fills a box with the picture. `near` comes closer, `fx` moves the view from its left edge, 0, to its right edge, 1. */
+function put(c: C, p: Pic, b: Box, near = 1, fx = 0.5, fy?: number) {
+  const k = Math.max(b.w / p.w, b.h / p.h) * near, w = b.w / k, h = b.h / k, x = (p.w - w) * fx, y = fy === undefined ? Math.max(0, Math.min(p.h - h, (p.face ?? 0.38) * p.h - h * 0.45)) : (p.h - h) * fy;
+  c.drawImage(p.el, x, y, w, h, b.x, b.y, b.w, b.h);
+}
+const round = (c: C, b: Box) => { const r = Math.min(b.r ?? 0, b.w / 2, b.h / 2); c.beginPath(); c.moveTo(b.x + r, b.y); c.arcTo(b.x + b.w, b.y, b.x + b.w, b.y + b.h, r); c.arcTo(b.x + b.w, b.y + b.h, b.x, b.y + b.h, r); c.arcTo(b.x, b.y + b.h, b.x, b.y, r); c.arcTo(b.x, b.y, b.x + b.w, b.y, r); c.closePath(); };
+const inside = (c: C, b: Box, draw: () => void) => { c.save(); round(c, b); c.clip(); draw(); c.restore(); };
+const fill = (c: C, b: Box, color: string | CanvasGradient) => { round(c, b); c.fillStyle = color; c.fill(); };
+const wash = (c: C, W: number, H: number, how: GlobalCompositeOperation, color: string | CanvasGradient, much = 1) => { c.save(); c.globalCompositeOperation = how; c.globalAlpha = much; c.fillStyle = color; c.fillRect(0, 0, W, H); c.restore(); };
+const shade = (c: C, x: number, y: number, r0: number, r1: number, ...stops: [number, string][]) => { const g = c.createRadialGradient(x, y, r0, x, y, r1); for (const [at, color] of stops) g.addColorStop(at, color); return g; };
+
+function fisheye(c: C, p: Pic, W: number, H: number, t: number) {
+  const R = Math.min(W * 0.56, H * 0.46), x = W / 2, y = H * (W > H ? 0.5 : 0.42), rings = 80; c.fillStyle = '#050505'; c.fillRect(0, 0, W, H);
+  // Each ring shows the picture a little smaller than the one inside it, which bends straight lines outwards.
+  const side = R * 2, k = Math.max(side / p.w, side / p.h), cx = p.w * (0.5 + 0.05 * Math.sin(t * 0.9)), cy = Math.max((side / k) / 2, Math.min(p.h - side / k / 2, (p.face ?? 0.38) * p.h + (p.h * 0.02) * Math.sin(t * 1.3)));
+  for (let i = rings; i > 0; i--) {
+    const u = i / rings, z = k * (0.98 + 1.05 * (1 - u ** 2.2)) * (1 + 0.05 * Math.sin(t * 1.1)); c.save(); c.beginPath(); c.arc(x, y, R * u + 0.6, 0, TAU); c.clip(); c.drawImage(p.el, x - cx * z, y - cy * z, p.w * z, p.h * z); c.restore();
+  }
+  c.fillStyle = shade(c, x, y, R * 0.55, R * 1.01, [0, 'rgba(0,0,0,0)'], [0.75, 'rgba(0,0,0,.28)'], [1, 'rgba(0,0,0,.92)']); c.beginPath(); c.arc(x, y, R * 1.01, 0, TAU); c.fill();
+  c.strokeStyle = 'rgba(150,190,255,.16)'; c.lineWidth = R * 0.012; c.beginPath(); c.arc(x, y, R * 0.985, 0, TAU); c.stroke();
+}
+function mirror(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const near = 1.02 + 0.1 * (t / total), half: Box = { x: 0, y: H / 2, w: W, h: H / 2 };
+  put(c, p, half, near); c.save(); c.translate(W, H); c.rotate(Math.PI); put(c, p, half, near); c.restore();
+  wash(c, W, H, 'saturation', '#808080'); const g = c.createLinearGradient(0, 0, 0, H); for (const [at, a] of [[0, 0.35], [0.3, 0], [0.42, 0.45], [0.5, 0.75], [0.58, 0.45], [0.7, 0], [1, 0.35]] as const) g.addColorStop(at, `rgba(0,0,0,${a})`); wash(c, W, H, 'source-over', g);
+}
+function swing(c: C, p: Pic, W: number, H: number, t: number) {
+  const every = 1.05, all: Box = { x: 0, y: 0, w: W, h: H }, at = (s: number) => { const n = Math.floor(Math.max(0, s) / every), k = ease((Math.max(0, s) - n * every - (every - 0.3)) / 0.3), from = n % 2; return from + (1 - 2 * from) * k; };
+  // While it moves, a few moments are mixed, as a camera would blur them.
+  for (let i = 0; i < 6; i++) { const v = at(t - i * 0.012); c.globalAlpha = 1 / (i + 1); put(c, p, all, 1.42 + 0.1 * Math.sin(Math.PI * v), 0.06 + 0.88 * v); } c.globalAlpha = 1;
+}
+function flash(c: C, p: Pic, W: number, H: number, t: number) {
+  // At most three changes a second, so it stays safe for people who are sensitive to flashing.
+  const step = Math.floor(t / 0.36), look = [0, 1, 0, 2][step % 4]!, all: Box = { x: 0, y: 0, w: W, h: H }; put(c, p, all, [1.02, 1.25, 1.12][step % 3]!);
+  if (look === 1) { wash(c, W, H, 'saturation', '#808080'); wash(c, W, H, 'multiply', '#2742d8'); wash(c, W, H, 'source-over', 'rgba(0,4,30,.25)'); }
+  if (look === 2) { wash(c, W, H, 'saturation', '#808080', 0.75); wash(c, W, H, 'screen', '#6f7480'); }
+}
+function glitch(c: C, p: Pic, W: number, H: number, t: number) {
+  const every = 1.15, n = Math.floor(t / every), u = t - n * every, on = u > every - 0.3 || (n > 0 && u < 0.06), all: Box = { x: 0, y: 0, w: W, h: H }, near = [1, 1.3, 1.08, 1.45][n % 4]!, fx = [0.5, 0.35, 0.6, 0.5][n % 4]!; put(c, p, all, near, fx); if (!on) return;
+  let seed = Math.floor(t * 12) * 7919 + 17; const roll = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let y = 0; y < H;) { const h = H * (0.012 + roll() * 0.09), off = roll() > 0.45 ? (roll() - 0.5) * W * 0.34 : 0; c.save(); c.beginPath(); c.rect(0, y, W, h); c.clip(); put(c, p, { ...all, x: off }, near, fx); if (off) { put(c, p, { ...all, x: off + (off > 0 ? -W : W) }, near, fx); c.globalCompositeOperation = 'overlay'; c.globalAlpha = 0.5; c.fillStyle = roll() > 0.5 ? '#ff2a55' : '#19e3ff'; c.fillRect(0, y, W, h); } c.restore(); y += h; }
+  c.fillStyle = 'rgba(0,0,0,.16)'; for (let y = 0; y < H; y += H / 240) c.fillRect(0, y, W, H / 700);
+}
+function echo(c: C, p: Pic, W: number, H: number, t: number) {
+  const step = 0.7, along = (t * 0.32) % 1; let s = step ** -along; put(c, p, { x: 0, y: 0, w: W, h: H }, 1.02);
+  for (let i = 0; i < 9; i++) {
+    if (s < 1.02) { const w = W * s, h = H * s, b: Box = { x: (W - w) / 2, y: (H - h) * 0.42, w, h, r: W * 0.05 * s }; c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = W * 0.06 * s; fill(c, b, '#000'); c.restore(); inside(c, b, () => { put(c, p, b, 1.02); }); round(c, b); c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = Math.max(1, W * 0.006 * s); c.stroke(); }
+    s *= step; if (s < 0.04) break;
+  }
+}
+/** Where the picture before lies as a print, in parts of the frame. It takes turns between the sides. */
+const PRINT = 0.27, spotAt = (n: number) => ({ x: n % 2 ? 0.74 : 0.26, y: [0.52, 0.49, 0.54][n % 3]!, turn: (n % 2 ? 1 : -1) * [0.07, 0.04, 0.1][n % 3]! });
+function pull(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const n = p.n ?? 0, all = [p, ...(p.before ?? [])], moves = all.length > 1 && !p.still, move = Math.min(0.55, total * 0.5), e = moves ? 1 - (1 - cl(t / move)) ** 3 : 1, near = (p.still ? 1 : 1.05 - 0.05 * cl(t / total)) * (1 / PRINT) ** (1 - e) / (moves ? 1 + 0.05 * (1 - e) : 1);
+  const spot = spotAt(n), z0 = 1 / PRINT, fx = (W / 2 - spot.x * W * z0) / (1 - z0), fy = (H / 2 - spot.y * H * z0) / (1 - z0);
+  const page = (i: number) => { const pic = all[i]!; put(c, pic, { x: 0, y: 0, w: W, h: H }); const inner = all[i + 1]; if (!inner) return; const s = spotAt(n - i), w = W * PRINT, h = H * PRINT, edge = W * 0.012;
+    c.save(); c.translate(s.x * W, s.y * H); c.rotate(s.turn); c.save(); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = W * 0.03 * near; c.shadowOffsetY = W * 0.01 * near; c.fillStyle = '#fff'; c.fillRect(-w / 2 - edge, -h / 2 - edge, w + edge * 2, h + edge * 2); c.restore();
+    c.beginPath(); c.rect(-w / 2, -h / 2, w, h); c.clip(); c.translate(-w / 2, -h / 2); c.scale(PRINT, PRINT); page(i + 1); c.restore(); };
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.translate(W / 2, H / 2); c.rotate(-spot.turn * (moves ? 1 - e : 0)); c.translate(-W / 2, -H / 2); c.translate(fx, fy); c.scale(near, near); c.translate(-fx, -fy); page(0);
+}
+function screens(c: C, p: Pic, W: number, H: number, t: number) {
+  const u = Math.min(W, H) / 1080, g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#6d4a2f'); g.addColorStop(0.5, '#8a6040'); g.addColorStop(1, '#4f3421'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  // The grain of a wooden table.
+  for (let i = 0; i < 46; i++) { const y = (H * i) / 46; c.strokeStyle = `rgba(${i % 3 ? '40,22,10' : '255,214,170'},${0.05 + (i % 5) * 0.012})`; c.lineWidth = (2 + (i % 4) * 2) * u; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(W * 0.3, y + 26 * u * Math.sin(i * 1.7), W * 0.7, y - 26 * u * Math.cos(i), W, y + 12 * u * Math.sin(i)); c.stroke(); } c.fillStyle = shade(c, W * 0.4, H * 0.3, 0, Math.max(W, H) * 0.75, [0, 'rgba(255,225,180,.28)'], [1, 'rgba(0,0,0,.45)']); c.fillRect(0, 0, W, H);
+  const wide = W > H, thing = (x: number, y: number, turn: number, wait: number, draw: () => void) => { const k = 1 - (1 - cl((t - wait) / 0.45)) ** 4; if (k <= 0) return; c.save(); c.translate(x * W, y * H - (1 - k) * 160 * u); c.rotate(turn + 0.01 * Math.sin(t * 1.4 + x * 9)); c.scale(u * (1.12 - 0.12 * k), u * (1.12 - 0.12 * k)); c.globalAlpha = cl(k * 3); draw(); c.restore(); };
+  const body = (b: Box, color: string) => { c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 50 * u; c.shadowOffsetX = 14 * u; c.shadowOffsetY = 26 * u; fill(c, b, color); c.restore(); round(c, b); c.strokeStyle = 'rgba(255,255,255,.14)'; c.lineWidth = 3; c.stroke(); }, screen = (b: Box, near: number, fx: number) => { fill(c, { x: b.x - 9, y: b.y - 9, w: b.w + 18, h: b.h + 18, r: (b.r ?? 0) + 9 }, '#050505'); inside(c, b, () => put(c, p, b, near, fx)); }, dot = (x: number, y: number, r: number, color: string) => { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = color; c.fill(); };
+  // A camera seen from behind.
+  thing(wide ? 0.2 : 0.42, wide ? 0.36 : 0.2, -0.07, 0, () => { fill(c, { x: -120, y: -262, w: 210, h: 60, r: 18 }, '#24262a'); body({ x: -370, y: -225, w: 740, h: 450, r: 46 }, '#2b2d32'); screen({ x: -320, y: -175, w: 520, h: 350, r: 14 }, 1, 0.5); dot(290, -110, 34, '#17181b'); dot(290, 40, 62, '#17181b'); dot(290, 40, 24, '#3a3d44'); });
+  thing(wide ? 0.53 : 0.72, wide ? 0.5 : 0.53, 0.09, 0.15, () => { body({ x: -170, y: -345, w: 340, h: 690, r: 56 }, '#15161a'); screen({ x: -148, y: -323, w: 296, h: 646, r: 38 }, 1.05, 0.5); fill(c, { x: -44, y: -306, w: 88, h: 24, r: 12 }, '#050505'); });
+  thing(wide ? 0.8 : 0.38, wide ? 0.4 : 0.63, -0.05, 0.3, () => { body({ x: -395, y: -165, w: 790, h: 330, r: 120 }, '#d8452e'); screen({ x: -225, y: -128, w: 450, h: 256, r: 14 }, 1.3, 0.5); fill(c, { x: -345, y: -18, w: 84, h: 28, r: 6 }, '#2a1210'); fill(c, { x: -317, y: -46, w: 28, h: 84, r: 6 }, '#2a1210'); for (const [x, y] of [[303, -46], [303, 38], [262, -4], [344, -4]] as const) dot(x, y, 17, '#ffe7c2'); });
+}
+function posts(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const wide = W > H, w = wide ? H * 0.62 : W * 0.86, x = (W - w) / 2, bar = w * 0.11, gap = w * 0.05, top = H * (wide ? 0.04 : 0.085) - w * 0.05 * (t / total), ph = wide ? H * 0.38 : (H * 0.8 - bar * 3 - gap) / 2, u = w / 930; c.fillStyle = '#eceae5'; c.fillRect(0, 0, W, H);
+  // One picture behind both posts. The bars between them hide a slice of it, as a wall between two windows does.
+  const view: Box = { x, y: top + bar, w, h: ph * 2 + bar * 2 + gap };
+  for (let i = 0; i < 2; i++) {
+    const y = top + i * (ph + bar * 2 + gap), card: Box = { x, y, w, h: ph + bar * 2, r: 34 * u }; c.save(); c.shadowColor = 'rgba(30,24,14,.22)'; c.shadowBlur = 40 * u; c.shadowOffsetY = 14 * u; fill(c, card, '#ffffff'); c.restore();
+    c.save(); c.beginPath(); c.rect(x, y + bar, w, ph); c.clip(); const near = 1.06 + 0.05 * (t / total), k = Math.max(view.w / p.w, view.h / p.h) * near, dh = p.h * k, dy = Math.min(view.y, Math.max(view.y + view.h - dh, view.y + ph * 0.52 - (p.face ?? 0.38) * dh)); c.drawImage(p.el, view.x + (view.w - p.w * k) / 2, dy, p.w * k, dh); c.restore();
+    c.beginPath(); c.arc(x + bar * 0.62, y + bar / 2, bar * 0.28, 0, TAU); c.fillStyle = '#e8622c'; c.fill(); fill(c, { x: x + bar * 1.12, y: y + bar * 0.3, w: w * 0.24, h: bar * 0.17, r: 9 * u }, '#23252a'); fill(c, { x: x + bar * 1.12, y: y + bar * 0.58, w: w * 0.15, h: bar * 0.13, r: 9 * u }, '#b9b7b1');
+    const by = y + bar + ph + bar / 2, liked = t > 0.7 + i * 0.5, pop = 1 + 0.5 * Math.max(0, 1 - Math.abs(t - 0.8 - i * 0.5) / 0.14), hx = x + bar * 0.62, s = bar * 0.25 * pop; c.lineWidth = 6 * u; c.strokeStyle = '#23252a'; c.lineJoin = c.lineCap = 'round';
+    c.beginPath(); c.moveTo(hx, by + s); c.bezierCurveTo(hx - s * 2, by - s * 0.3, hx - s * 0.9, by - s * 1.5, hx, by - s * 0.45); c.bezierCurveTo(hx + s * 0.9, by - s * 1.5, hx + s * 2, by - s * 0.3, hx, by + s); if (liked) { c.fillStyle = '#e8622c'; c.fill(); } else c.stroke();
+    c.beginPath(); c.arc(x + bar * 1.45, by, bar * 0.22, 0.75 * Math.PI, 2.6 * Math.PI); c.lineTo(x + bar * 1.22, by + bar * 0.24); c.closePath(); c.stroke(); c.beginPath(); c.moveTo(x + bar * 2.05, by - bar * 0.2); c.lineTo(x + bar * 2.5, by - bar * 0.2); c.lineTo(x + bar * 2.22, by + bar * 0.24); c.closePath(); c.stroke();
+  }
+}
+const DRAW: Partial<Record<TrickId, (c: C, p: Pic, W: number, H: number, t: number, total: number) => void>> = { fisheye, mirror, swing, flash, glitch, echo, pull, screens, posts };
+/** Draws one moment of a trick over the whole canvas. */
+export function drawTrick(c: C, id: TrickId, p: Pic, W: number, H: number, t: number, total: number) { if (p.w && p.h) { c.save(); c.imageSmoothingQuality = 'high'; DRAW[id]?.(c, p, W, H, Math.min(t, total), total); c.restore(); } }
+
+/** Tricks inside a page. They read the clip or photo that lies under their canvas. `data-full` on the page asks for every pixel. */
+export function poseTricks(root: ParentNode, t: number, total: number) {
+  root.querySelectorAll<HTMLCanvasElement>('canvas.trick').forEach((k) => {
+    const prints = [...k.parentElement!.querySelectorAll<Media>('.print')], seen = (m?: Media | null, face = 0.38): Pic | null => { const w = m?.videoWidth || m?.naturalWidth || 0, h = m?.videoHeight || m?.naturalHeight || 0; return !m || !w || !h || ('readyState' in m && m.readyState < 2) ? null : { el: m, w, h, face }; };
+    const faces = (k.dataset.face ?? '').split(',').map(Number), pic = prints.length ? seen(prints[0], faces[0]) : seen(k.parentElement!.querySelector<Media>('img:not([data-soft]),video:not([data-soft])'), faces[0]); if (!pic) return; if (prints.length) Object.assign(pic, { n: Number(k.dataset.n), still: k.dataset.still === 'true', before: prints.slice(1).map((m, i) => seen(m, faces[i + 1])).filter(Boolean) });
+    const big = document.documentElement.dataset.full ? devicePixelRatio : 0.5, W = Math.round(k.offsetWidth * big), H = Math.round(k.offsetHeight * big); if (!W || !H) return; if (k.width !== W || k.height !== H) { k.width = W; k.height = H; }
+    drawTrick(k.getContext('2d')!, k.dataset.trick as TrickId, pic, W, H, t, total);
+  });
+}
+
+type Shape = Pick<Format, 'w' | 'h' | 'safe'>;
+/** Where the smaller picture sits in the tricks that leave room around it. */
+export function roomOf(id: 'circle' | 'wide' | 'list', f: Shape): Box {
+  const { w, h } = f, flat = w > h * 1.2;
+  if (id === 'circle') { const d = Math.min(w * 0.8, h * (flat ? 0.62 : 0.5)); return { x: (w - d) / 2, y: h * (flat ? 0.07 : 0.33) - (flat ? 0 : d / 2) + (flat ? 0 : h * 0.03), w: d, h: d, r: d / 2 }; }
+  if (id === 'wide') { const pw = flat ? w * 0.6 : w * 0.92, ph = (pw * 9) / 16; return { x: (w - pw) / 2, y: flat ? h * 0.08 : h * 0.5 - ph * 0.95, w: pw, h: ph, r: Math.min(w, h) * 0.03 }; }
+  const ch = Math.min(h * (flat ? 0.8 : 0.4), (w * 0.39 * 16) / 9), cw = (ch * 9) / 16; return { x: w * (1 - Math.max(0.05, f.safe.right * 0.5)) - cw, y: h * (flat ? 0.1 : 0.31), w: cw, h: ch, r: Math.min(w, h) * 0.03 };
+}
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+/** What lies around that smaller picture. `hole` cuts the picture out of it. */
+export function roomHtml(id: 'circle' | 'wide' | 'list', scene: Scene, f: Shape, b: Box, hole: string, accent: string): string {
+  const u = Math.min(f.w, f.h) / 1080, rim = (css: string) => `<div style="position:absolute;left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;border-radius:${b.r}px;${css}"></div>`;
+  if (id === 'circle') return `<div style="position:absolute;inset:0;background:radial-gradient(circle at ${b.x + b.w / 2}px ${b.y + b.h / 2}px,${accent}66 ${b.w * 0.45}px,${accent}22 ${b.w * 0.68}px,transparent ${b.w * 0.95}px),#060505;${hole}"></div>${rim(`box-shadow:0 0 ${70 * u}px ${accent}aa,inset 0 0 ${90 * u}px ${accent}66,inset 0 0 0 ${3 * u}px ${accent}cc`)}`;
+  if (id === 'wide') return `<div style="position:absolute;inset:0;background:radial-gradient(90% 40% at 50% 34%,#1b1c22,#060607);${hole}"></div>${rim(`box-shadow:0 0 0 ${3 * u}px rgba(255,255,255,.55),0 ${30 * u}px ${90 * u}px rgba(0,0,0,.6)`)}`;
+  const { title, total, names } = rowsOf(scene), flat = f.w > f.h * 1.2, x = f.w * Math.max(0.06, f.safe.left), top = f.h * (flat ? 0.1 : Math.max(0.11, f.safe.top)), grid = `linear-gradient(rgba(255,255,255,.07) 2px,transparent 2px) 0 0/${72 * u}px ${72 * u}px,linear-gradient(90deg,rgba(255,255,255,.07) 2px,transparent 2px) 0 0/${72 * u}px ${72 * u}px`;
+  const wide = b.x - x - 40 * u, tw = flat ? wide : f.w - x * 2, words = title.split(/\s+/).filter(Boolean), tp = Math.min(92 * u, tw / Math.max(6, Math.max(title.length / 2 + 2, ...words.map((w) => w.length)) * 0.56)), from = flat ? top + (title ? tp * 2.5 : 0) : b.y, room = (flat ? f.h * 0.9 : f.h * (1 - Math.max(0.14, f.safe.bottom))) - from, row = Math.min(118 * u, room / total), num = Math.min(48 * u, row * 0.56), left = num * 1.75;
+  const list = Array.from({ length: total }, (_, i) => { const name = names[i], now = i === names.length - 1, px = Math.min(num, (wide - left) / Math.max(3, Math.min(name?.length ?? 1, 26)) / 0.54); return `<div style="position:absolute;left:0;top:${i * row}px;width:${wide}px;height:${row}px;display:flex;align-items:center;font:700 ${num}px/1 Inter,sans-serif;letter-spacing:-.03em"><span style="width:${left}px;flex:none;color:${now ? accent : '#fff'}">${i + 1}</span>${name ? `<span ${now ? 'data-in="0.02" data-how="left"' : ''} style="font-size:${px}px;line-height:1.05;max-height:${row}px;color:${now ? '#fff' : 'rgba(255,255,255,.72)'}">${esc(name)}</span>` : ''}</div>`; }).join('');
+  return `<div style="position:absolute;inset:0;background:#0b0c0e;${hole}"></div><div style="position:absolute;inset:0;background:${grid};-webkit-mask-image:radial-gradient(75% 55% at 50% 45%,#000 20%,transparent);mask-image:radial-gradient(75% 55% at 50% 45%,#000 20%,transparent);${hole}"></div>${rim(`box-shadow:0 0 0 ${3 * u}px rgba(255,255,255,.4),0 ${24 * u}px ${70 * u}px rgba(0,0,0,.6)`)}
+${title ? `<p style="position:absolute;left:${x}px;top:${top}px;width:${tw}px;margin:0;color:#fff;font:800 ${tp}px/1.08 Outfit,sans-serif;letter-spacing:-.03em;text-align:${flat ? 'left' : 'center'};text-wrap:balance">${esc(title.replaceAll('*', ''))}</p>` : ''}<div style="position:absolute;left:${x}px;top:${from}px">${list}</div>`;
+}
