@@ -16,7 +16,8 @@ export function head(path: string, title: string, description = about) {
 
 const PAGES = {
   privacy: { title: 'Privacy', body: `<p>GetFilmdesk is made by PlugMySite.</p>
-<h2>What stays on your computer</h2><p>Films, pictures, videos, clients and plans you make in the studio are kept in your own browser. They are not uploaded to us. Clearing your browser data removes them, so save a copy from Settings if you want to keep them.</p>
+<h2>The phone app</h2><p>The app works like the studio on this site. Your camera, microphone and the photos you pick are used only for the video you are making, and stay on your phone.</p>
+<h2>What stays on your computer or phone</h2><p>Films, pictures, videos, clients and plans you make in the studio are kept in your own browser. They are not uploaded to us. Clearing your browser data removes them, so save a copy from Settings if you want to keep them.</p>
 <h2>What reaches us</h2><p>To use the studio you give us your email and phone number. PlugMySite, which runs GetFilmdesk, keeps them with the dates of your trial and paid access and your agreement to be contacted. We may email, call or text you about GetFilmdesk. Tell us to stop at any time, or reply STOP to a text. Your browser keeps a pass showing you have access.</p><p>When you send a form, we receive what you typed: your name, email, phone and company if you add them, your message, and the words and colors of the film you ask about. We use it to reply and to make what you ordered. It goes to the same inbox as plugmysite.com.</p>
 <p>If you add a voiceover, your browser downloads the voice from Hugging Face the first time. Your words are not sent there.</p>
 <p>When you ask the studio to check a website, our server reads the public address you give.</p>
@@ -26,7 +27,12 @@ const PAGES = {
 <p>If you buy AI video, the photo and description you send for a clip go through PlugMySite to fal.ai, which makes the clip with Google's Veo model. We keep your email and how many seconds you have bought and used.</p>
 <h2>Posting to your accounts</h2><p>Nothing is posted unless you press the button. If you use automatic posting, the video you choose is uploaded to our storage at Vercel and sent with your caption to Upload-Post, which holds the connection to your social accounts and publishes it. The uploaded file has a long, unguessable web address. You can disconnect an account on Upload-Post's page at any time.</p>
 <h2>Hosting</h2><p>The site is hosted by Vercel, which keeps ordinary server records such as your IP address. We do not use advertising or tracking cookies.</p>
-<h2>Your choices</h2><p>To see or delete what you sent us, write to us through the <a href="/#contact">contact form</a>. PlugMySite's full privacy policy is at <a href="https://plugmysite.com/privacy">plugmysite.com/privacy</a>.</p>` },
+<h2>Your choices</h2><p>To see or delete what you sent us, write to us through the <a href="/#contact">contact form</a>, or <a href="/delete-account">delete your account</a>. PlugMySite's full privacy policy is at <a href="https://plugmysite.com/privacy">plugmysite.com/privacy</a>.</p>` },
+  'delete-account': { title: 'Delete your account', body: `<p>You can ask PlugMySite to delete your GetFilmdesk account at any time.</p>
+<h2>In the app or the studio</h2><p>Sign in, open <a href="/studio#account">Your profile</a> and press "Delete my account".</p>
+<h2>Without signing in</h2><p>Write to us through the <a href="/#contact">contact form</a> with the email of your account, and say "Delete my account".</p>
+<h2>What is deleted</h2><p>Your email, your phone number, your trial or plan dates and your messages to us. If you paid us, we keep the payment record for as long as tax law asks. We write to you when it is done.</p>
+<h2>What you delete yourself</h2><p>Films, pictures and videos are only on your phone or in your browser. Deleting the app, or clearing the browser's data, removes them.</p>` },
   terms: { title: 'Terms', body: `<p>GetFilmdesk is made by PlugMySite.</p>
 <h2>The studio</h2><p>You give your email and phone number, agree that we may contact you about GetFilmdesk by email, call or text, and can use it free for 7 days. After that, making videos and downloading pictures needs paid access. The price is shown before you pay. It is offered as it is, and it may change. Keep your own copies of anything you need.</p>
 <h2>Your content</h2><p>What you make is yours to use. You are responsible for having the right to every picture, video, name and logo you add, and for the truth of every claim in your films and posts.</p>

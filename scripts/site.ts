@@ -31,6 +31,6 @@ writeFileSync(join(out, 'config.json'), JSON.stringify({ version: 3, routes: [
   { src: '/assets/(.*)', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
   { src: '/(?:real|films)/(.*)', headers: { 'Cache-Control': 'public, max-age=604800' }, continue: true },
   { src: '/make/?', status: 308, headers: { Location: '/' } }, { handle: 'filesystem' }, { src: '/(.*)', status: 404, dest: '/404.html' }],
-  overrides: Object.fromEntries(['studio', 'desk', 'privacy', 'terms', ...guides.map((g) => g.slice(1))].map((n) => [`${n}.html`, { path: n, contentType: 'text/html; charset=utf-8' }])) }, null, 1));
+  overrides: Object.fromEntries(['studio', 'desk', 'privacy', 'terms', 'delete-account', ...guides.map((g) => g.slice(1))].map((n) => [`${n}.html`, { path: n, contentType: 'text/html; charset=utf-8' }])) }, null, 1));
 writeFileSync(join(out, 'static/404.html'), '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Not found | GetFilmdesk</title><style>body{font:17px/1.5 system-ui;background:#eceef2;color:#12131a;margin:18vh auto;max-width:560px;padding:0 24px}a{color:#b02510}</style><h1>There is nothing here</h1><p><a href="/">Go to the GetFilmdesk front page</a></p></html>');
 console.log('Ready in .vercel/output');
