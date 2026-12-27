@@ -25,9 +25,9 @@ export const ADS: Ad[] = [
     { id: 'board', file: 'board.mp4', name: 'Drawing the plan', seconds: 2.5 },
     { id: 'doubt', file: 'doubt.mp4', name: 'A bad day', seconds: 2.5 },
     { id: 'again', file: 'again.mp4', name: 'Back to work', seconds: 2.5, sound: 'typing' },
-    { id: 'go', file: 'go.mp4', name: 'The button', seconds: 3, sound: 'booked' },
+    { id: 'go', file: 'go.mp4', name: 'Pressing go', seconds: 3, sound: 'booked' },
     { id: 'signal', file: 'signal.mp4', name: 'Good news', seconds: 2.5 },
-    { id: 'cheer', file: 'cheer.mp4', name: 'The team cheers', seconds: 3 },
+    { id: 'cheer', file: 'cheer.mp4', name: 'A real laugh', seconds: 3 },
   ], scripts: [
     { id: 'clock', name: 'Day by day', use: 'From the first idea to launch day. The day count tells the story.', tale: 'problem-solution', lines: [l('One idea. *One desk.*', 'DAY 1'), l('Drawn. *Crossed out.*', 'DAY 40'), l('Nobody *wanted it.*', 'DAY 118'), l('*Again.*', 'DAY 119'), l('*Launch.*', 'DAY 300'), l('Somebody *said yes.*'), l('{name} *is live.*')], end: ask, say: ['It starts with one idea.', 'Then you throw it out.', 'Some days, nobody wants it.', 'You build it anyway.', 'And then, one day, you launch.', 'Somebody says yes.', 'Say hello to {name}.'] },
     { id: 'old-way', name: 'The old way is over', use: 'Call time on the thing you replace, then give your name.', tale: 'old-way', lines: [l('The old way *is over.*'), l('The nine tabs. *Over.*'), l('The waiting. *Over.*'), l('The busywork. *Over.*'), l('This is *{name}.*'), l('Made for *people like you.*'), l('*Come on in.*')], end: ask },

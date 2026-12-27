@@ -6,7 +6,7 @@ import { Brand } from '../src/core/schema.ts';
 import { renderFilm } from '../src/render/film.ts';
 
 /** Makes PlugMySite's own real footage ad: npx tsx scripts/real-ad.ts <folder> [quality] [script] [lettering] [ad] [voice] */
-const ENDS: Record<string, string> = { home: 'Be the one *they can book.*', table: 'Be the place *they find.*', shop: 'Be open *when they look.*', launch: 'Launch with *a team.*', outage: 'Someone *has it covered.*', office: 'Hand us *the busywork.*' };
+const ENDS: Record<string, string> = { home: 'Be the one *they can book.*', launch: 'Launch with *a team.*', outage: 'Someone *has it covered.*', office: 'Hand us *the busywork.*' };
 const [out = 'data/real-ad', quality = 'final', id = 'clock', style = LETTERING[0]!.id, which = 'home', voice = ''] = process.argv.slice(2), root = resolve(import.meta.dirname, '..');
 const brand = { ...Brand.parse(PLUGMYSITE), logo: 'logo' }, ad = adOf(which), s = scriptOf(ad, id), clips = Object.fromEntries(ad.shots.map((x) => [x.id, x.id]));
 const lines = linesFor(s, brand), end = { text: ENDS[ad.id]!, small: 'plugmysite.com' };
