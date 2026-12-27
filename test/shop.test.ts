@@ -20,8 +20,8 @@ describe('customer films', () => {
   it('shows every story for any brand, at an address nobody owns', () => { for (const d of DEMOS) expect([d.make.name, d.make.website]).toEqual(['Your Brand', 'https://yourbrand.example']); });
 });
 describe('budget', () => {
-  it('picks the most complete package a budget covers', () => { expect(forBudget(shop, 500).pick.id).toBe('launch'); expect(forBudget(shop, 100)).toMatchObject({ covered: false, short: 49, pick: { id: 'short' } }); expect(forBudget(shop, 9999).next).toBeNull(); });
-  it('adds only what goes beyond the package', () => { expect(quote(shop, PACKAGES[1]!, 1, 1).total).toBe(499); expect(quote(shop, PACKAGES[1]!, 3, 2).total).toBe(499 + 180 + 360); expect(quote(shop, PACKAGES[2]!, 3, 2).total).toBe(1250); });
+  it('picks the most complete package a budget covers', () => { expect(forBudget(shop, 500).pick.id).toBe('launch'); expect(forBudget(shop, 40)).toMatchObject({ covered: false, short: 9, pick: { id: 'ad' } }); expect(forBudget(shop, 200).pick.id).toBe('short'); expect(forBudget(shop, 9999).next).toBeNull(); });
+  it('adds only what goes beyond the package', () => { expect(quote(shop, PACKAGES[2]!, 1, 1).total).toBe(499); expect(quote(shop, PACKAGES[2]!, 3, 2).total).toBe(499 + 180 + 360); expect(quote(shop, PACKAGES[3]!, 3, 2).total).toBe(1250); });
 });
 
 describe('cost', () => {
@@ -29,7 +29,7 @@ describe('cost', () => {
     const cost = (id: string) => { const p = shop.packages.find((x) => x.id === id)!; return filmCost(shop.costs, p.price, renderHours(p, p.shapes * p.openings)); }; for (const p of shop.packages) expect(cost(p.id).keep, p.id).toBeGreaterThan(p.price * 0.5);
     // The worst month is one where every credit goes to the film with the most work for each credit.
     for (const plan of shop.plans) { const worst = Math.max(...shop.packages.filter((p) => p.credits && p.credits <= plan.credits).map((p) => (cost(p.id).render + cost(p.id).person) * Math.floor(plan.credits / p.credits))); expect(plan.price - worst, plan.id).toBeGreaterThan(plan.price * 0.4); } });
-  it('charges credits for extra shapes, and counts unknown models at a high price', () => { const p = shop.packages[1]!; expect(creditsFor(p, 1, 1)).toBe(4); expect(creditsFor(p, 2, 2)).toBe(16); expect(creditsFor(shop.packages[3]!, 1, 1)).toBe(0); expect(tokenCost('claude-opus-5-6', 1e6, 1e6)).toBe(24); expect(tokenCost('something-new', 1e6, 0)).toBe(10); });
+  it('charges credits for extra shapes, and counts unknown models at a high price', () => { const p = shop.packages[2]!; expect(creditsFor(p, 1, 1)).toBe(4); expect(creditsFor(p, 2, 2)).toBe(16); expect(creditsFor(shop.packages[4]!, 1, 1)).toBe(0); expect(tokenCost('claude-opus-5-6', 1e6, 1e6)).toBe(24); expect(tokenCost('something-new', 1e6, 0)).toBe(10); });
 });
 
 const base = 'http://localhost:4310', dir = mkdtempSync(join(tmpdir(), 'shop-')); let store: Store, studio: Studio, app: ReturnType<typeof api>, ws = '', key = '', other = '';
@@ -43,7 +43,7 @@ const fresh = () => { app = api(studio, join(dir, 'none')); };
 afterAll(() => { store.db.close(); rmSync(dir, { recursive: true }); });
 describe('an order from start to finish', () => {
   let code = '';
-  it('is closed until the owner opens it', async () => { fresh(); expect((await open('/info')).status).toBe(404); expect((await own('', 'PUT', { on: true, payUrl: 'https://pay.example/x' })).status).toBe(200); expect((await open('/info')).body.packages).toHaveLength(4); });
+  it('is closed until the owner opens it', async () => { fresh(); expect((await open('/info')).status).toBe(404); expect((await own('', 'PUT', { on: true, payUrl: 'https://pay.example/x' })).status).toBe(200); expect((await open('/info')).body.packages).toHaveLength(5); });
   it('takes an order, works out the price itself and ignores file ids', async () => { const r = await open('/orders', order({ price: 1 })); expect(r.status).toBe(200); expect(r.body).toMatchObject({ status: 'draft', price: 499, make: { logo: '' } }); expect(r.body.contact).toBeUndefined(); code = r.body.code; expect(code.length).toBeGreaterThanOrEqual(16); });
   it('refuses unconfirmed lines, bad pictures and other sites', async () => { expect((await open('/orders', order({ honest: false }))).status).toBe(400); expect((await open('/orders', order({ uploads: { logo: 'data:text/html;base64,PGI+' } }))).status).toBe(400); expect((await open('/orders', order({ uploads: { logo: `data:image/png;base64,${Buffer.from('<svg>').toString('base64')}` }, make: { ...make(), logo: 'logo' } }))).status).toBe(400); expect((await app.request(`${base}/shop/orders`, { method: 'POST', headers: { 'content-type': 'text/plain', origin: 'https://evil.example' }, body: '{}' })).status).toBe(403); });
   it('waits for the storyboard, then for the same price and picture', async () => { fresh(); expect((await open(`/orders/${code}/approve`, { name: 'Sam Lee', revision: '', price: 499 })).status).toBe(409); finish(); const v = (await open(`/orders/${code}`)).body; expect(v.status).toBe('review'); expect((await open(`/orders/${code}/approve`, { name: 'Sam Lee', revision: v.revision, price: 5 })).status).toBe(409); expect((await own(`/${code}/paid`, 'POST', {})).status).toBe(409); });

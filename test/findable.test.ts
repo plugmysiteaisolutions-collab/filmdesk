@@ -36,8 +36,8 @@ test('the sitemap names every film that is on a page, once, and only films that 
 });
 
 test('the prices search engines read are the prices people pay', () => {
-  const said = FAQ.find(([q]) => q.startsWith('How much'))![1], tags = head('/', 'GetFilmdesk'), least = Math.min(...PACKAGES.map((p) => p.price));
-  expect(said).toContain(`${PRICE}, paid once`); expect(said).toContain(`start at $${least}`); for (const p of [PRICE.slice(1), least]) expect(tags).toContain(`"price":"${p}"`);
+  const said = FAQ.find(([q]) => q.startsWith('How much'))![1], tags = head('/', 'GetFilmdesk'), sold = PACKAGES.filter((p) => !p.from).map((p) => p.price);
+  expect(said).toContain(`${PRICE}, paid once`); for (const p of sold) expect(said).toContain(`$${p.toLocaleString('en-US')}`); for (const p of [PRICE.slice(1), 149]) expect(tags).toContain(`"price":"${p}"`);
 });
 test('every page has its own picture for shared links, and it exists', () => {
   for (const p of ['/', '/studio', ...GUIDES.map((g) => g.path)]) { const url = /og:image" content="https:\/\/getfilmdesk\.com(\/share\/[\w-]+\.jpg)"/.exec(head(p, 'x'))?.[1]; expect(url, p).toBeTruthy(); expect(existsSync(join(import.meta.dirname, '../web/public', url!)), url).toBe(true); }

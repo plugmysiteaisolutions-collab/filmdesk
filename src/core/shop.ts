@@ -240,6 +240,7 @@ export const makeChecks = (m: Make) => tidyFilm(makeFilm(m), makeBrand(m)).left;
 export const Package = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,30}$/), name: line(40).min(1, 'Name the package'), price: z.number().min(0).max(1e6), /** The price is a starting point, and a person sends the real one. */ from: z.boolean().default(false), about: line(200).default(''),
   look: z.enum(['motion', 'immersive']).default('immersive'), quality: z.enum(['final', '4k']).default('4k'), full: z.boolean().default(true), shapes: z.number().int().min(1).max(6).default(1), openings: z.number().int().min(1).max(3).default(1), /** What it takes from a monthly plan. 0 means it always needs a quote. */ credits: z.number().int().min(0).max(500).default(0), rounds: z.number().int().min(0).max(10).default(1), days: z.number().int().min(1).max(60).default(3), extras: z.array(line(100)).max(8).default([]),
+  /** How many finished ads from the collection we fit to the business. 0 is a film from a story. */ ads: z.number().int().min(0).max(5).default(0), /** Days in the studio that come with it. */ studio: z.number().int().min(0).max(3660).default(0),
 });
 export type Package = z.infer<typeof Package>;
 export const Plan = z.object({ id: z.string().regex(/^[a-z0-9-]{1,30}$/), name: line(40).min(1, 'Name the plan'), price: z.number().min(0).max(1e6), /** The price depends on what they need. */ quote: z.boolean().default(false), credits: z.number().int().min(0).max(5000).default(0), about: line(200).default('') });
@@ -257,15 +258,20 @@ export const Shop = z.object({
 });
 export type Shop = z.infer<typeof Shop>;
 export const PACKAGES: Package[] = [
-  { id: 'short', name: 'Short', price: 149, from: false, about: 'A quick film for social posts.', look: 'motion', quality: 'final', full: false, shapes: 1, openings: 1, credits: 1, rounds: 1, days: 2, extras: [] },
-  { id: 'launch', name: 'Launch', price: 499, from: false, about: 'The full story in 3D.', look: 'immersive', quality: '4k', full: true, shapes: 1, openings: 1, credits: 4, rounds: 2, days: 4, extras: [] },
-  { id: 'campaign', name: 'Campaign', price: 1250, from: false, about: 'One story for every place you post, with two openings to test.', look: 'immersive', quality: '4k', full: true, shapes: 3, openings: 2, credits: 12, rounds: 3, days: 7, extras: [] },
-  { id: 'custom', name: 'Custom', price: 3000, from: true, about: 'We write it with you and build your own product in 3D.', look: 'immersive', quality: '4k', full: true, shapes: 3, openings: 3, credits: 0, rounds: 4, days: 14, extras: ['A planning call', 'Your product built in 3D', 'Voiceover on request'] },
+  { id: 'ad', name: 'One video', price: 49, from: false, about: 'One video from our collection, made for your business.', look: 'motion', quality: 'final', full: false, shapes: 1, openings: 1, credits: 0, rounds: 1, days: 2, extras: [], ads: 1, studio: 14 },
+  { id: 'short', name: 'Business pack', price: 149, from: false, about: 'Two videos designed for your business, and the studio to make as many more as you like.', look: 'motion', quality: 'final', full: false, shapes: 1, openings: 1, credits: 1, rounds: 1, days: 2, extras: ['Upgrade to a bigger film within three months, and your $149 counts toward it'], ads: 2, studio: 90 },
+  { id: 'launch', name: 'Launch', price: 499, from: false, about: 'The full story in 3D.', look: 'immersive', quality: '4k', full: true, shapes: 1, openings: 1, credits: 4, rounds: 2, days: 4, extras: [], ads: 0, studio: 0 },
+  { id: 'campaign', name: 'Campaign', price: 1250, from: false, about: 'One story for every place you post, with two openings to test.', look: 'immersive', quality: '4k', full: true, shapes: 3, openings: 2, credits: 12, rounds: 3, days: 7, extras: [], ads: 0, studio: 0 },
+  { id: 'custom', name: 'Custom', price: 3000, from: true, about: 'We write it with you and build your own product in 3D.', look: 'immersive', quality: '4k', full: true, shapes: 3, openings: 3, credits: 0, rounds: 4, days: 14, extras: ['A planning call', 'Your product built in 3D', 'Voiceover on request'], ads: 0, studio: 0 },
 ];
-/** What is in a package, in the customer's words. */
+/** How long the studio stays open, in words. */
+export const studioTime = (days: number) => (days % 365 === 0 ? (days === 365 ? 'One year' : `${days / 365} years`) : days === 14 ? 'Two weeks' : days === 90 ? 'Three months' : `${days} days`);
+/** What people call it in a sentence. */
+export const called = (p: Pick<Package, 'name' | 'ads'>) => (p.ads ? p.name : `${p.name} film`);
 /** What a customer gets. Pass the shapes and openings they ordered when they differ from the package. */
 export function includes(p: Package, shapes = p.shapes, openings = p.openings): string[] {
   const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  if (p.ads) return [n(p.ads, 'video from our collection', 'videos from our collection'), 'Your name, words, pictures and colors', 'Designed and checked by a person', n(p.rounds, 'round of changes', 'rounds of changes'), ...(p.studio ? [`${studioTime(p.studio)} in the studio${p.studio > 60 ? ', with as many videos as you like from our templates' : ''}`] : []), 'No GetFilmdesk mark', ...p.extras];
   return [p.full ? 'About 40 seconds, the full story' : 'About 20 seconds', p.look === 'immersive' ? '3D with a moving camera' : 'Animated design, no 3D', p.quality === '4k' ? '4K' : 'Full HD', n(shapes, 'size to post', 'sizes to post'), n(openings, 'first line', 'first lines to test'), n(p.rounds, 'round of changes', 'rounds of changes'), 'Original music, no license fees', ...p.extras];
 }
 /** The most complete package a budget covers, and the next one up. */
@@ -322,6 +328,6 @@ export const DEMOS: Array<{ id: string; note: string; make: Make }> = ([
 
 export const ORDER_STEPS = { draft: 'Storyboard', review: 'Your OK', approved: 'Payment', making: 'Making it', check: 'Final check', done: 'Delivered' } as const;
 export type OrderStatus = keyof typeof ORDER_STEPS | 'closed';
-export const OrderAsk = z.object({ make: Make, package: z.string(), openings: z.number().int().min(1).max(3).default(1), budget: z.number().min(0).max(1e6).default(0), contact: z.object({ name: line(80).min(1, 'Add your name'), email: z.email('Add an email so we can reply'), phone: line(40).default('') }), notes: line(1000).default(''), /** A member's private code. Their order then uses credits. */ member: z.string().max(40).default(''), useCredits: z.boolean().default(true), /** The customer confirms the lines are true. */ honest: z.literal(true, { error: 'Please confirm that the lines are true for your business' }) });
+export const OrderAsk = z.object({ make: Make, package: z.string(), openings: z.number().int().min(1).max(3).default(1), /** The finished ads they picked. */ ads: z.array(z.string().max(60)).max(5).default([]), budget: z.number().min(0).max(1e6).default(0), contact: z.object({ name: line(80).min(1, 'Add your name'), email: z.email('Add an email so we can reply'), phone: line(40).default('') }), notes: line(1000).default(''), /** A member's private code. Their order then uses credits. */ member: z.string().max(40).default(''), useCredits: z.boolean().default(true), /** The customer confirms the lines are true. */ honest: z.literal(true, { error: 'Please confirm that the lines are true for your business' }) });
 export type OrderAsk = z.infer<typeof OrderAsk>;
 export type Order = OrderAsk & { code: string; status: OrderStatus; price: number; credits: number; quoted: boolean; created: string; boardId: string; boardOf: string; videoIds: string[]; requests: Array<{ at: string; text: string }>; approvedBy: string; approvedAt: string; paidAt: string; note: string };
