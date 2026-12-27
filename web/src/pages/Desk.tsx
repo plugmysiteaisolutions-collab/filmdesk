@@ -1,12 +1,15 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { type Card, draftCard } from '../../../src/core/cards.ts';
-import { draftFilm } from '../../../src/core/draft.ts';
-import { Brand as Shape, Brief } from '../../../src/core/schema.ts';
+import { Brand as Shape } from '../../../src/core/schema.ts';
 import { THEMES } from '../../../src/core/shop.ts';
-import { backend, type Brand, call, CHANNELS, day, type Film, go, type Home, iso, type Options, type Play, type Reviewed, type Saved, useAction, useData } from '../api.ts';
+import { type Asset, backend, type Brand, call, CHANNELS, day, type Film, go, type Home, iso, type Options, type Play, type RenderRow, type Reviewed, type Saved, useAction, useData } from '../api.ts';
 import { sendLead } from '../lead.ts';
 import { readDraft } from '../make/draft.ts';
-import { CutDemo as CutLook, RealAd } from '../Filmed.tsx';
+import { styled } from '../../../src/core/styles.ts';
+import { Quiet, RealAd } from '../Filmed.tsx';
+import { AdStrip } from '../Strip.tsx';
+import { type Offer, offer } from '../trial.ts';
+import { Take } from './Films.tsx';
 import { Frame } from '../Preview.tsx';
 import { Button, Field, Page, Problem, Waiting } from '../ui.tsx';
 import { CardStyles, CardView, saveAs } from './Cards.tsx';
@@ -25,19 +28,33 @@ function Welcome({ options, onDone }: { options: Options; onDone: () => void }) 
     <div className="sample filmed" aria-hidden="true"><RealAd brand={shown} /></div></div></Page>;
 }
 
+/** The shortest way to an ad: a website address, and one press. */
+function Ask({ first }: { first: string }) {
+  const [url, setUrl] = useState(first.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')), [ad, setAd] = useState<Offer['ad']>(); useEffect(() => { void offer().then((o) => setAd(o.ad)); }, []);
+  return <section className="start-ask"><form onSubmit={(e) => { e.preventDefault(); sessionStorage.setItem('site', url.trim()); go('films/site'); }}><input aria-label="Your website" required value={url} maxLength={500} placeholder="yourbusiness.com" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => setUrl(e.target.value)} /><Button kind="main" type="submit">Make an ad from my website</Button></form>
+    <p className="dim">We read your website and write the ad from it.{ad ? ` Watch it first. It is ${ad.price} once if you want to keep it.` : ''}</p></section>;
+}
+
 export function DeskPage({ options }: { options: Options }) {
-  const { data: h, error, load } = useData<Home>('/home'), brand = useData<Saved<Brand> | null>('/brand'), films = useData<Saved<Film>[]>('/films'), cards = useData<Saved<Card>[]>('/cards'), plays = useData<Saved<Play>[]>('/plays');
-  if (!h || brand.data === undefined || !films.data || !cards.data || !plays.data) return <Page title="Start"><Waiting error={error} /></Page>;
+  const { data: h, error, load } = useData<Home>('/home'), brand = useData<Saved<Brand> | null>('/brand'), films = useData<Saved<Film>[]>('/films'), cards = useData<Saved<Card>[]>('/cards'), plays = useData<Saved<Play>[]>('/plays'), made = useData<RenderRow[]>('/renders'), assets = useData<Saved<Asset>[]>('/assets');
+  if (!h || brand.data === undefined || !films.data || !cards.data || !plays.data || (!made.data && !made.error) || (!assets.data && !assets.error)) return <Page title="Start"><Waiting error={error} /></Page>;
   if (!brand.data) return <Welcome options={options} onDone={() => { scrollTo(0, 0); void load(); void brand.load(); }} />;
-  const b = brand.data, reel = options.formats.find((f) => f.id === 'reel')!, sample = draftFilm(b, Brief.parse({ structure: 'old-way', formats: ['reel'] })).scenes[0]!, dayMeme = options.templates.filter((t) => t.kind === 'meme' && !t.picture)[new Date().getDate() % 8]!, today = iso();
-  const way = (to: string, name: string, text: string, look: ReactNode) => <li><a href={to}><div className="look" aria-hidden="true">{look}</div><b>{name}</b><span>{text}</span></a></li>;
-  return <Page title={`What are we making for ${b.name}?`}><CardStyles />
-    <section className="lead-way"><div><h2>Your ad is already cut</h2><p>Real people, real footage, sound and a script with {b.name} in it. Change the words, swap in your own pictures and videos, add your voice and download it.</p><a className="btn main" href="#films/real">Open this ad</a></div><RealAd brand={b} /></section>
-    <ul className="ways">{way('#films/mine', 'Your own video', 'Film yourself or bring a clip. Cut it, caption it, cover it with your product.', <CutLook brand={b} />)}{way('#films/new', 'An animated film', `${options.structures.length} story types, with script, music and video file.`, <Frame scene={sample} brand={b} format={reel} />)}{way('#cards', 'A meme or a post', `${options.templates.length} layouts. Type the words and download the picture.`, <CardView card={draftCard(dayMeme.id, b)} brand={b} />)}</ul>
-    <p className="dim">Not sure what to post? <a href="#playbooks">{options.playbooks.length} playbooks</a> tell you what to make and when, from a launch to a weekly routine.</p>
+  const b = brand.data, dayMeme = options.templates.filter((t) => t.kind === 'meme' && !t.picture)[new Date().getDate() % 8]!, today = iso();
+  const have = (to: string, name: string, text: string, look: ReactNode) => <li><a href={to}><i aria-hidden="true">{look}</i><div><b>{name}</b><span>{text}</span></div></a></li>, loop = (at: string) => <Quiet src={`/films/light/${at}.mp4`} poster={`/films/light/${at}.webp`} now />;
+  return <Page title={`Let’s make an ad for ${b.name}`}><CardStyles />
+    <Ask first={b.website} />
+    {films.data.length + cards.data.length > 0 && <section className="start-row"><header><h2>Pick up where you left off</h2><a href="#films">All films</a></header><ul className="recent">{films.data.slice(0, 4).map((f) => <li key={f.id}><a href={`#films/${f.id}`}><div className="thumb"><Frame scene={f.scenes[0]!} brand={styled(b, f)} format={options.formats.find((x) => x.id === f.brief.formats[0])!} {...(assets.data ? { assets: assets.data } : {})} /></div><b>{f.title}</b></a><Take film={f} last={made.data?.find((r) => r.filmId === f.id && r.files.includes('film.mp4') && r.created >= f.updatedAt)} /></li>)}{cards.data.slice(0, 2).map((c) => <li key={c.id}><a href={`#cards/${c.id}`}><div className="thumb"><CardView card={c} brand={b} /></div><b>{c.lines[0]?.replaceAll('*', '')}</b></a></li>)}</ul></section>}
+    <section className="start-row"><header><h2>Start from a finished ad</h2><p className="dim">Tap one. Then change the words, pictures and voice.</p></header><AdStrip picked="" onPick={(ad) => { sessionStorage.setItem('ad', ad); go('films/real'); }} /></section>
+    <section className="start-row"><header><h2>Or tell us what you have</h2></header><ul className="haves">
+      {have('#films/mine', 'A video of me talking', 'We cut the pauses, write the captions and show your product.', loop('niche/advice'))}
+      {have('#films/clips', 'A long video', 'Turn a podcast, call or webinar into short clips.', loop('niche/podcast'))}
+      {have('#films/real/way-list', 'Photos', 'Add motion, music and words with an effect.', loop('way/list'))}
+      {have('#automations/reviews', 'Customer reviews', 'Paste them. Get a video, a picture and a caption for each.', loop('niche/food'))}
+      {have('#films/new', 'Only an idea', `Pick one of ${options.structures.length} stories and get the script and the film.`, loop('design/cut-paper'))}
+      {have('#cards', 'Something to say', `${options.templates.length} layouts for posts and memes. Type and download.`, <CardView card={draftCard(dayMeme.id, b)} brand={b} />)}</ul>
+      <p className="dim">Not sure what to post? <a href="#playbooks">{options.playbooks.length} playbooks</a> tell you what to make and when.</p></section>
     {plays.data.some((p) => p.done.length < (options.playbooks.find((x) => x.id === p.playbook)?.steps.length ?? 0)) && <section><h2>Playbooks you are running</h2><ul className="rows">{plays.data.map((p) => { const book = options.playbooks.find((x) => x.id === p.playbook)!, next = book.steps.find((s) => !p.done.includes(s.id)); return next && <li key={p.id}><span><a href={`#playbooks/${p.id}`}>{book.name}</a><small>Next: {next.title}</small></span></li>; })}</ul></section>}
     {h.next.length > 0 && <section><h2>Going out next</h2><ul className="rows">{h.next.map((x) => <li key={x.id}><span>{x.title}<small>{CHANNELS[x.channel]}</small></span><span className="dim n">{x.date === today ? 'Today' : day(x.date)}</span></li>)}</ul></section>}
-    {films.data.length + cards.data.length > 0 && <section><h2>Your work</h2><ul className="shelf">{films.data.slice(0, 6).map((f) => <li key={f.id}><a href={`#films/${f.id}`}><Frame scene={f.scenes[0]!} brand={b} format={options.formats.find((x) => x.id === f.brief.formats[0])!} /><b>{f.title}</b></a></li>)}{cards.data.slice(0, 6).map((c) => <li key={c.id}><a href={`#cards/${c.id}`}><CardView card={c} brand={b} /><b>{c.lines[0]?.replaceAll('*', '')}</b></a></li>)}</ul></section>}
     <section className="invite"><div><h2>Want it finished in 3D?</h2><p>Send us a draft and we make it in 3D, with music. We confirm the price with you before anything starts.</p></div><a className="btn main" href="#help">Have us make it</a></section></Page>;
 }
 
@@ -45,7 +62,7 @@ export function DeskPage({ options }: { options: Options }) {
 export function HelpPage({ about }: { about: string }) {
   const id = about.startsWith('film-') ? about.slice(5) : '', film = useData<Reviewed | null>(id ? `/films/${id}` : '/brand'), { data: b } = useData<Brand | null>('/brand'), [f, setF] = useState({ name: '', email: '', phone: '', text: '', website: '' }), [code, setCode] = useState(''), { busy, error, run } = useAction(), one = id && film.data && 'film' in film.data ? film.data.film : null;
   useEffect(() => { const c = readDraft().contact; setF((x) => ({ ...x, name: x.name || c.name, email: x.email || c.email })); }, []);
-  if (code) return <Page title="We have it"><p>Your reference is <b>{code}</b>. We reply by email with a price and a date. The email comes from PlugMySite, the company behind Filmdesk.</p><div><a className="btn plain" href="#home">Back to my studio</a></div></Page>;
+  if (code) return <Page title="We have it"><p>Your reference is <b>{code}</b>. We reply by email with a price and a date. The email comes from PlugMySite, the company behind GetFilmdesk.</p><div><a className="btn plain" href="#home">Back to my studio</a></div></Page>;
   const send = () => run('send', async () => { let text = f.text.trim(); if (one && b) { const link = await filmLink(one, b); text = [text, `Film: ${one.title}, ${one.scenes.length} scenes, ${one.scenes.reduce((n, s) => n + s.seconds, 0)} seconds, ${one.brief.formats.join(', ')}`, link.length < 2600 ? `Open it here: ${link}` : `Script: ${one.scenes.map((s) => s.headline.replaceAll('*', '')).join(' / ').slice(0, 1800)}`].filter(Boolean).join('\n\n'); } setCode(await sendLead({ kind: one ? 'film' : 'help', ...f, company: b?.name ?? '', text })); });
   const put = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return <Page title={one ? 'Have us make this film' : 'Have us make it'} lead="Tell us what you need. We confirm the price with you before anything starts."><form className="flow narrow" onSubmit={(e) => { e.preventDefault(); void send(); }}>

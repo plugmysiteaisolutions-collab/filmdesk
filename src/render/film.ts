@@ -6,14 +6,15 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildSync } from 'esbuild';
 import { chromium, type Page } from 'playwright-core';
-import { format, type Format } from '../core/formats.ts';
+import { format, type Format, seat } from '../core/formats.ts';
 import type { Look } from '../core/looks.ts';
 import type { Brand, Film, Scene } from '../core/schema.ts';
+import { relist } from '../core/tricks.ts';
 import { blend, contrast, palette, pieces, sceneHtml, STAGE_CSS, windowBox, zones } from './stage.ts';
 import { flights } from './flights.ts';
 import { turnOf } from './music.ts';
 import { writeScore } from './score.ts';
-import { fitRecording, fitScenes, OWN, phrases, type Talk, talkOf } from '../core/voice.ts';
+import { fitRecording, fitScenes, AI_VOICE, madeIn, OWN, phrases, type Talk, talkOf } from '../core/voice.ts';
 
 export type RenderJob = { film: Film; brand: Brand; format: string; look: Look; quality: 'storyboard' | 'draft' | 'final' | '4k'; music: boolean; /** Use the clips' own sound instead of the made music. */ sound?: boolean; /** Which voice reads each scene. Empty means no voiceover. */ voice?: string; dir: string; /** True when finished frames should stay, so the next start continues from them. */ keep?: () => boolean; asset: (id: string) => { path: string; type: string } };
 export type Report = (done: number, total: number, note: string) => void;
@@ -36,6 +37,11 @@ function run(cmd: string, args: string[], signal: AbortSignal, line?: (s: string
     p.stdout.on('data', (d: Buffer) => String(d).split('\n').forEach((s) => line?.(s))); p.stderr.on('data', (d: Buffer) => { tail = (tail + d).slice(-3000); });
     p.on('error', fail); p.on('close', (code) => (code === 0 ? ok() : fail(new Error(`${cmd} stopped with ${code}: ${tail}`))));
   });
+}
+
+/** Width and height as people see them. Phones store a tall clip sideways with a note to turn it. */
+function clipSize(path: string): [number, number] {
+  try { const s = JSON.parse(spawnSync('ffprobe', ['-v', 'error', '-protocol_whitelist', 'file', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:stream_side_data=rotation', '-of', 'json', path], { timeout: 15_000 }).stdout.toString()).streams[0], turned = (s.side_data_list ?? []).some((x: { rotation?: number }) => Math.abs(x.rotation ?? 0) % 180 === 90); return turned ? [s.height, s.width] : [s.width, s.height]; } catch { return [0, 0]; }
 }
 
 const require = createRequire(import.meta.url);
@@ -64,7 +70,7 @@ async function clipSound(job: RenderJob, scenes: Scene[], tmp: string, out: stri
 export async function renderFilm(job: RenderJob, report: Report, signal: AbortSignal): Promise<string[]> {
   const { film, dir } = job, brand = styled(job.brand, film), f = format(job.format), still = job.quality === 'storyboard', tmp = join(dir, 'work');
   // The voice is made first, because a scene lasts at least as long as its line.
-  let scenes = film.scenes, talk: Talk[] = [];
+  let scenes = relist(film.scenes), talk: Talk[] = [];
   if (job.voice && !still) {
     report(0, 1, 'Recording the voiceover'); const voice = await import('./voice.ts');
     if (job.voice.startsWith(OWN)) { const own = await voice.recording(job.asset(job.voice.slice(OWN.length)).path, signal); scenes = fitRecording(scenes, own); talk = phrases(own); }
@@ -91,12 +97,13 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
     }
     const src = (id: string) => stills.get(id) ?? '';
 
-    const frames: string[][] = [];
+    const frames: string[][] = [], sizes: Record<number, string> = {};
     for (const [i, s] of scenes.entries()) {
       const at = join(tmp, `s${i}`); mkdirSync(at, { recursive: true }); const a = (s.visual === 'footage' || s.visual === 'demo') && s.assets[0] ? job.asset(s.assets[0]) : null;
       if (a?.type.startsWith('video/') && !still) {
-        report(done, total, `Preparing footage for scene ${i + 1}`); const w = Math.round((f.w * out) / 2) * 2, h = Math.round((f.h * out) / 2) * 2;
-        await run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-stream_loop', '-1', '-i', a.path, '-ss', String(s.from ?? 0), '-t', String(s.seconds), '-vf', s.visual === 'demo' ? `fps=${FPS},scale='min(1920,iw)':-2` : `fps=${FPS},scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}`, '-q:v', '2', join(at, '%04d.jpg')], signal);
+        report(done, total, `Preparing footage for scene ${i + 1}`); const w = Math.round((f.w * out) / 2) * 2, h = Math.round((f.h * out) / 2) * 2, size = s.visual === 'footage' ? clipSize(a.path) : [0, 0], spot = seat(w, h, size[0]!, size[1]!); if (spot) sizes[i] = `${size[0]},${size[1]}`;
+        const cover = `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}`;
+        await run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-stream_loop', '-1', '-i', a.path, '-ss', String(s.from ?? 0), '-t', String(s.seconds), '-vf', s.visual === 'demo' ? `fps=${FPS},scale='min(1920,iw)':-2` : spot ? `fps=${FPS},split[a][b];[a]${cover},scale=${Math.round(w / 32) * 2}:${Math.round(h / 32) * 2},boxblur=4:2,scale=${w}:${h}:flags=bicubic,drawbox=color=black@0.45:t=fill[soft];[b]scale=${Math.round(spot.width / 2) * 2}:${h}[clip];[soft][clip]overlay=${Math.round(spot.x)}:0` : `fps=${FPS},${cover}`, '-q:v', '2', join(at, '%04d.jpg')], signal);
       } else if (solid(s)) {
         const ps = pieces(s, brand, src), textures: Record<string, { file: string; w: number; h: number; bg: string }> = {}, tex = await browser.newPage({ viewport: { width: 1300, height: 900 }, deviceScaleFactor: 2 });
         await tex.route(/^https?:/, (r) => r.abort()); await tex.goto(pathToFileURL(html).href);
@@ -112,7 +119,7 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
       frames.push(readdirSync(at).filter((x) => /^\d+\.jpg$/.test(x)).sort().map((x) => pathToFileURL(join(at, x)).href));
     }
 
-    const mount = (i: number) => { const s = scenes[i]!, list = frames[i]!, clip = s.visual === 'footage'; return show(sceneHtml(s, brand, f, src, list.length ? { html: `<img id="v" src="${list[still ? list.length - 1 : 0]}" alt="">`, shade: clip, ...(clip || deep ? {} : { tint: palette(brand, s.tone).bg }) } : undefined)); };
+    const mount = (i: number) => { const s = scenes[i]!, list = frames[i]!, clip = s.visual === 'footage'; return show(sceneHtml(s, brand, f, src, list.length ? { html: `<img id="v" src="${list[still ? list.length - 1 : 0]}" alt="">`, shade: clip, ...(clip || deep ? {} : { tint: palette(brand, s.tone).bg }) } : undefined).replace(' data-clip', sizes[i] ? ` data-clip="${sizes[i]}"` : ' data-clip')); };
     const files: string[] = [];
     if (still) {
       for (const [i, s] of scenes.entries()) { signal.throwIfAborted(); await mount(i); await page.evaluate(([t]) => window.pose(document, t!, t!), [Math.max(3, s.seconds)]); const name = `scene-${String(i + 1).padStart(2, '0')}.jpg`; await page.screenshot({ path: join(dir, name), type: 'jpeg', quality: 90 }); files.push(name); report(++done, total, `Finishing scene ${i + 1}`); }
@@ -132,14 +139,14 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
     }
     const speaking = talk.length > 0;
     if (speaking) {
-      const voice = join(tmp, 'voice.wav'); (await import('./voice.ts')).writeVoice(voice, scenes, talk);
+      const voice = join(tmp, 'voice.wav'); (await import('./voice.ts')).writeVoice(voice, scenes, talk, job.music);
       if (!job.music && !job.sound) renameSync(voice, score);
       else {
         const spans = talk.map((x) => `between(t,${Math.max(0, x.at - 0.15).toFixed(2)},${(x.at + 0.15 + x.spoken.samples.length / x.spoken.rate).toFixed(2)})`);
         const mixed = join(tmp, 'spoken.wav'); await run('ffmpeg', ['-v', 'error', '-y', '-i', score, '-i', voice, '-filter_complex', `[0:a]volume='if(${spans.join('+')},0.32,1)':eval=frame[m];[m][1:a]amix=inputs=2:duration=first:normalize=0`, mixed], signal); renameSync(mixed, score);
       }
     }
-    const video = 'film.mp4', enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', ...(job.music || job.sound || speaking ? ['-i', score, '-c:a', 'aac', '-b:a', '256k', '-af', `loudnorm=I=-14:TP=-1.5${turnOf(film.style, scenes) === undefined ? '' : ':LRA=16'}`] : []), '-c:v', 'libx264', '-crf', '17', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-shortest', '-movflags', '+faststart', join(dir, video)], { signal, stdio: ['pipe', 'ignore', 'pipe'] });
+    const video = 'film.mp4', enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', ...(job.music || job.sound || speaking ? ['-i', score, '-c:a', 'aac', '-b:a', '256k', '-af', `loudnorm=I=-14:TP=-1.5${turnOf(film.style, scenes) === undefined ? '' : ':LRA=16'}`] : []), '-c:v', 'libx264', '-crf', '17', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-shortest', ...(speaking && madeIn(film, job.voice) ? ['-metadata', `comment=${AI_VOICE}`] : []), '-movflags', '+faststart', join(dir, video)], { signal, stdio: ['pipe', 'ignore', 'pipe'] });
     ff = enc; let bad = '', gone: Error | null = null; enc.stderr.on('data', (d) => { bad += d; }); enc.stdin.on('error', () => {}); const finished = new Promise<void>((ok) => { enc.on('error', (e) => { gone = e; ok(); }); enc.on('close', (c) => { if (c) gone = new Error(`ffmpeg: ${bad}`); ok(); }); });
     for (const [i, s] of scenes.entries()) {
       await mount(i); const list = frames[i]!, n = Math.round(s.seconds * FPS);

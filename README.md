@@ -1,4 +1,4 @@
-# Filmdesk
+# GetFilmdesk
 
 Marketing films for businesses. Customers build and order their own launch film at `/make`. **Plug Studio**, the private side in the same app, is where you write, check, render and sell.
 
@@ -27,7 +27,11 @@ It works with Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Grok, Groq,
 | **Calendar** | A posting plan for 18 trades, with busy seasons. Each post can have a short link that counts clicks. |
 | **Results** | Record numbers or import a CSV. It compares you with your own past posts, and says so when there is too little data. |
 | **Company** | Reads a website to suggest your details, and checks 11 marketing basics on it. |
-| **Connect** | An MCP server with 38 tools, so Claude or another assistant can run the studio. |
+| **Website to ad** | Type a website. By default the ad has a moving camera: the pictures fly in on the beat, someone types the address and the page opens, words turn over inside a ring of pictures, and the sound lands on every cut. It reads up to four pages, and AI works out who buys and why, then writes three ads with a voiceover from what the site really says. Numbers, quotes and offers that are not on the site are thrown out. Without an AI key you get simpler drafts. A person checks every line before it is made. |
+| **Long video into clips** | Bring a talk and get short videos. Pick captions only, or one of 42 designs for 7 kinds of business. What is said decides the cards: a number becomes a number card, a list becomes a list. Captions follow the script too: numbers get big, steps get counted, the wrong side of "not this, that" gets a line through it, and questions and the last ask get a box. It suggests designs that suit what you say. AI can choose the scenes, and a card with a word that was not said is thrown out. Key words can stand behind the person, where there is room above the head. |
+| **Any video or photo** | On Your own video, all 14 caption looks and all 42 designs work on a talking video, a silent clip or up to 20 photos and clips. Suggested designs suit what is said, and the agent can choose one and improve its scenes. Wide pictures are shown whole, and cards keep off faces. Type the words for each picture and they are timed at reading pace, or a made voice reads them and the words follow it. Two looks follow the voice: each word lights up, or a box moves from word to word. |
+| **Rhythm** | An agent for clips. Show it a video you like, or start from one of three rhythms. It measures cuts, captions and zooms in your browser and keeps only those numbers. Then it cuts your talk, measures its own cut the same way, and fixes it until it cannot get closer. It never hides the speaker for more than 4.5 seconds or puts more than three carded sentences in a row to score better. Tell it "Faster" or "Another design" on a finished clip, and the next one starts from there. It works without AI. |
+| **Connect** | An MCP server with 46 tools, so Claude or another assistant can run the studio. |
 
 ## Start
 
@@ -97,7 +101,7 @@ Turn on the customer site under **Film orders**. It is a separate site at `/make
 
 **From your own computer.** Set `SHOP_PORT=4320` and `SHOP_URL` to the public address, then point a tunnel such as Cloudflare Tunnel at port 4320. That port serves only the customer site. Never point a tunnel at the studio's own port. Set `TRUST_PROXY=1`, so one visitor cannot use up the tries of everyone else. The site is offline while the computer sleeps, and waiting films continue when the studio runs again.
 
-`npm run demos` redraws the example films on the site.
+`npm run demos` redraws the 3D example films on the site, and `npm run examples` the examples for each kind of business and each design. All of them end on "Your Brand", never on an invented company.
 
 ## Use it from Claude or another assistant
 
@@ -149,7 +153,7 @@ test          npm test
 
 To add a story, add an entry to `src/core/structures.ts`. To add a trade, use `src/core/industries.ts`. A new picture type needs a face and a place in `src/render/stage.ts`, and a scene in `render/blender/studio.py`.
 
-`npm run dev` starts both parts with live reload at http://localhost:5173. Run `npm run check` before you push.
+`npm run dev` starts both parts with live reload at http://localhost:5173. Run `npm run check` before you push. `npm run score` lets the scene director and the script reader work on ten made-up talks and scores the plans. With `LANGSMITH_API_KEY` set, the runs are kept on LangSmith so two versions can be compared. Customers' words are never sent there.
 
 ## Security
 
@@ -182,9 +186,17 @@ It answers only on `localhost`, only to the first workspace, and the web can sta
 
 ## Voiceover
 
+Cutting a person out of a picture is done by [MediaPipe](https://github.com/google-ai-edge/mediapipe) (code and model, Apache 2.0) in the visitor's own browser. Its version is pinned to 0.10.21, because the 1.x package reports usage to Google.
+
+### The scene agent
+
+With an AI key and a paid pass, an agent directs the scenes (`src/core/direct.ts`). It works from a written guide of the formats and what was said, picks one of the 42 designs, and then goes round: measure the plan against the guide, have the model read it again as a stranger, rewrite what is weak. A rewrite only replaces the plan when it is not worse. It stops when nothing weak is left, when a round brings nothing, or after four rounds, so one clip costs at most seven short AI calls. A word that was not said never reaches a card. `npm run score` shows how much the rounds help, and `DESIGN=auto npm run score` lets it choose the design.
+
 The voice is [Kokoro](https://github.com/hexgrad/kokoro) (model and voices, Apache 2.0), run with Transformers.js (Apache 2.0). Pronunciation comes from the CMU Pronouncing Dictionary (BSD). eSpeak (GPL) is deliberately not used. The model, about 90 MB, is downloaded from Hugging Face the first time.
 
 ## Research desk (`/desk`)
+
+**Selling the AI website ad.** One payment makes one website's ad ($49 unless `STUDIO_AD_PRICE` says otherwise). Set `STUDIO_AD_PAY_URL` to a Stripe payment link that returns to `/studio?ad={CHECKOUT_SESSION_ID}`, `STRIPE_AD_LINK` to that link's id, `STRIPE_KEY` to a restricted key that can only read checkout sessions, and connect Vercel Blob. `npm run code -- ad` makes a one-time code for someone who paid another way.
 
 Paid plans and the team research TikTok, YouTube and Reddit on demand and get a week of videos: hooks, shot lists, captions, a calendar file and a link into the film maker. Set on the site's server:
 

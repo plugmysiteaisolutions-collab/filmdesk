@@ -1,0 +1,92 @@
+import { useEffect, useState } from 'react';
+import { type Card } from '../../../src/core/cards.ts';
+import { LONGEST, MOST, pickLines, PLACES, REVIEW_CHANNELS, reviewCard, reviewDays, reviewFilm, type Said, shown } from '../../../src/core/reviews.ts';
+import { type Brand, call, CHANNELS, day, file, iso, type Options, type RenderRow, type Saved, useAction, useData } from '../api.ts';
+import { Frame } from '../Preview.tsx';
+import { PostIt, TakeIt } from '../Share.tsx';
+import { Button, Field, Page, Pick, PickMany, Problem, Waiting } from '../ui.tsx';
+import { cardPng, CardStyles, CardView } from './Cards.tsx';
+import { Business } from './Workflows.tsx';
+
+export function AutomationsPage({ id, options }: { id: string; options: Options }) {
+  if (id === 'reviews') return <Reviews options={options} />;
+  return <Page title="Automations" lead="Give it one thing. Get a set of posts to approve.">
+    <ul className="jobs">
+      <li><a href="#films/site"><b>Website to ad</b><span>Type your website. Get an ad from your own pictures and words, to check and change.</span><small>Opens Website to ad</small></a></li>
+      <li><a href="#automations/reviews"><b>Reviews to posts</b><span>Paste your reviews. Get a video, a picture and a caption for each, on your calendar.</span><small>Up to {MOST} reviews at a time</small></a></li>
+      <li><a href="#films/clips"><b>Long video into clips</b><span>Bring a talk, a podcast or a webinar. Get short videos with captions, in a look made for your trade.</span><small>Up to an hour of video</small></a></li>
+      <li><a href="#films/workflows"><b>A film for your job</b><span>Answer a few questions and get a video, a caption and a shot list.</span><small>Opens Workflows</small></a></li>
+      <li><a href="#calendar"><b>Plan my posts</b><span>Get weeks of post ideas for your trade, and keep the ones you like.</span><small>Opens the calendar</small></a></li>
+    </ul></Page>;
+}
+
+type Made = { made: { name: string; filmId: string; cardId: string; posts: number }[]; note: string };
+type Draft = Omit<Said, 'mayUse'> & { mayUse: boolean };
+type Kept = { list: Draft[]; tone: Card['tone']; every: '7' | '14'; channels: string[] };
+const KEY = 'filmdesk.reviews', empty = (): Draft => ({ text: '', name: '', from: 'google', line: '', mayUse: false });
+const kept = (): Kept => { const base: Kept = { list: [empty()], tone: 'light', every: '7', channels: ['instagram', 'facebook'] }; try { const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Kept>; return { ...base, ...v, list: Array.isArray(v.list) && v.list.length ? v.list.slice(0, MOST).map((r) => ({ ...empty(), ...r })) : base.list }; } catch { return base; } };
+const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); return iso(d); };
+const short = (d: string) => day(d, { month: 'long', day: 'numeric' });
+
+function Reviews({ options }: { options: Options }) {
+  const brand = useData<Brand | null>('/brand'), [k, set] = useState(kept), [step, setStep] = useState<'paste' | 'choose' | 'approve'>('paste'), [start, setStart] = useState(tomorrow), [missing, setMissing] = useState(''), [done, setDone] = useState<Made>(), { busy, error, run } = useAction();
+  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(k)); } catch { /* Kept for this visit only. */ } }, [k]);
+  useEffect(() => { scrollTo(0, 0); }, [step, done]);
+  const up = (i: number, x: Partial<Draft>) => { setMissing(''); set((now) => ({ ...now, list: now.list.map((r, n) => (n === i ? { ...r, ...x } : r)) })); };
+  const title = 'Reviews to posts', lead = <>Real reviews only, word for word. <a href="#automations">All automations</a></>;
+  if (brand.data === undefined) return <Page title={title} lead={lead}><Waiting error={brand.error} /></Page>;
+  if (brand.data === null) return <Page title={title} lead={lead}><div className="flow narrow"><Business onDone={() => void brand.load()} /></div></Page>;
+  const b = brand.data, sells = `${b.what} ${b.offer}`;
+  if (done) return <Page title="Your review posts" lead="Nothing is posted until you post it."><Ready made={done} brand={b} again={() => { set({ ...k, list: [empty()] }); setDone(undefined); setStep('paste'); }} /></Page>;
+
+  if (step === 'paste') {
+    const next = () => {
+      const bad = k.list.findIndex((r) => !r.text.trim() || !r.name.trim() || !r.mayUse || r.text.trim().length < 12);
+      if (bad >= 0) { const r = k.list[bad]!, at = k.list.length > 1 ? `Review ${bad + 1}: ` : ''; return setMissing(at + (!r.text.trim() ? 'Paste the review first.' : r.text.trim().length < 12 ? 'That review is too short to use.' : !r.name.trim() ? 'Add who wrote it.' : 'Tick the box to confirm you may use this review.')); }
+      set({ ...k, list: k.list.map((r) => { const lines = pickLines(r.text, sells); return { ...r, line: lines.includes(r.line) ? r.line : lines[0] ?? '' }; }) }); setStep('choose');
+    };
+    return <Page title={title} lead={lead}><form className="flow narrow" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}>
+      {k.list.map((r, i) => <fieldset key={i} className="flow tight said"><legend>{k.list.length > 1 ? `Review ${i + 1}` : 'The review'}</legend>
+        <Field label="Paste one review" hint="Copy it exactly as the customer wrote it."><textarea rows={4} maxLength={1500} value={r.text} onChange={(e) => up(i, { text: e.target.value })} /></Field>
+        <div className="grid"><Field label="Who wrote it" hint="First name and initial is enough."><input maxLength={30} autoComplete="off" value={r.name} onChange={(e) => up(i, { name: e.target.value })} /></Field>
+          <Field label="Where it was posted"><select value={r.from} onChange={(e) => up(i, { from: e.target.value as Draft['from'] })}><option value="google">Google</option><option value="facebook">Facebook</option><option value="yelp">Yelp</option><option value="message">Email or message</option><option value="other">Somewhere else</option></select></Field></div>
+        <label className="check"><input type="checkbox" checked={r.mayUse} onChange={(e) => up(i, { mayUse: e.target.checked })} />This is a real review and I may use it in my marketing.</label>
+        {k.list.length > 1 && <div><Button kind="quiet" onClick={() => { setMissing(''); set({ ...k, list: k.list.filter((_, n) => n !== i) }); }}>Remove this review</Button></div>}</fieldset>)}
+      <Problem>{missing}</Problem>
+      <div className="acts"><Button kind="main" type="submit">Choose the words</Button>{k.list.length < MOST && <Button onClick={() => set({ ...k, list: [...k.list, empty()] })}>Add another review</Button>}</div>
+    </form></Page>;
+  }
+  if (step === 'choose') return <Page title="Choose the words" lead="We picked a part of each review. Pick another if you like it better. You can choose a different part, but not change what they said.">
+    <div className="flow narrow">{k.list.map((r, i) => { const lines = pickLines(r.text, sells), at = r.line ? r.text.indexOf(r.line) : -1; return <section key={i} className="flow tight said"><h2>{r.name}</h2>
+      <p className="whole">{at < 0 ? r.text : <>{r.text.slice(0, at)}<mark>{r.line}</mark>{r.text.slice(at + r.line.length)}</>}</p>
+      {lines.length > 1 ? <div><Button onClick={() => up(i, { line: lines[(lines.indexOf(r.line) + 1) % lines.length]! })}>Use another part</Button></div> : <p className="hint">{lines.length ? 'This is the only part that fits.' : `We could not find a part under ${LONGEST} characters. Go back and use another review.`}</p>}</section>; })}
+      <div className="acts"><Button kind="main" disabled={k.list.some((r) => !r.line)} onClick={() => setStep('approve')}>See the posts</Button><Button onClick={() => setStep('paste')}>Back</Button></div></div></Page>;
+
+  const reel = options.formats.find((f) => f.id === 'reel')!, every = Number(k.every) as 7 | 14, n = k.list.length, posts = n * 2 * k.channels.length, days = start ? { from: reviewDays({ start, everyDays: every }, 0).video, to: reviewDays({ start, everyDays: every }, n - 1).picture } : null;
+  const make = () => run('make', async () => { const made = await call<Made>('/reviews/make', 'POST', { reviews: k.list, tone: k.tone, start, everyDays: every, channels: k.channels }); set({ ...k, list: [empty()] }); setDone(made); });
+  return <Page title="See the posts" lead="Each review becomes a video and a picture. You can change the caption when you post."><CardStyles />
+    <form className="flow" onSubmit={(e) => { e.preventDefault(); void make(); }}>
+      {k.list.map((r, i) => { const said = { ...r, mayUse: true as const }, card = reviewCard(said, b, k.tone); return <section key={i} className="flow tight"><h2>{r.name}</h2><div className="pairs"><figure><Frame scene={reviewFilm(said, b, k.tone).scenes[0]!} brand={b} format={reel} /><figcaption>Video</figcaption></figure><figure><CardView card={card} brand={b} /><figcaption>Picture</figcaption></figure><div><b>Caption</b><p className="whole">{card.caption}</p>{shown(r) !== r.line && <p className="hint">The dots show that the sentence goes on.</p>}</div></div></section>; })}
+      <Pick label="Colors" options={[{ id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }, { id: 'bold', name: 'Bold' }]} value={k.tone} onChange={(tone) => set({ ...k, tone })} />
+      <PickMany label="Post to" options={REVIEW_CHANNELS.map((c) => ({ id: c, name: CHANNELS[c] }))} value={k.channels} onChange={(channels) => set({ ...k, channels })} />
+      <Pick label="One review every" options={[{ id: '7', name: 'Week' }, { id: '14', name: 'Two weeks' }]} value={k.every} onChange={(e) => set({ ...k, every: e })} />
+      <div className="inline"><Field label="First post on"><input type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></Field></div>
+      {days && <p className="note">{n} {n === 1 ? 'video and 1 picture' : `videos and ${n} pictures`}, planned as {posts} {posts === 1 ? 'post' : 'posts'} from {short(days.from)} to {short(days.to)}. Nothing is posted until you post it.</p>}
+      <Problem>{error}</Problem><div className="acts"><Button kind="main" type="submit" busy={!!busy} disabled={!k.channels.length}>Make my posts</Button><Button onClick={() => setStep('choose')}>Back</Button></div>
+    </form></Page>;
+}
+
+function Ready({ made, brand, again }: { made: Made; brand: Brand; again: () => void }) {
+  const { data, load } = useData<RenderRow[]>('/renders'), cards = useData<Saved<Card>[]>('/cards'), { error, run } = useAction();
+  const of = (id: string) => data?.find((r) => r.filmId === id), moving = made.made.map((m) => of(m.filmId)).filter((r) => r?.status === 'running' || r?.status === 'waiting');
+  useEffect(() => { if (!moving.length) return; const t = setInterval(() => void load(), 1500); return () => clearInterval(t); }, [load, moving.length]);
+  const failed = made.made.some((m) => of(m.filmId)?.status === 'failed'), count = made.made.length;
+  return <div className="flow"><CardStyles />
+    <p className="note" role="status">{moving.length ? `Making your ${count === 1 ? 'video' : 'videos'}: ${count - moving.length} of ${count} ready. Keep this page open.` : made.note || (failed ? 'A video could not be made. Your words and dates are saved.' : 'Your review posts are ready, and on your calendar.')}</p><Problem>{error}</Problem>
+    {made.made.map((m) => { const r = of(m.filmId), c = cards.data?.find((x) => x.id === m.cardId), video = r?.files.find((f) => f.endsWith('.mp4')), url = video && file(`/renders/${r!.id}/${video}`), name = m.name.replace(/[^\w]+/g, '-').toLowerCase() || 'customer';
+      return <section key={m.filmId} className="flow tight"><h2>{m.name}</h2><div className="pairs">
+        <figure>{url ? <video src={url} poster={file(`/renders/${r!.id}/cover.jpg`)} controls playsInline /> : <p className="wait">{r?.status === 'failed' ? r.note : r?.status === 'running' ? `Making it now${r.total ? `, ${Math.round((r.done / r.total) * 100)}%` : ''}` : r ? 'Next in line' : 'No video yet'}</p>}
+          <figcaption className="acts">{url && <TakeIt made={r} onAgain={() => void load()} name={`review-${name}.mp4`} caption={c?.caption ?? ''} get={() => fetch(url).then((x) => x.blob())} />}{r?.status === 'failed' && <Button onClick={() => void run('again', async () => { await call('/renders', 'POST', { filmId: m.filmId, format: 'reel', look: 'motion', quality: 'final', music: true }); await load(); })}>Try again</Button>}<a className="btn quiet" href={`#films/${m.filmId}`}>Edit video</a></figcaption></figure>
+        {c && <figure><CardView card={c} brand={brand} /><figcaption className="acts"><PostIt name={`review-${name}.png`} caption={c.caption} get={() => cardPng(c, brand, (a) => file(`/assets/${a}`))} /><a className="btn quiet" href={`#cards/${c.id}`}>Edit picture</a></figcaption></figure>}</div></section>; })}
+    <div className="acts"><a className="btn main" href="#calendar">See them on the calendar</a><Button onClick={again}>Add more reviews</Button></div></div>;
+}

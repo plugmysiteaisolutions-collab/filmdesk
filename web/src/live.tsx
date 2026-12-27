@@ -1,6 +1,8 @@
+import { arrivePaid } from './ticket.ts';
 import './zod.ts';
 import { startStudio } from './local/app.ts';
-import { arrive, unlock } from './trial.ts';
+import { arrive, known, unlock } from './trial.ts';
+import { SHELL } from './shell.ts';
 import '@fontsource/outfit/600.css'; import '@fontsource/outfit/800.css'; import '@fontsource/inter/400.css'; import '@fontsource/inter/500.css'; import '@fontsource/inter/700.css'; import '@fontsource/anton/400.css'; import '@fontsource/montserrat/800.css'; import '@fontsource/caveat/700.css';
 import '@fontsource/instrument-serif/400.css'; import '@fontsource/instrument-serif/400-italic.css'; import '@fontsource/jetbrains-mono/700.css'; import '@fontsource/space-grotesk/700.css'; import '@fontsource/sora/800.css'; import '@fontsource/bricolage-grotesque/800.css'; import '@fontsource/space-mono/700.css';
 import '@fontsource-variable/geist';
@@ -17,12 +19,12 @@ const open = (take = false): Promise<void> => startStudio(take).then(async (ok) 
 /** Nothing in the studio loads until the person has left an email and phone and has time left. */
 function gate(g: { state: 'signup' | 'over' | 'offline'; payUrl: string }) {
   if (g.state === 'offline') return show('We could not check your access', 'Check your connection and reload this page.');
-  if (g.state === 'signup') show('Your first film, today', 'Seven free days. Sign in or create your account on PlugMySite, then your studio opens.');
+  if (g.state === 'signup') show('Your first film, today', `Seven free days. Sign in or create your account on PlugMySite, then ${sessionStorage.getItem('site') ? 'we start the ad from your website' : sessionStorage.getItem('ad-next') ? 'the film you picked opens' : 'your studio opens'}.`);
   else show('Your free trial has ended', 'Your work is still saved in this browser. Once you have paid, sign in to get back in.');
   // The front door: a film playing on one side, one way in on the other.
   const box = document.querySelector('.only')!, stage = document.createElement('aside'), side = document.createElement('div');
   side.className = 'door-form'; side.append(...box.childNodes); box.classList.add('door'); box.append(side, stage);
-  side.insertAdjacentHTML('afterbegin', '<a class="door-name" href="/"><i></i>Filmdesk <span>× PlugMySite</span></a>');
+  side.insertAdjacentHTML('afterbegin', '<a class="door-name" href="/"><i></i>GetFilmdesk <span>× PlugMySite</span></a>');
   stage.setAttribute('aria-hidden', 'true');
   stage.innerHTML = '<div class="door-phone"><video src="/demo/juniper/clip.mp4" poster="/demo/juniper/1.jpg" muted autoplay loop playsinline></video></div><ul><li>Pick your line of work</li><li>Change the words, watch the film change</li><li>Download it and post it</li></ul>';
   const add = (html: string, onsubmit: (f: HTMLFormElement, say: (m: string) => void) => void) => {
@@ -35,4 +37,13 @@ function gate(g: { state: 'signup' | 'over' | 'offline'; payUrl: string }) {
   side.insertAdjacentHTML('beforeend', `<a class="btn ${g.state === 'over' ? 'plain' : 'main door-go'}" href="https://plugmysite.com/filmdesk">Sign in or create account</a>`);
   if (g.state === 'over') add('<label class="field"><span class="lab">Have a code?</span><input name="code" maxlength="60" placeholder="FD-" autocomplete="off"></label><button class="btn plain" type="submit">Use this code</button>', (f, say) => void unlock(value(f, 'code').value).then(() => location.reload(), (x: Error) => say(x.message)));
 }
-void arrive().then((g) => (g.state === 'open' ? open() : gate(g)));
+arrivePaid();
+// The menu's place is held while the studio gets ready, so opening it does not flash an empty page. Someone new goes to the front door instead.
+if (known()) document.getElementById('root')!.innerHTML = SHELL;
+void arrive().then((g) => {
+  if (g.state !== 'open') return gate(g);
+  // Signing in comes back to the start page. Someone who typed their website before that goes on to their ad, and someone who picked a film goes on to that film.
+  if (sessionStorage.getItem('site') && /^#?(home)?$/.test(location.hash)) location.replace('#films/site');
+  else if (sessionStorage.getItem('ad-next') && /^#?(home)?$/.test(location.hash)) location.replace('#films/real');
+  return open();
+});

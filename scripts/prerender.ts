@@ -8,7 +8,7 @@ export async function frontPage(): Promise<string> {
   Object.assign(globalThis, { matchMedia: () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }) });
   const vite = await createServer({ mode: 'live', logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
   try {
-    const [{ FrontPage }, { InfoContext, site }] = await Promise.all([vite.ssrLoadModule('/src/make/Front.tsx'), vite.ssrLoadModule('/src/make/api.ts')]);
+    const [{ FrontPage }, { InfoContext, site }] = await Promise.all([vite.ssrLoadModule('/src/make/Landing.tsx'), vite.ssrLoadModule('/src/make/api.ts')]);
     return renderToStaticMarkup(createElement(InfoContext, { value: await site.info() }, createElement(FrontPage)));
   } finally { await vite.close(); }
 }

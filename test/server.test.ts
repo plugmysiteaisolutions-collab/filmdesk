@@ -26,6 +26,12 @@ describe('api', () => {
     expect((await req(`/api/films/${film.id}`)).status).toBe(200); expect((await req(`/api/films/${film.id}`, b)).status).toBe(404); expect(await json(req('/api/films', b))).toEqual([]);
     expect((await req('/api/posts', b, 'POST', { title: 'x', channel: 'tiktok', date: '2026-01-01', filmId: film.id })).status).toBe(404);
   });
+  it('keeps posts worth answering per workspace, and only once each', async () => {
+    const url = 'https://x.com/a/status/12345'; const s = await json(req('/api/spots', a, 'POST', { url, said: 'Anyone know a good AC person?' })); expect(s.state).toBe('todo');
+    expect((await req('/api/spots', a, 'POST', { url })).status).toBe(409); expect((await req(`/api/spots/${s.id}`, a, 'PUT', { url, state: 'sent', sent: '2026-12-26' })).status).toBe(200);
+    expect((await json(req('/api/reach', a))).spots).toHaveLength(1); expect((await json(req('/api/reach', b))).spots).toEqual([]); expect((await req(`/api/spots/${s.id}`, b, 'DELETE')).status).toBe(404);
+    expect((await req('/api/spots', a, 'POST', { url: 'javascript:alert(1)' })).status).toBe(400); expect((await req(`/api/spots/${s.id}`, a, 'DELETE')).status).toBe(200);
+  });
   it('stops one edit from silently replacing another', async () => { const { film } = await json(req('/api/films', a, 'POST', { structure: 'offer' })), { id, updatedAt: _, ...d } = film; expect((await req(`/api/films/${id}`, a, 'PUT', d)).status).toBe(200); expect((await req(`/api/films/${id}`, a, 'PUT', d)).status).toBe(409); });
   it('signs in with a cookie and refuses writes from other sites', async () => {
     const r = await req('/api/login', '', 'POST', { key: a }), cookie = r.headers.get('set-cookie')!; expect(cookie).toMatch(/HttpOnly/); expect(cookie).toMatch(/SameSite=Strict/); const c = { cookie: cookie.split(';')[0]! };

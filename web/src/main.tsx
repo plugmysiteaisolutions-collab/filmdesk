@@ -2,20 +2,26 @@ import './zod.ts';
 import { TrialLine } from './pages/Plan.tsx';
 import { Autocomplete } from './Autocomplete.tsx';
 import { AiVideoPage } from './pages/AiVideo.tsx';
+import { AutomationsPage } from './pages/Automations.tsx';
 import { Workflows } from './pages/Workflows.tsx';
 import { AccountMenu, AccountPage } from './pages/Account.tsx';
+import { ClipsPage } from './pages/Clips.tsx';
 import { MyVideoPage } from './pages/MyVideo.tsx';
 import { RealAdsPage } from './pages/RealAds.tsx';
+import { SiteAdPage } from './pages/SiteAd.tsx';
 import { StoriesPage } from './pages/Stories.tsx';
 import '@fontsource/outfit/600.css'; import '@fontsource/outfit/800.css'; import '@fontsource/inter/400.css'; import '@fontsource/inter/500.css'; import '@fontsource/inter/700.css'; import '@fontsource/anton/400.css'; import '@fontsource/montserrat/800.css'; import '@fontsource/caveat/700.css';
 import '@fontsource/instrument-serif/400.css'; import '@fontsource/instrument-serif/400-italic.css'; import '@fontsource/jetbrains-mono/700.css'; import '@fontsource/space-grotesk/700.css'; import '@fontsource/sora/800.css'; import '@fontsource/bricolage-grotesque/800.css'; import '@fontsource/space-mono/700.css';
 import './styles.css';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
+import { SHELL } from './shell.ts';
 import { backend, call, go, type Options, studioName, useAction } from './api.ts';
 import { Button, Field, Problem, Waiting } from './ui.tsx';
 import { StageStyles } from './Preview.tsx';
 import { HomePage } from './pages/Home.tsx';
+import { ReachPage } from './pages/Reach.tsx';
 import { FilmsPage, NewFilmPage } from './pages/Films.tsx';
 import { EditorPage } from './pages/Editor.tsx';
 import { CalendarPage } from './pages/Calendar.tsx';
@@ -33,10 +39,10 @@ import { PlaybookPage, PlaybooksPage } from './pages/Playbooks.tsx';
 import { DeskPage, HelpPage, SettingsPage } from './pages/Desk.tsx';
 import { SharedPage } from './pages/Shared.tsx';
 
-const NAV = [['Sell', [['home', 'Overview'], ['clients', 'Clients'], ['orders', 'Film orders'], ['solutions', 'Solutions']]], ['Create', [['autopilot', 'Autopilot'], ['films/real', 'Real footage ad'], ['films/mine', 'Your own video'], ['films/workflows', 'Workflows'], ['films/stories', 'Scene by scene'], ['films', 'Films'], ['cards', 'Posts and memes']]], ['Plan', [['playbooks', 'Playbooks'], ['campaigns', 'Campaigns'], ['calendar', 'Calendar'], ['results', 'Results']]], ['Set up', [['brand', 'Company'], ['connect', 'Connect']]]] as const;
+const NAV = [['Sell', [['home', 'Overview'], ['clients', 'Clients'], ['orders', 'Film orders'], ['solutions', 'Solutions']]], ['Create', [['autopilot', 'Autopilot'], ['automations', 'Automations'], ['films/site', 'Website to ad'], ['films/real', 'Real footage ad'], ['films/mine', 'Your own video'], ['films/clips', 'Long video into clips'], ['films/workflows', 'Workflows'], ['films/stories', 'Scene by scene'], ['films', 'Films'], ['cards', 'Posts and memes']]], ['Plan', [['playbooks', 'Playbooks'], ['reach', 'Get seen'], ['campaigns', 'Campaigns'], ['calendar', 'Calendar'], ['results', 'Results']]], ['Set up', [['brand', 'Company'], ['connect', 'Connect']]]] as const;
 /** On the public site the studio belongs to the visitor, so making things comes first. */
-const FRONT = [['home', 'Start', 'Start'], ['films/real', 'Real footage ad', 'Ads'], ['films/mine', 'Your own video', 'My video'], ['films', 'Films', 'Films'], ['cards', 'Posts and memes', '']] as const;
-const LIVE_NAV = [['More ways', [['films/workflows', 'Workflows'], ['films/stories', 'Scene by scene'], ['video', 'AI video']]], ['Plan', [['playbooks', 'Playbooks'], ['calendar', 'Calendar'], ['results', 'Results']]], ['For agencies', [['autopilot', 'Autopilot'], ['campaigns', 'Campaigns'], ['clients', 'Clients'], ['solutions', 'Services']]], ['Set up', [['brand', 'Your business'], ['settings', 'Saving and help']]]] as const;
+const FRONT = [['home', 'Start', 'Start'], ['films/site', 'Website to ad', ''], ['films/real', 'Real footage ad', 'Ads'], ['films/mine', 'Your own video', 'My video'], ['films', 'Films', 'Films'], ['cards', 'Posts and memes', '']] as const;
+const LIVE_NAV = [['More ways', [['films/clips', 'Long video into clips'], ['automations', 'Automations'], ['films/workflows', 'Workflows'], ['films/stories', 'Scene by scene'], ['video', 'AI video']]], ['Plan', [['reach', 'Get seen'], ['playbooks', 'Playbooks'], ['calendar', 'Calendar'], ['results', 'Results']]], ['For agencies', [['autopilot', 'Autopilot'], ['campaigns', 'Campaigns'], ['clients', 'Clients'], ['solutions', 'Services']]], ['Set up', [['brand', 'Your business'], ['settings', 'Saving and help']]]] as const;
 
 function SignIn({ onDone }: { onDone: () => void }) {
   const [key, setKey] = useState(''), { busy, error, run } = useAction();
@@ -48,23 +54,33 @@ const Logo = () => <span className="logo"><svg viewBox="0 0 32 32" width="30" he
 function LiveNav({ at }: { at: string }) {
   const [open, set] = useState(false), here = (k: string) => (at === k ? 'page' as const : undefined); useEffect(() => set(false), [at]);
   useEffect(() => { if (!open) return; const key = (e: KeyboardEvent) => e.key === 'Escape' && set(false); addEventListener('keydown', key); return () => removeEventListener('keydown', key); }, [open]);
-  return <nav className={`nav${open ? ' open' : ''}`} aria-label="Main"><a className="home" href="/" aria-label="Filmdesk front page"><Logo /></a>
+  return <nav className={`nav${open ? ' open' : ''}`} aria-label="Main"><a className="home" href="/" aria-label="GetFilmdesk front page"><Logo /></a>
     <div className="links"><div>{FRONT.map(([k, n, short]) => <a key={k} href={`#${k}`} className={short ? undefined : 'extra-link'} aria-current={here(k)}><span className="long">{n}</span>{short && <span className="short">{short}</span>}</a>)}</div>
       <div>{LIVE_NAV.map(([group, list]) => { const inside = list.some(([k]) => k === at); return <details key={`${group}${inside}`} open={inside || undefined}><summary>{group}</summary><div>{list.map(([k, n]) => <a key={k} href={`#${k}`} aria-current={here(k)}>{n}</a>)}</div></details>; })}</div></div>
     <a className="btn main" href="#help">Have us make it</a><button type="button" className="menu-btn" aria-expanded={open} onClick={() => set(!open)}>{open ? 'Close' : 'More'}</button></nav>;
+}
+
+/** Whether the new page has its content, and the pictures at the top of it. */
+const settled = () => { const m = document.querySelector('main'); return !!m && !m.querySelector('.wait') && [...m.querySelectorAll('img')].every((i) => i.complete || i.getBoundingClientRect().top > innerHeight); };
+/** Going to another page: the old one stays on screen until the new one is ready, for at most half a second, so nobody sees a half-built page. */
+function turnTo(change: () => void) {
+  if (!document.startViewTransition || document.hidden) return change();
+  const t = document.startViewTransition(async () => { change(); for (const end = Date.now() + 500; Date.now() < end && !settled(); ) await new Promise((r) => setTimeout(r, 12)); });
+  // A quick second press ends the first change early. That is fine.
+  t.ready.catch(() => undefined); t.finished.catch(() => undefined);
 }
 
 function App() {
   const [hash, setHash] = useState(location.hash.slice(1) || 'home'), [options, setOptions] = useState<Options>(), [state, setState] = useState<'checking' | 'in' | 'out'>('checking'), [error, setError] = useState(''), [trouble, setTrouble] = useState('');
   useEffect(() => { if (backend.trouble) backend.trouble.tell = setTrouble; }, []);
   const start = () => call<Options>('/options').then((o) => { setOptions(o); setState('in'); }, (e: { status: number; message: string }) => { setState('out'); if (e.status !== 401) setError(e.message); });
-  useEffect(() => { void start(); const h = () => { setHash(location.hash.slice(1) || 'home'); scrollTo(0, 0); }, out = () => setState('out'); addEventListener('hashchange', h); addEventListener('signed-out', out); return () => { removeEventListener('hashchange', h); removeEventListener('signed-out', out); }; }, []);
-  if (state === 'checking') return <Waiting />;
+  useEffect(() => { void start(); const h = () => turnTo(() => { flushSync(() => setHash(location.hash.slice(1) || 'home')); scrollTo(0, 0); }), out = () => setState('out'); addEventListener('hashchange', h); addEventListener('signed-out', out); return () => { removeEventListener('hashchange', h); removeEventListener('signed-out', out); }; }, []);
+  if (state === 'checking') return backend.live ? <div dangerouslySetInnerHTML={{ __html: SHELL }} /> : <Waiting />;
   if (state === 'out' || !options) return <><SignIn onDone={() => void start()} />{error && <Problem>{error}</Problem>}</>;
-  const [page = 'home', id = '', sub = ''] = hash.split('/'), spot = page === 'films' && ['stories', 'workflows', 'real', 'mine'].includes(id) ? `${page}/${id}` : page;
+  const [page = 'home', id = '', sub = ''] = hash.split('/'), spot = page === 'films' && ['stories', 'workflows', 'real', 'mine', 'clips', 'site'].includes(id) ? `${page}/${id}` : page;
   return <><StageStyles /><a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.querySelector<HTMLElement>('main')?.focus(); }}>Skip to content</a>
     <Autocomplete />{backend.live ? <LiveNav at={spot} /> : <nav className="nav" aria-label="Main"><Logo /><div className="links">{[...NAV, ...(options.personal ? [['Me', [['personal', 'My videos']]] as const] : [])].map(([group, list]) => <div key={group}><span>{group}</span>{list.map(([k, n]) => <a key={k} href={`#${k}`} aria-current={spot === k ? 'page' : undefined}>{n}</a>)}</div>)}</div><Button kind="quiet" className="out" onClick={() => void call('/logout', 'POST').finally(() => { go('home'); setState('out'); })}>Sign out</Button></nav>}{trouble && <p className="trouble" role="alert">{trouble}</p>}{backend.live && <TrialLine />}
     {backend.live && <AccountMenu at={hash} />}
-    {backend.live && page === 'video' ? <AiVideoPage bought={id === 'bought'} /> : backend.live && page === 'account' ? <AccountPage /> : page === 'autopilot' && ['new', 'blueprint'].includes(id) ? <NewRunPage key={hash} options={options} /> : page === 'autopilot' && id ? <RunPage key={id} id={id} options={options} /> : page === 'autopilot' ? <AutopilotPage options={options} /> : page === 'films' && id === 'stories' ? <StoriesPage /> : page === 'films' && id === 'real' ? <RealAdsPage /> : page === 'films' && id === 'mine' ? <MyVideoPage /> : page === 'films' && id === 'workflows' ? <Workflows id={sub} options={options} /> : page === 'films' && id === 'new' ? <NewFilmPage options={options} /> : page === 'films' && id ? <EditorPage key={id} id={id} options={options} /> : page === 'films' ? <FilmsPage options={options} /> : page === 'clients' && id ? <ClientPage key={id} id={id} options={options} /> : page === 'clients' ? <ClientsPage options={options} /> : page === 'solutions' ? <SolutionsPage options={options} /> : page === 'campaigns' && id && id !== 'new' ? <CampaignPage key={id} id={id} options={options} /> : page === 'campaigns' ? <CampaignsPage key={hash} options={options} fresh={id === 'new'} /> : page === 'orders' && id ? <OrderDeskPage key={id} code={id} /> : page === 'orders' ? <OrdersPage /> : page === 'calendar' ? <CalendarPage options={options} /> : page === 'results' ? <ResultsPage /> : page === 'personal' && options.personal ? <PersonalPage /> : page === 'brand' ? <BrandPage options={options} /> : page === 'connect' && !backend.live ? <ConnectPage options={options} /> : page === 'cards' && id ? <CardPage key={id.startsWith('new-') ? id : 'one'} id={id} /> : page === 'cards' ? <CardsPage options={options} /> : page === 'playbooks' && id ? <PlaybookPage key={id} id={id} options={options} /> : page === 'playbooks' ? <PlaybooksPage options={options} /> : page === 'shared' ? <SharedPage key={hash} packed={hash.slice(7)} options={options} /> : page === 'help' && backend.live ? <HelpPage key={hash} about={id} /> : page === 'settings' && backend.live ? <SettingsPage /> : backend.live ? <DeskPage options={options} /> : <HomePage options={options} />}</>;
+    {backend.live && page === 'video' ? <AiVideoPage bought={id === 'bought'} /> : backend.live && page === 'account' ? <AccountPage /> : page === 'autopilot' && ['new', 'blueprint'].includes(id) ? <NewRunPage key={hash} options={options} /> : page === 'autopilot' && id ? <RunPage key={id} id={id} options={options} /> : page === 'autopilot' ? <AutopilotPage options={options} /> : page === 'films' && id === 'stories' ? <StoriesPage /> : page === 'films' && id === 'real' ? <RealAdsPage key={sub} start={sub} /> : page === 'films' && id === 'site' ? <SiteAdPage /> : page === 'films' && id === 'mine' ? <MyVideoPage /> : page === 'films' && id === 'clips' ? <ClipsPage /> : page === 'films' && id === 'workflows' ? <Workflows id={sub} options={options} /> : page === 'films' && id === 'new' ? <NewFilmPage options={options} /> : page === 'films' && id ? <EditorPage key={id} id={id} options={options} /> : page === 'films' ? <FilmsPage options={options} /> : page === 'clients' && id ? <ClientPage key={id} id={id} options={options} /> : page === 'clients' ? <ClientsPage options={options} /> : page === 'solutions' ? <SolutionsPage options={options} /> : page === 'campaigns' && id && id !== 'new' ? <CampaignPage key={id} id={id} options={options} /> : page === 'campaigns' ? <CampaignsPage key={hash} options={options} fresh={id === 'new'} /> : page === 'orders' && id ? <OrderDeskPage key={id} code={id} /> : page === 'orders' ? <OrdersPage /> : page === 'calendar' ? <CalendarPage options={options} /> : page === 'results' ? <ResultsPage /> : page === 'personal' && options.personal ? <PersonalPage /> : page === 'brand' ? <BrandPage options={options} /> : page === 'connect' && !backend.live ? <ConnectPage options={options} /> : page === 'reach' ? <ReachPage /> : page === 'automations' ? <AutomationsPage key={id} id={id} options={options} /> : page === 'cards' && id ? <CardPage key={id.startsWith('new-') ? id : 'one'} id={id} /> : page === 'cards' ? <CardsPage options={options} /> : page === 'playbooks' && id ? <PlaybookPage key={id} id={id} options={options} /> : page === 'playbooks' ? <PlaybooksPage options={options} /> : page === 'shared' ? <SharedPage key={hash} packed={hash.slice(7)} options={options} /> : page === 'help' && backend.live ? <HelpPage key={hash} about={id} /> : page === 'settings' && backend.live ? <SettingsPage /> : backend.live ? <DeskPage options={options} /> : <HomePage options={options} />}</>;
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

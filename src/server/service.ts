@@ -4,16 +4,18 @@ import { story, storyFilm, type Version } from '../core/shop.ts';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { AiError, brandFromSite, explainResults, reviseScene, writeFilm, writePlan } from '../ai/write.ts';
+import { adIdeas, AiError, brandFromSite, explainResults, reviseScene, writeFilm, writePlan } from '../ai/write.ts';
 import { tokenCost } from '../core/cost.ts';
 import { envChoice, languageModel, metered, PROVIDERS, type ModelChoice } from '../ai/provider.ts';
 import { analyse, latest, parseResultsCsv } from '../core/analysis.ts';
 import { checkFilm, score } from '../core/checks.ts';
 import { draftFilm, draftPlan, formatFor } from '../core/draft.ts';
 import { INDUSTRIES } from '../core/industries.ts';
-import { FORMATS } from '../core/formats.ts';
+import { everySize, FORMATS } from '../core/formats.ts';
 import { Brand, Brief, Film, Post, Result, type Saved } from '../core/schema.ts';
-import { checkSite, readSite, type SiteReport } from '../core/sitecheck.ts';
+import { IdeasAsk } from '../core/adideas.ts';
+import { draftFromSite, pictureKey, SiteAdAsk, siteFilm } from '../core/sitead.ts';
+import { checkSite, fetchPicture, readSite, studySite, type SiteReport } from '../core/sitecheck.ts';
 import { STRUCTURES, structure } from '../core/structures.ts';
 import { shotFor } from '../core/filming.ts';
 import { workflow } from '../core/workflows.ts';
@@ -23,7 +25,10 @@ import { Autopilot } from './autopilot.ts';
 import { Hooks } from './hooks.ts';
 import { ShopDesk } from './shop.ts';
 import { Card } from '../core/cards.ts';
+import { reviewCard, reviewFilm, reviewPosts, ReviewsAsk, WORKFLOW as REVIEW } from '../core/reviews.ts';
 import { Play, playbook, playPosts } from '../core/playbooks.ts';
+import { Finder, Spot } from '../core/reach.ts';
+import { Kept, learn, NoteAsk } from '../core/rhythm.ts';
 import type { Store } from './db.ts';
 
 /** What the studio needs from its storage. A server keeps it in a database, the live site in the visitor's browser. */
@@ -35,7 +40,8 @@ export class UserError extends Error { constructor(message: string, readonly sta
 export type Asset = { name: string; type: string; ext: string; size: number };
 export const RenderAsk = z.object({ filmId: z.string(), format: z.string(), look: z.enum(LOOKS).default('3d'), quality: z.enum(['storyboard', 'draft', 'final', '4k']).default('draft'), music: z.boolean().default(true), sound: z.boolean().default(false), voice: VoicePick.default('') });
 export type RenderAsk = z.infer<typeof RenderAsk>;
-export type Render = RenderAsk & { title: string; status: 'waiting' | 'running' | 'done' | 'failed' | 'stopped'; done: number; total: number; note: string; left?: number; tries?: number; files: string[]; created: string; film: Film; brand: Brand };
+export const EveryAsk = RenderAsk.extend({ /** The format on screen. The others are added to it. */ format: z.string().default('') });
+export type Render = RenderAsk & { title: string; status: 'waiting' | 'running' | 'done' | 'failed' | 'stopped'; done: number; total: number; note: string; left?: number; tries?: number; /** Made on the free trial, so it carries our mark. */ marked?: boolean; files: string[]; created: string; film: Film; brand: Brand };
 export type Renderer = { start(ws: string, id: string): void; stop(ws: string, id: string): void; close(): Promise<void>; has3d: boolean };
 type Settings = { provider: string; model: string; key: string };
 
@@ -102,6 +108,28 @@ export class Studio {
     return { by: 'ai' as const, site, brand: Brand.partial().parse({ ...base, name: pick(g.name, 80, base.name), what: pick(g.what, 400, base.what), audience: pick(g.audience, 300), location: pick(g.location, 120), offer: pick(g.offer, 300), action: pick(g.action, 120), industry: INDUSTRIES.some((i) => i.id === g.industry) ? g.industry : 'other', proof: g.facts.slice(0, 12).map((f) => f.slice(0, 240)) }) };
   }
 
+  // An ad from a website
+  /** Reads the page and drafts the ad from its own words. Nothing is saved until the owner has checked it. */
+  async readForAd(ws: string, url: string) {
+    this.limit(ws, 'site', 60, 'You reached the daily limit for website checks.');
+    return draftFromSite(await studySite(url).catch((e) => { throw new UserError(e instanceof Error ? e.message : 'We could not read that site.'); }));
+  }
+  /** Three ads written by AI from what the website says and shows. */
+  async writeSiteAds(ws: string, data: unknown) { return adIdeas(this.ai(ws).ready ? this.model(ws) : null, IdeasAsk.parse(data)); }
+  /** Saves one picture from a website. The same picture is only saved once. */
+  async addSitePicture(ws: string, url: string) {
+    const name = `site-${pictureKey(url)}`, old = this.assets(ws).find((a) => a.name === name); if (old) return old;
+    this.limit(ws, 'site-picture', 300, 'You reached the daily limit for pictures from websites.');
+    const body = await fetchPicture(url).catch((e) => { throw new UserError(e instanceof Error ? e.message : 'We could not load that picture.'); });
+    return this.addAsset(ws, name, body);
+  }
+  makeSiteAd(ws: string, data: unknown) {
+    const ask = SiteAdAsk.parse(data), pics = [...ask.shots.map((s) => s.picture), ask.logo].filter(Boolean); for (const p of pics) this.asset(ws, p);
+    const film = siteFilm(ask), old = this.brand(ws);
+    if (!old || ask.keep) { this.saveBrand(ws, { ...old, name: ask.name, website: ask.website, ...(ask.colors ? { colors: ask.colors } : {}), ...(ask.logo ? { logo: ask.logo } : {}), ...(ask.end ? { action: ask.end.replaceAll('*', '') } : {}) }); }
+    return this.store.put(ws, 'film', randomUUID(), film);
+  }
+
   // Films
   films(ws: string) { return this.store.list<Film>(ws, 'film'); }
   film(ws: string, id: string) { return this.must(this.store.get<Film>(ws, 'film', id), 'film'); }
@@ -129,7 +157,7 @@ export class Studio {
   }
   /** Lets another assistant save a script it wrote itself. */
   saveNewFilm(ws: string, data: unknown) { const f = Film.parse(data); this.validBrief(f.brief); return this.store.put(ws, 'film', randomUUID(), f); }
-  saveFilm(ws: string, id: string, data: unknown, version?: number) { this.film(ws, id); const f = Film.parse(data); this.validBrief(f.brief); return this.store.put(ws, 'film', id, f, version); }
+  saveFilm(ws: string, id: string, data: unknown, version?: number) { const { site } = this.film(ws, id), { site: _, ...rest } = Film.parse(data), f: Film = site ? { ...rest, site } : rest; this.validBrief(f.brief); return this.store.put(ws, 'film', id, f, version); }
   removeFilm(ws: string, id: string) { if (!this.store.remove(ws, 'film', id)) this.must(null, 'film'); }
   async revise(ws: string, id: string, sceneId: string, request: string) {
     const film = this.film(ws, id); this.must(film.scenes.find((s) => s.id === sceneId) ?? null, 'scene');
@@ -154,7 +182,7 @@ export class Studio {
   // Calendar
   posts(ws: string) { const links = this.store.links(ws); return this.store.list<Post>(ws, 'post').sort((a, b) => a.date.localeCompare(b.date)).map((p) => { const l = links.get(p.id); return { ...p, link: l ? `${this.publicUrl}/l/${l.code}` : '', clicks: l?.clicks ?? 0 }; }); }
   savePost(ws: string, data: unknown, id?: string) {
-    const p = Post.parse(data); if (p.filmId) this.film(ws, p.filmId); if (id) this.must(this.store.get(ws, 'post', id), 'post');
+    const p = Post.parse(data); if (p.filmId) this.film(ws, p.filmId); if (p.cardId) this.must(this.store.get(ws, 'card', p.cardId), 'picture'); if (id) this.must(this.store.get(ws, 'post', id), 'post');
     const saved = this.store.put(ws, 'post', id ?? randomUUID(), p); let to = '';
     if (p.destination) { const u = new URL(p.destination); for (const [k, v] of [['utm_source', p.channel], ['utm_medium', 'video'], ['utm_campaign', p.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60)]] as const) if (!u.searchParams.has(k)) u.searchParams.set(k, v); to = u.href; }
     this.store.setLink(ws, saved.id, to); return this.posts(ws).find((x) => x.id === saved.id)!;
@@ -176,7 +204,19 @@ export class Studio {
   // Posts and memes
   cards(ws: string) { return this.store.list<Card>(ws, 'card'); }
   saveCard(ws: string, data: unknown, id?: string) { if (id) this.must(this.store.get(ws, 'card', id), 'post'); return this.store.put(ws, 'card', id ?? randomUUID(), Card.parse(data)); }
-  removeCard(ws: string, id: string) { if (!this.store.remove(ws, 'card', id)) this.must(null, 'post'); }
+  removeCard(ws: string, id: string) { if (!this.store.remove(ws, 'card', id)) this.must(null, 'post'); for (const p of this.store.list<Post>(ws, 'post')) if (p.cardId === id) this.store.put(ws, 'post', p.id, Post.parse({ ...p, cardId: '' })); }
+  /** A video, a picture and planned posts from each real review. Everything is checked before anything is saved, and nothing is published. */
+  makeReviewPosts(ws: string, data: unknown) {
+    const ask = ReviewsAsk.parse(data), brand = this.needBrand(ws), had = new Set(this.films(ws).filter((f) => f.workflow === REVIEW).map((f) => f.brief.notes));
+    const plans = ask.reviews.map((r) => { const film = reviewFilm(r, brand, ask.tone); if (had.has(film.brief.notes)) throw new UserError(`You already made posts from the review by ${r.name}. Look on your calendar.`, 409); had.add(film.brief.notes); return { r, film, card: reviewCard(r, brand, ask.tone) }; });
+    let note = '';
+    const made = plans.map(({ r, film: f, card: c }, i) => {
+      const film = this.store.put(ws, 'film', randomUUID(), f), card = this.saveCard(ws, c), posts = reviewPosts(r, i, ask, brand, film.id, card.id).map((p) => this.savePost(ws, p));
+      if (this.renderer && !note) try { this.render(ws, { filmId: film.id, format: 'reel', look: 'motion', quality: 'final', music: true }); } catch (e) { if (!(e instanceof UserError)) throw e; note = e.message; }
+      return { name: r.name, filmId: film.id, cardId: card.id, posts: posts.length };
+    });
+    return { made, note };
+  }
 
   // Playbooks
   plays(ws: string) { return this.store.list<Play>(ws, 'play').sort((a, b) => b.start.localeCompare(a.start)); }
@@ -186,6 +226,26 @@ export class Studio {
   /** Puts the playbook's posts on the calendar once. Nothing is published. */
   planPlay(ws: string, id: string) { const p = this.play(ws, id); if (p.planned) throw new UserError('These posts are already on your calendar.', 409); const posts = playPosts(p, this.brand(ws)?.website ?? '').map((x) => this.savePost(ws, x)); this.store.put<Play>(ws, 'play', id, { ...p, planned: true }); return { added: posts.length }; }
   removePlay(ws: string, id: string) { if (!this.store.remove(ws, 'play', id)) this.must(null, 'playbook'); }
+
+  // Get seen: posts worth answering. Nothing here sends a reply.
+  reach(ws: string) {
+    const kept = this.store.get<Finder>(ws, 'settings', 'finder'), b = this.brand(ws);
+    return { finder: kept ? Finder.parse(kept) : Finder.parse({ town: (b?.location ?? '').split(',')[0]!.slice(0, 60), link: b?.website ?? '' }), spots: this.store.list<Spot>(ws, 'spot') };
+  }
+  saveFinder(ws: string, data: unknown) { return Finder.parse(this.store.put(ws, 'settings', 'finder', Finder.parse(data))); }
+  saveSpot(ws: string, data: unknown, id?: string) {
+    const s = Spot.parse(data); if (id) this.must(this.store.get(ws, 'spot', id), 'post');
+    if (this.store.list<Spot>(ws, 'spot').some((x) => x.url === s.url && x.id !== id)) throw new UserError('You already saved this post.', 409);
+    return this.store.put(ws, 'spot', id ?? randomUUID(), s);
+  }
+  removeSpot(ws: string, id: string) { if (!this.store.remove(ws, 'spot', id)) this.must(null, 'post'); }
+
+  // Formats: the rhythm of a video, as numbers, and what was said about the clips made with it.
+  formats(ws: string) { return this.store.list<Kept>(ws, 'format'); }
+  saveFormat(ws: string, data: unknown) { if (this.formats(ws).length >= 40) throw new UserError('You have 40 formats. Remove one first.'); return this.store.put<Kept>(ws, 'format', randomUUID(), Kept.parse(data)); }
+  /** One opinion on a clip made with this format. The next clip starts from the changed numbers. */
+  teachFormat(ws: string, id: string, data: unknown) { const k = this.must(this.store.get<Kept>(ws, 'format', id), 'format'); return this.store.put<Kept>(ws, 'format', id, learn(Kept.parse(k), NoteAsk.parse(data))); }
+  removeFormat(ws: string, id: string) { if (!this.store.remove(ws, 'format', id)) this.must(null, 'format'); }
 
   // Results
   results(ws: string) { return this.store.list<Result>(ws, 'result'); }
@@ -226,8 +286,10 @@ export class Studio {
   // Rendering
   rendersFor(ws: string, filmId?: string) { return this.store.list<Render>(ws, 'render').filter((r) => !filmId || r.filmId === filmId).sort((a, b) => b.created.localeCompare(a.created)).map(({ film: _f, brand: _b, ...r }) => r); }
   render(ws: string, data: unknown) { const ask = RenderAsk.parse(data); return this.queue(ws, ask, this.film(ws, ask.filmId), this.needBrand(ws)); }
+  /** The same film in every size: tall, 4:5, square and wide. They are made one after another. */
+  renderEvery(ws: string, data: unknown) { const ask = EveryAsk.parse(data), film = this.film(ws, ask.filmId), brand = this.needBrand(ws); return everySize(ask.format || film.brief.formats[0]!).map((format, n) => this.queue(ws, { ...ask, format }, film, brand, n)); }
   /** Starts a render of any film with any brand. Customer orders use it too, because each one has its own brand. */
-  queue(ws: string, ask: RenderAsk, film: Film, brand: Brand) {
+  queue(ws: string, ask: RenderAsk, film: Film, brand: Brand, /** Its place in a set, so the set is listed in that order. */ nth = 0) {
     if (!this.renderer) throw new UserError('Video rendering is not running on this server.');
     if (!FORMATS.some((f) => f.id === ask.format)) throw new UserError(`There is no format called "${ask.format}".`);
     if (ask.look !== 'motion' && !this.renderer.has3d) throw new UserError('3D needs Blender on this server. Use the motion look, or see the setup guide.');
@@ -235,7 +297,7 @@ export class Studio {
     if (stop >= 0) throw new UserError(`Scene ${stop + 1} needs your photo or video first.`);
     this.limit(ws, 'render', Number(process.env.RENDER_DAILY_LIMIT || 40), 'You reached the daily limit for renders.');
     const id = randomUUID();
-    this.store.put<Render>(ws, 'render', id, { ...ask, title: film.title, status: 'waiting', done: 0, total: film.scenes.length, note: 'Waiting to start', files: [], created: new Date().toISOString(), film: Film.parse(film), brand: Brand.parse(brand) });
+    this.store.put<Render>(ws, 'render', id, { ...ask, title: film.title, status: 'waiting', done: 0, total: film.scenes.length, note: 'Waiting to start', files: [], created: new Date(Date.now() - nth * 1000).toISOString(), film: Film.parse(film), brand: Brand.parse(brand) });
     this.renderer.start(ws, id); return this.rendersFor(ws).find((r) => r.id === id)!;
   }
   renderStatus(ws: string, id: string) { return this.must(this.rendersFor(ws).find((r) => r.id === id) ?? null, 'render'); }

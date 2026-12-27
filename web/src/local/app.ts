@@ -6,6 +6,8 @@ import { type Env, studioRoutes } from '../../../src/server/routes.ts';
 import { type Render, type Renderer, Studio, UserError } from '../../../src/server/service.ts';
 import { type Backend, useBackend } from '../api.ts';
 import { needAccess } from '../trial.ts';
+import { needMark } from './mark.ts';
+import { needAd } from '../ticket.ts';
 import { AiError } from './ai.ts';
 import { settled, files, load, records, trouble } from './files.ts';
 import { dataUrl } from './raster.ts';
@@ -26,9 +28,11 @@ class TabRenderer implements Renderer {
     try {
       // Storyboard pictures stay free. Videos need the trial or a plan.
       if (r.quality !== 'storyboard') needAccess();
+      // A website ad is paid for once, for one website. That holds for its pictures too.
+      if (r.film.site) await needAd(r.film.site);
       this.save(id, { status: 'running', note: 'Starting' });
-      const { makeFilm } = await import('./film.ts'), names = await makeFilm({ ...r, asset: (a) => { const x = this.studio.asset(HOME, a), blob = files.get(x.path); if (!blob) throw new Error('One of your pictures is missing. Add it again.'); return { blob, type: x.type }; } }, (name, body) => files.put(`${dir}/${name}`, body), (done, total, note) => { const t = Date.now(); if (t - last > 500) { last = t; this.save(id, { done, total, note, left: done > 20 ? Math.round(((total - done) * (t - began)) / done / 1000) : undefined }); } }, stop.signal);
-      this.save(id, { status: 'done', done: 1, total: 1, note: 'Ready', left: 0, files: names });
+      const marked = await needMark(r.film), { makeFilm } = await import('./film.ts'), names = await makeFilm({ ...r, marked, asset: (a) => { const x = this.studio.asset(HOME, a), blob = files.get(x.path); if (!blob) throw new Error('One of your pictures is missing. Add it again.'); return { blob, type: x.type }; } }, (name, body) => files.put(`${dir}/${name}`, body), (done, total, note) => { const t = Date.now(); if (t - last > 500) { last = t; this.save(id, { done, total, note, left: done > 20 ? Math.round(((total - done) * (t - began)) / done / 1000) : undefined }); } }, stop.signal);
+      this.save(id, { status: 'done', done: 1, total: 1, note: 'Ready', left: 0, files: names, marked });
     } catch (e) { files.drop(dir); if (!stop.signal.aborted) console.error(e); this.save(id, stop.signal.aborted ? { status: 'stopped', note: 'Stopped' } : { status: 'failed', note: e instanceof Error && e.message ? e.message : 'This video could not be made in this browser.' }); }
     finally { this.now = null; void this.next(); }
   }
@@ -52,6 +56,7 @@ export async function startStudio(take = false): Promise<boolean> {
   app.onError((e, c) => { const [error, status] = problem(e); if (status === 500) console.error(e); return c.json({ error }, status); });
   app.use(async (c, next) => { c.set('ws', HOME); await next(); });
   app.post('/assets', async (c) => { const body = new Uint8Array(await c.req.arrayBuffer()); if (body.length > 300_000_000) throw new UserError('Files can be up to 300 MB.'); return c.json(studio.addAsset(HOME, c.req.query('name') ?? 'file', body)); });
+  app.use('/site/ad', async (c, next) => { const { website } = (await c.req.raw.clone().json().catch(() => ({}))) as { website?: string }; await needAd(String(website ?? '')).catch((e: Error) => { throw new UserError(e.message); }); await next(); });
   studioRoutes(app, studio, (c: Context) => c.body(null, 204), location.origin); app.notFound((c) => c.json({ error: 'There is nothing here.' }, 404));
   addEventListener('beforeunload', (e) => { if (renderer.busy) e.preventDefault(); });
   const made = new Map<string, [text: string, url: string]>(), page = (key: string, text: string, type: string) => { const old = made.get(key); if (old?.[0] === text) return old[1]; if (old) URL.revokeObjectURL(old[1]); const url = URL.createObjectURL(new Blob([text], { type })); made.set(key, [text, url]); return url; };

@@ -94,20 +94,26 @@ export const Film = z.object({
   style: z.enum(STYLE_IDS).default('studio'),
   /** Keep the brand's colors inside a style. */
   ownColors: z.boolean().default(false),
+  /** The color of the key words, when it is not the brand's or the style's. */
+  accent: z.union([z.literal(''), hex]).default(''),
   /** The voice this film starts with: a made voice, `own:` and the id of a recording, or none. */
   narrator: z.string().max(90).default(''),
-  scenes: z.array(Scene).min(1).max(24),
+  /** Clips with quick captions have the most. */ scenes: z.array(Scene).min(1).max(60),
   hooks: z.array(line(140)).max(8).default([]),
   caption: line(2200).default(''),
   hashtags: z.array(line(40)).max(15).default([]),
   status: z.enum(['draft', 'ready', 'published']).default('draft'),
   /** The scene-by-scene workflow this film came from, so its parts keep that order. */
   workflow: line(40).default(''),
+  /** The website this ad was bought for. Set when it is made, and it cannot be changed after. */
+  site: line(253).optional(),
 });
 export type Film = z.infer<typeof Film>;
 
 export const Post = z.object({
   filmId: z.string().default(''),
+  /** The picture to post, when it is not a film. */
+  cardId: z.string().default(''),
   title: line(160).min(1),
   channel: z.enum(['x', 'instagram', 'tiktok', 'youtube', 'facebook', 'linkedin', 'google', 'website', 'email', 'whatsapp', 'in-store']),
   date: z.iso.date(),
