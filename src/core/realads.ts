@@ -86,7 +86,6 @@ export const scriptOf = (ad: Ad, id: string) => ad.scripts.find((s) => s.id === 
 /** The type a real footage ad can wear. */
 export const LETTERING: { id: StyleId; name: string }[] = [{ id: 'cinema', name: 'Film serif' }, { id: 'cinema-clean', name: 'Clean' }, { id: 'cinema-poster', name: 'Poster' }, { id: 'captions', name: 'Social captions' }];
 
-const NOTE = 'Dramatization';
 /** The captions with this business in them. */
 export const linesFor = (s: Script, brand: Pick<Brand, 'name'>): Line[] => s.lines.map((x) => ({ ...x, text: x.text.replace('{name}', brand.name) }));
 const spoken = (text: string) => { const t = text.replaceAll('*', '').trim(); return !t ? PAUSE : /[.!?]$/.test(t) ? t : `${t}.`; };
@@ -109,7 +108,6 @@ export function realAd(ask: { ad: string; script: string; lines: Line[]; end: Li
   return Film.parse({
     title: `${brand.name}: ${ad.name}`.slice(0, 120), style: ask.style, ownColors: true, workflow: 'real-footage', narrator: ask.narrator ?? '',
     brief: Brief.parse({ structure: s.tale, formats: ['reel'], seconds: Math.round(ad.shots.reduce((n, x) => n + x.seconds, END_SECONDS + (ask.product ? 4 : 0))) }),
-    // The people in the clips are actors, so the last card says so.
-    scenes: [...scenes.slice(0, turn + 1), ...shown, ...scenes.slice(turn + 1), { id: 'real-end', role: 'Ending', headline: ask.end.text, sub: [ask.end.small.trim(), NOTE].filter(Boolean).join('. '), voice: ask.say?.[ad.shots.length] || PAUSE, visual: 'words', seconds: END_SECONDS, tone: 'dark' }],
+    scenes: [...scenes.slice(0, turn + 1), ...shown, ...scenes.slice(turn + 1), { id: 'real-end', role: 'Ending', headline: ask.end.text, sub: ask.end.small.trim(), voice: ask.say?.[ad.shots.length] || PAUSE, visual: 'words', seconds: END_SECONDS, tone: 'dark' }],
   });
 }

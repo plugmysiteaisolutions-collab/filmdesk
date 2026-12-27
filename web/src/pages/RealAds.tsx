@@ -61,7 +61,7 @@ function Maker({ brand, ready }: { brand: Brand; ready: boolean }) {
           <div className="acts"><label className="btn plain">{busy === 'product' ? 'Adding it' : product ? 'Change the picture or video' : 'Add a picture or video'}<input type="file" className="hide" aria-label="Add your product" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void show(f); }} /></label>{product && <Button onClick={() => { setProduct(undefined); setAt(0); }}>Leave it out</Button>}</div></fieldset>
         <Problem>{error}</Problem>
         {ready ? <Button kind="main" type="submit" busy={!!busy}>{busy === 'make' ? 'Adding the clips' : 'Make this ad'}</Button> : <p className="note">Set up your business first, so the ad carries your name and colors. <a href="#brand">Set it up</a></p>}
-        <p className="dim">Next you can swap any shot for your own video, change the timing and download it. The people in these clips are actors, so the last card says “Dramatization”. Do not present them as your customers. Clips from <a href="https://coverr.co/license" target="_blank" rel="noreferrer">Coverr</a>, for use inside your ad only.</p>
+        <p className="dim">Next you can swap any shot for your own video, change the timing and download it. The people in these clips are actors. Do not present them as your customers. Clips from <a href="https://coverr.co/license" target="_blank" rel="noreferrer">Coverr</a>, for use inside your ad only.</p>
       </form>
     </div>
   </Page>;

@@ -22,7 +22,7 @@ describe('Real footage ads', () => {
     const film = realAd({ ad: 'home', script: 'own', lines: SHOTS.map((_, i) => ({ text: `Line ${i}`, small: '' })), end: { text: 'Come by', small: 'Oakline Repairs' }, style: 'cinema', clips }, brand);
     expect(film.scenes.map((s) => s.headline)).toEqual([...SHOTS.map((_, i) => `Line ${i}`), 'Come by']); expect(film.scenes.slice(0, -1).map((s) => s.assets[0])).toEqual(SHOTS.map((s) => `id-${s.id}`));
   });
-  it('says on the last card that the people are actors', () => { for (const a of ADS) for (const s of a.scripts) expect(ad(s, 'cinema', a.id).scenes.at(-1)!.sub).toContain('Dramatization'); });
+  it('puts only their own words on the last card', () => { for (const a of ADS) for (const s of a.scripts) expect(ad(s, 'cinema', a.id).scenes.at(-1)!.sub).toBe(endLine(s, brand).small); });
   it('keeps the captions low, and draws no shade over a shot without words', () => {
     const film = ad(SCRIPTS[0]!), look = styled(brand, film), f = format('reel'), src = () => 'x';
     expect(sceneHtml(film.scenes[0]!, look, f, src)).toContain(`top:${f.h * 0.56}px`); expect(sceneHtml({ ...film.scenes[0]!, headline: '', sub: '' }, look, f, src)).not.toContain('linear-gradient(transparent');
