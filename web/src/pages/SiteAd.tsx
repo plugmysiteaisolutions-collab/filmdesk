@@ -6,12 +6,12 @@ import { presetOf } from '../../../src/core/presets.ts';
 import { Brand as Shape } from '../../../src/core/schema.ts';
 import { MOST, type SiteAdAsk, type SiteDraft, siteFilm, star, WEAR } from '../../../src/core/sitead.ts';
 import { style as styleOf, styled } from '../../../src/core/styles.ts';
-import { type Asset, type Brand, call, type Film, file, go, type Saved, useAction, useData } from '../api.ts';
+import { type Asset, backend, type Brand, call, type Film, file, go, type Saved, useAction, useData } from '../api.ts';
 import { NicheLooks } from '../Niche.tsx';
 import { readable } from '../photo.ts';
 import { Player } from '../Preview.tsx';
-import { covered, keepTicket, spent, ticketFor } from '../ticket.ts';
-import { adBought, offer as prices, proof } from '../trial.ts';
+import { AD_DAYS, adGate, covered, type Gate, keepTicket, spent, ticketFor } from '../ticket.ts';
+import { adBought, offer as prices } from '../trial.ts';
 import { Button, Field, Page, Pick, Problem, Waiting } from '../ui.tsx';
 
 type Pic = { asset: Saved<Asset>; /** Where on the website it was. */ url?: string; /** A screenshot, shown whole. */ wide: boolean; /** Wider than it is tall. */ flat?: boolean; alt: string; /** What the page calls this picture. */ near?: string; /** Has nothing behind it, so it is not picked for you. */ cut?: boolean };
@@ -84,8 +84,8 @@ function Maker({ work, saved, onBack, drop }: { work: Work; saved: Brand | null;
   const [offer, setOffer] = useState(() => { const o = work.offers.find((x) => /\bfree\b|% off/i.test(x)); return o ? star(o) : ''; }), [end, setEnd] = useState(work.ends[0]!), [logo, setLogo] = useState(work.logo), [main, setMain] = useState(work.colors[0] ?? '#15181c'), [accent, setAccent] = useState(work.colors[1] ?? work.colors[0] ?? '#ffcf33');
   const [style, setStyle] = useState<'depth' | 'flat'>('depth'), [ok, setOk] = useState(false), [keep, setKeep] = useState(false), [at, setAt] = useState(0), [wish, setWish] = useState(''), { busy, error, run } = useAction();
   // On our own site each payment makes one website's ad. A studio on the owner's computer sells nothing.
-  const [sale, setSale] = useState<{ price: string; url: string } | null>(), [free, setFree] = useState(false), [paid, setPaid] = useState(() => covered(work.website)), [code, setCode] = useState(''), locked = !!sale && !paid && !free;
-  useEffect(() => { void prices().then(async (o) => { setSale(o.ad ?? null); if (!o.ad || !proof().pass) return; const me = (await fetch('/api/research', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...proof(), action: 'status' }) }).then((r) => r.json()).catch(() => null)) as { admin?: boolean } | null; setFree(!!me?.admin); }); }, []);
+  const [sale, setSale] = useState<{ price: string; url: string } | null>(), [gate, setGate] = useState<Gate>(() => (!backend.live || covered(work.website) ? 'open' : 'unknown')), [code, setCode] = useState(''), locked = gate !== 'open';
+  useEffect(() => { if (!backend.live) return; void prices().then((o) => setSale(o.ad ?? null)); void adGate(work.website).then(setGate); }, []);
   // A saved business keeps its own look until someone asks to replace it.
   const own = !saved || keep, brand = useMemo(() => { const base = Shape.parse(own ? { ...(saved ?? {}), name: name.trim() || 'Your business', logo } : saved); return own ? { ...base, colors: { ...base.colors, primary: main, accent } } : base; }, [saved, own, name, logo, main, accent]);
   const ask: SiteAdAsk = { name: name.trim() || 'Your business', website: work.website, shots: shots.map(({ key: _, voice, ...s }) => ({ ...s, points: s.points.filter(Boolean), ...(voice === undefined ? {} : { voice }) })), offer, end, look: style, skin, niche, style: wear, accent: tint, logo: own ? logo : '', ending: own && logo && work.darkLogo ? 'light' : 'dark', ...(own ? { colors: brand.colors } : {}), keep, confirmed: true };
@@ -98,7 +98,7 @@ function Maker({ work, saved, onBack, drop }: { work: Work; saved: Brand | null;
   const add = (files: File[]) => run('add', async () => { for (const f of files.slice(0, 8)) { const r = await readable(f), asset = await call<Saved<Asset>>(`/assets?name=${encodeURIComponent(r.name)}`, 'POST', r as Blob), l = await look(asset.id), p: Pic = { asset, wide: false, flat: l.w / l.h > 1.05, alt: '' }; setPics((x) => [...x, p]); setAdded((x) => [...x, asset.id]); setShots((x) => (x.length < MOST ? [...x, shot(withPic(p))] : x)); } });
   const write = () => run('write', async () => {
     const list = pics.slice(0, 8), images = await Promise.all(list.map((p) => small(p.asset.id).catch(() => ''))), d = await call<AdPlan>('/site/ideas', 'POST', { name: name.trim() || work.name, website: work.website, words: work.words.slice(0, 26_000), wish, pictures: list.map((p, i) => ({ about: (p.near || p.alt).slice(0, 160), image: images[i] })) });
-    if (ticketFor(work.website)) adBought(); spent(work.website); setPaid(true); sent.current = list; setPlan(d); pick(0, d.ideas, (n) => list[n]); scrollTo({ top: 0, behavior: 'smooth' });
+    const end = spent(work.website); if (end) adBought(end); setGate('open'); sent.current = list; setPlan(d); pick(0, d.ideas, (n) => list[n]); scrollTo({ top: 0, behavior: 'smooth' });
   });
   const make = () => run('make', async () => { if (locked) throw new Error('Get this ad first, then make it.'); const f = await call<Saved<Film>>('/site/ad', 'POST', { ...ask, name: name.trim(), confirmed: ok }), used = new Set([logo, ...shots.map((s) => s.picture)]); await drop(added.filter((id) => !used.has(id) || (id === logo && !own))); go(`films/${f.id}`); });
   /** Words found on the page, one tap away. The stars go in by themselves. */
@@ -106,12 +106,12 @@ function Maker({ work, saved, onBack, drop }: { work: Work; saved: Brand | null;
   const now = Math.min(at, shots.length - 1), r = plan?.reading, facts: [string, string[]][] = r ? [['What it sells', [r.sells]], ['Who buys it', [r.who]], ['Their problem', [r.problem]], ['What they get', [r.promise]], ['How it talks', [r.tone]], ['What it can prove', r.proof], ['Would make it stronger', r.missing]] : [['Says it does', [work.openings.find((o) => !o.startsWith('Meet ')) ?? '']], ['Can prove', work.proof.slice(0, 4)], ['Customers say', work.quotes.slice(0, 1).map((q) => `“${q.text}”`)], ['Offers', work.offers.slice(0, 3)], ['Asks people to', work.ends.slice(0, 1)]], shown = facts.map(([k, v]) => [k, v.filter(Boolean)] as const).filter(([, v]) => v.length);
   const lines = [...work.lines.slice(0, 7)];
   return <Page title={`An ad for ${name.trim() || 'your business'}`} lead={plan ? 'Three different ads, written from your own website. Pick one, change anything, then make it.' : 'A first draft from the words and pictures on your website.'} action={<Button onClick={onBack}>Use another website</Button>}>
-    <div className="editor real site">
+    <div className={`editor real site${locked ? ' unpaid' : ''}`}>
       <section className="left">{film ? <Player key={`${chosen}-${shots.length}-${plan ? 1 : 0}`} film={film} brand={styled(brand, film)} format={format('reel')} assets={pics.map((p) => p.asset)} scene={Math.min(at, film.scenes.length - 1)} onScene={setAt} /> : <p className="note">Pick a picture to see your ad.</p>}</section>
       <form className="right" onSubmit={(e) => { e.preventDefault(); void make(); }}>
         {shown.length > 0 && <section className="reading"><h2>{r ? 'How we read your business' : 'What we found on your website'}</h2><dl>{shown.map(([k, v]) => <div key={k}><dt>{k}</dt>{v.map((x) => <dd key={x}>{x}</dd>)}</div>)}</dl></section>}
         {!plan && <section className="think"><h2>Have AI write it properly</h2><p>It reads up to four pages of your website, looks at your pictures, works out who buys from you and why, then writes three different ads with a voiceover for each.</p>
-          {locked ? <><p><b>{sale.price}, once.</b> One payment covers this website: three ads to choose from, your changes, and the finished video in every size.</p>
+          {locked && !sale ? <p>{sale === undefined ? 'Checking the price.' : 'We could not check the price. Reload the page to try again.'}</p> : locked && sale ? <><p><b>{sale.price}, once.</b> One payment covers this website for {AD_DAYS} days: three ads to choose from, your changes, and the finished video in every size.</p>
             <div className="acts">{sale.url && <a className="btn main" href={sale.url}>Get my ad for {sale.price}</a>}</div>
             <div className="inline"><Field label={sale.url ? 'Already paid?' : 'Your code'} hint={sale.url ? 'Paste the code we sent you.' : 'Ask us for one below.'}><input value={code} maxLength={260} placeholder="AD-" autoComplete="off" spellCheck={false} onChange={(e) => setCode(e.target.value)} /></Field><Button busy={busy === 'write'} disabled={!!busy || !code.trim()} onClick={() => { keepTicket(code); void write(); }}>Use it</Button></div>{!sale.url && <p><a href="/#contact">Ask us for this ad</a></p>}</>
             : <><Field label="Anything it should know?" hint="Optional. For example, push the free trial."><input value={wish} maxLength={300} onChange={(e) => setWish(e.target.value)} /></Field><div className="acts"><Button kind="main" busy={busy === 'write'} disabled={!!busy} onClick={() => void write()}>{busy === 'write' ? 'Reading and writing, about a minute' : 'Write three ads'}</Button></div></>}
@@ -142,7 +142,7 @@ function Maker({ work, saved, onBack, drop }: { work: Work; saved: Brand | null;
         <label className="check"><input type="checkbox" required checked={ok} onChange={(e) => setOk(e.target.checked)} /> I may use these pictures, and the words are true today.</label>
         {(plan || error) && <Problem>{error}</Problem>}
         <Button kind="main" type="submit" busy={!!busy} disabled={!film || locked}>{busy === 'make' ? 'Making it' : 'Make this ad'}</Button>
-        <p className="dim">{locked ? `Making the video is part of the ${sale.price} ad.` : 'Next you can add the voice, change the timing and download it.'}</p>
+        <p className="dim">{locked ? (sale ? `Making the video is part of the ${sale.price} ad. The preview loses its mark once it is yours.` : 'Making the video is part of the paid ad.') : 'Next you can add the voice, change the timing and download it.'}</p>
       </form>
     </div>
   </Page>;

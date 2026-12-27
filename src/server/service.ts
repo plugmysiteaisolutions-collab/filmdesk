@@ -156,7 +156,7 @@ export class Studio {
   }
   /** Lets another assistant save a script it wrote itself. */
   saveNewFilm(ws: string, data: unknown) { const f = Film.parse(data); this.validBrief(f.brief); return this.store.put(ws, 'film', randomUUID(), f); }
-  saveFilm(ws: string, id: string, data: unknown, version?: number) { this.film(ws, id); const f = Film.parse(data); this.validBrief(f.brief); return this.store.put(ws, 'film', id, f, version); }
+  saveFilm(ws: string, id: string, data: unknown, version?: number) { const { site } = this.film(ws, id), { site: _, ...rest } = Film.parse(data), f: Film = site ? { ...rest, site } : rest; this.validBrief(f.brief); return this.store.put(ws, 'film', id, f, version); }
   removeFilm(ws: string, id: string) { if (!this.store.remove(ws, 'film', id)) this.must(null, 'film'); }
   async revise(ws: string, id: string, sceneId: string, request: string) {
     const film = this.film(ws, id); this.must(film.scenes.find((s) => s.id === sceneId) ?? null, 'scene');

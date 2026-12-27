@@ -20,8 +20,8 @@ export function access(): Access {
 }
 /** What this browser can show the server to prove who it is. */
 export const proof = () => { const k = read(); return { pass: k.pass ?? '', code: k.code ?? '' }; };
-/** Called when a payment for one website ad was used. */
-export const adBought = (days = 14) => { write({ ...read(), ad: Date.now() + days * 864e5 }); dispatchEvent(new Event('access')); };
+/** Called when a payment for one website ad was used. The studio stays open until then. */
+export const adBought = (until: number) => { write({ ...read(), ad: Math.max(read().ad ?? 0, until) }); dispatchEvent(new Event('access')); };
 /** Stops anything that needs a plan. */
 export function needAccess() { if (!access().open) throw new Error(TRIAL_OVER); }
 

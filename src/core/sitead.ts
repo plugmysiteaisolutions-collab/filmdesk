@@ -115,6 +115,6 @@ export function siteFilm(data: SiteAdAsk): Film {
     { id: 'site-end', role: 'Ending', headline: a.end || a.name, sub: a.end ? site : '', voice: spoken(a.end || a.name), visual: 'words', items: [layItem('away', a.skin), insertItem('end')], seconds: time(`${a.end} ${a.name}`, a.end, 3.5), tone: a.ending },
   ].map((s, i) => (i || !music ? s : { ...s, items: [...s.items, `music: ${music}`] }));
   const facts = a.shots.map((s) => [s.text, s.big, s.points.join('. '), s.voice ?? ''].join(' ')).join('\n').replaceAll('*', '').slice(0, 1000);
-  return Film.parse({ title: `${a.name}: from the website`.slice(0, 120), style: wear ?? 'cinema-clean', accent: a.accent, ownColors: true, workflow: WORKFLOW, scenes, brief: Brief.parse({ structure: 'local-intro', formats: ['reel'], seconds: Math.max(6, Math.min(180, Math.round(scenes.reduce((n, s) => n + s.seconds, 0)))), offer: a.offer.replaceAll('*', ''), /** The owner said these are true. */ notes: facts }),
+  return Film.parse({ title: `${a.name}: from the website`.slice(0, 120), style: wear ?? 'cinema-clean', accent: a.accent, ownColors: true, workflow: WORKFLOW, site, scenes, brief: Brief.parse({ structure: 'local-intro', formats: ['reel'], seconds: Math.max(6, Math.min(180, Math.round(scenes.reduce((n, s) => n + s.seconds, 0)))), offer: a.offer.replaceAll('*', ''), /** The owner said these are true. */ notes: facts }),
     caption: [a.shots[0]!.text, a.offer, `${a.end || a.name}: ${site}`].map((x) => x.replaceAll('*', '').trim()).filter(Boolean).join('\n\n') });
 }

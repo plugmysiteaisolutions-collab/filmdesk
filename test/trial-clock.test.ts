@@ -14,5 +14,5 @@ test('buying one ad keeps the studio open for two weeks after the trial, without
   Object.assign(globalThis, { localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) }, dispatchEvent: () => true });
   const { access, adBought, needAccess } = await import('../web/src/trial.ts');
   expect(access().open).toBe(false); expect(needAccess).toThrow();
-  adBought(); expect(access()).toMatchObject({ open: true, paid: false, left: 14 }); expect(needAccess).not.toThrow();
+  adBought(Date.now() + 14 * 864e5); expect(access()).toMatchObject({ open: true, paid: false, left: 14 }); expect(needAccess).not.toThrow();
 });
