@@ -1,4 +1,4 @@
-# Filmdesk
+# GetFilmdesk
 
 Marketing films for businesses. Customers build and order their own launch film at `/make`. **Plug Studio**, the private side in the same app, is where you write, check, render and sell.
 
