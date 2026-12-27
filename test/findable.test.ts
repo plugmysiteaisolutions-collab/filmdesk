@@ -1,9 +1,11 @@
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { LANDINGS, landingPages } from '../scripts/landing.ts';
 import { extraPages, head } from '../scripts/pages.ts';
+import { guideHtml, GUIDES } from '../scripts/guides.ts';
+import { existsSync } from 'node:fs';
+import { GUIDE_LINKS, TRADE_LINKS } from '../src/core/guides.ts';
 import { FAQ } from '../src/core/faq.ts';
 
 test('search engines and assistants get the answers, the map of pages and permission to read', () => {
@@ -13,11 +15,13 @@ test('search engines and assistants get the answers, the map of pages and permis
   expect(readFileSync(join(dir, 'robots.txt'), 'utf8')).toContain('Allow: /');
 });
 
-test('every page people search for can be read whole, and only useful pages are on the map', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'pages-')); extraPages(dir); landingPages(dir); const map = readFileSync(join(dir, 'sitemap.xml'), 'utf8'); expect(map).not.toMatch(/privacy|terms/);
-  for (const l of LANDINGS) {
-    const html = readFileSync(join(dir, `${l.path}.html`), 'utf8'); expect(l.title.length, l.path).toBeLessThanOrEqual(60); expect(l.description.length, l.path).toBeLessThanOrEqual(160); expect(map).toContain(`/${l.path}<`);
-    expect(html).toContain(`<link rel="canonical" href="https://getfilmdesk.com/${l.path}">`); expect(html).not.toContain('noindex'); expect(html.match(/<h1>/g)).toHaveLength(1);
-    for (const m of html.matchAll(/(?:src|poster)="(\/films[^"]+)"/g)) expect(existsSync(join(import.meta.dirname, '../web/public', m[1]!)), m[1]).toBe(true);
+test('every page for search engines is linked, has its own words, and points at files that exist', () => {
+  const paths = GUIDES.map((g) => g.path), real = new Set(['/', '/studio', '/privacy', '/terms', ...paths]); expect([...GUIDE_LINKS, ...TRADE_LINKS].map(([p]) => p).sort()).toEqual([...paths].sort());
+  for (const k of ['title', 'about', 'h1', 'lead'] as const) expect(new Set(GUIDES.map((g) => g[k])).size, k).toBe(GUIDES.length);
+  for (const g of GUIDES) {
+    const html = guideHtml(g); expect(html).toContain(`<link rel="canonical" href="https://getfilmdesk.com${g.path}">`); expect(html).not.toContain('noindex'); const words = html.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').split(/\s+/).length; expect(words, g.path).toBeGreaterThan(300); expect(html.match(/<h1/g)).toHaveLength(1); expect(html).not.toMatch(/undefined|NaN/); expect(`${g.title} | Filmdesk`.length, g.title).toBeLessThanOrEqual(65); expect(g.about.length, g.path).toBeLessThanOrEqual(160);
+    for (const [, d] of html.matchAll(/ld\+json">([\s\S]*?)<\/script>/g)) expect(() => JSON.parse(d!)).not.toThrow();
+    for (const [, to] of html.matchAll(/(?:href|src|poster)="(\/[^"]*)"/g)) expect(/\.\w+$/.test(to!) ? existsSync(join(import.meta.dirname, '../web/public', to!)) : real.has(to!.split('#')[0]!), `${g.path} -> ${to}`).toBe(true);
   }
+  const dir = mkdtempSync(join(tmpdir(), 'map-')); extraPages(dir, GUIDES); const map = readFileSync(join(dir, 'sitemap.xml'), 'utf8'); expect(map).not.toMatch(/privacy|terms/); for (const p of ['/', '/studio', ...paths]) expect(map).toContain(`<loc>https://getfilmdesk.com${p}</loc>`);
 });

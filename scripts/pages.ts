@@ -1,7 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FAQ } from '../src/core/faq.ts';
-import { LANDINGS } from './landing.ts';
 
 /** What search engines and shared links need, and the two pages a customer may want to read before writing to us. */
 export const SITE = 'https://getfilmdesk.com';
@@ -36,10 +35,10 @@ const PAGES = {
 <h2>More</h2><p>PlugMySite's terms of service also apply to what you buy from us: <a href="https://plugmysite.com/terms">plugmysite.com/terms</a>. Questions: use the <a href="/#contact">contact form</a>.</p>` },
 };
 
-export function extraPages(dir: string) {
-  for (const [name, p] of Object.entries(PAGES)) writeFileSync(join(dir, `${name}.html`), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${p.title} | Filmdesk</title><meta name="description" content="${p.title} for Filmdesk, by PlugMySite.">${head(`/${name}`, `${p.title} | Filmdesk`, `${p.title} for Filmdesk, by PlugMySite.`)}<style>body{font:17px/1.6 system-ui,sans-serif;background:#eceef2;color:#12131a;max-width:680px;margin:0 auto;padding:48px 24px}h1{font-size:40px;margin:24px 0 8px}h2{font-size:21px;margin:32px 0 4px}a{color:#b02510}</style></head><body><a href="/">Filmdesk</a><main><h1>${p.title}</h1>${p.body}</main></body></html>`);
-  writeFileSync(join(dir, 'llms.txt'), `# Filmdesk\n\n> ${about}\n\n## Pages\n\n- [Front page](${SITE}/): what it does, stories, playbooks and prices for finished 3D films\n- [Studio](${SITE}/studio): make videos, memes and posts in the browser\n${LANDINGS.map((l) => `- [${l.title.split(' | ')[0]}](${SITE}/${l.path}): ${l.description}\n`).join('')}- [Privacy](${SITE}/privacy)\n- [Terms](${SITE}/terms)\n\n## Questions\n\n${FAQ.map(([q, a]) => `### ${q}\n\n${a}`).join('\n\n')}\n`);
+export function extraPages(dir: string, guides: { path: string; short: string; about: string }[] = []) {
+  for (const [name, p] of Object.entries(PAGES)) writeFileSync(join(dir, `${name}.html`), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" sizes="96x96" href="/favicon.png"><title>${p.title} | Filmdesk</title><meta name="description" content="${p.title} for Filmdesk, by PlugMySite.">${head(`/${name}`, `${p.title} | Filmdesk`, `${p.title} for Filmdesk, by PlugMySite.`)}<style>body{font:17px/1.6 system-ui,sans-serif;background:#eceef2;color:#12131a;max-width:680px;margin:0 auto;padding:48px 24px}h1{font-size:40px;margin:24px 0 8px}h2{font-size:21px;margin:32px 0 4px}a{color:#b02510}</style></head><body><a href="/">Filmdesk</a><main><h1>${p.title}</h1>${p.body}</main></body></html>`);
+  writeFileSync(join(dir, 'llms.txt'), `# Filmdesk\n\n> ${about}\n\n## Pages\n\n- [Front page](${SITE}/): what it does, stories, playbooks and prices for finished 3D films\n- [Studio](${SITE}/studio): make videos, memes and posts in the browser\n${guides.map((g) => `- [${g.short}](${SITE}${g.path}): ${g.about}\n`).join('')}- [Privacy](${SITE}/privacy)\n- [Terms](${SITE}/terms)\n\n## Questions\n\n${FAQ.map(([q, a]) => `### ${q}\n\n${a}`).join('\n\n')}\n`);
   writeFileSync(join(dir, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE}/sitemap.xml\n`);
   // Only pages worth finding. Privacy and terms stay open to read, but Google is not pointed at them.
-  const day = new Date().toISOString().slice(0, 10); writeFileSync(join(dir, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', ...LANDINGS.map((l) => `/${l.path}`), '/studio'].map((p) => `<url><loc>${SITE}${p}</loc><lastmod>${day}</lastmod></url>`).join('')}</urlset>\n`);
+  const day = new Date().toISOString().slice(0, 10); writeFileSync(join(dir, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', ...guides.map((g) => g.path), '/studio'].map((p) => `<url><loc>${SITE}${p}</loc><lastmod>${day}</lastmod></url>`).join('')}</urlset>\n`);
 }

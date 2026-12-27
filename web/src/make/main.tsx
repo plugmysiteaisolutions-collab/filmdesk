@@ -3,6 +3,7 @@ import '@fontsource-variable/archivo/wdth.css'; import '@fontsource-variable/gei
 import './make.css';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { GUIDE_LINKS } from '../../../src/core/guides.ts';
 import { StageStyles } from '../Preview.tsx';
 import { type Info, InfoContext, LIVE, SHOWING, site } from './api.ts';
 import { BuildPage, FrontPage, SentPage } from './Front.tsx';
@@ -21,6 +22,6 @@ function App() {
   return <InfoContext value={info}><StageStyles /><a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.querySelector<HTMLElement>('main')?.focus(); }}>Skip to content</a>
     <header className="top"><a className="brand" href="#"><i aria-hidden="true" />{info.name}</a><nav aria-label="Main">{LIVE && <><a href="#ads">Ads</a><a href="#yours">Your video</a><a href="#memes">Memes</a><a href="#playbooks">Playbooks</a></>}<a href="#examples">{LIVE ? '3D films' : 'Examples'}</a><a href="#prices">Prices</a>{LIVE && <a href="#contact">Contact</a>}</nav>{LIVE ? <a className="btn main" href="/studio">Open the studio</a> : page !== 'create' && page !== 'change' && <a className="btn main" href="#create">Make yours</a>}</header>
     {page === 'create' ? <CreatePage key={hash} from={id} /> : page === 'change' ? <ChangePage key={id} code={id} /> : page === 'member' ? <MemberPage key={id} code={id} /> : page === 'order' ? <OrderPage key={id} code={id} /> : page === 'build' ? <BuildPage key={id} packed={id} /> : page === 'sent' && LIVE ? <SentPage code={id} /> : LIVE ? <FrontPage /> : <HomePage />}
-    <footer><span>{info.name}</span>{SHOWING && <span>This is a copy for looking around. It does not send or keep orders.</span>}{LIVE && <><a href="/website-to-video-ad">Website to video ad</a><a href="/long-video-to-clips">Long video to clips</a><a href="/video-ad-templates">Video ad templates</a><a href="/startup-launch-video">Startup launch video</a><a href="/desk">Research (paid)</a><span>Made by <a href="https://plugmysite.com">PlugMySite</a></span><a href="/privacy">Privacy</a><a href="/terms">Terms</a></>}{info.email && <a href={`mailto:${info.email}`}>{info.email}</a>}</footer></InfoContext>;
+    <footer><span>{info.name}</span>{SHOWING && <span>This is a copy for looking around. It does not send or keep orders.</span>}{LIVE && <><a href="/desk">Research (paid)</a><span>Made by <a href="https://plugmysite.com">PlugMySite</a></span>{GUIDE_LINKS.map(([to, name]) => <a key={to} href={to}>{name}</a>)}<a href="/privacy">Privacy</a><a href="/terms">Terms</a></>}{info.email && <a href={`mailto:${info.email}`}>{info.email}</a>}</footer></InfoContext>;
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
