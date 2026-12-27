@@ -1,0 +1,73 @@
+import { type CSSProperties, type FormEvent, useMemo, useState } from 'react';
+import { FAQ } from '../../../src/core/faq.ts';
+import { TRADE_LINKS } from '../../../src/core/guides.ts';
+import { PLAYBOOKS } from '../../../src/core/playbooks.ts';
+import { Make, makeBrand, THEMES } from '../../../src/core/shop.ts';
+import { templateOf } from '../../../src/core/talk.ts';
+import { CutDemo, OPENING, Quiet, RealAd } from '../Filmed.tsx';
+import { DESIGN_ADS, GROUPS, NICHE_ADS } from '../Graphic.tsx';
+import { useInfo } from './api.ts';
+import { cost } from './Budget.tsx';
+import { startFrom } from './draft.ts';
+import './landing.css';
+
+/** The front page, as drawn in Figma: nine sections, and each one has a single job. Everything else has its own page in Front.tsx. */
+const file = (ad: string) => `/films/light/${ad.startsWith('design-') ? 'design' : 'niche'}/${ad.slice(ad.indexOf('-') + 1)}`;
+const Tile = ({ ad }: { ad: string }) => <Quiet src={`${file(ad)}.mp4`} poster={`${file(ad)}.webp`} />;
+const ROW = ['for-garden', 'for-podcast', 'for-software', '', 'for-shop', 'for-coach', 'for-travel'], WIDE = [196, 212, 228, 280, 228, 212, 196];
+const BEST = ['for-security', 'design-grid-paper', 'for-food', 'design-yellow-tape', 'for-clinic', 'design-big-numbers', 'for-trades', 'design-orange-serif'];
+const EVERY = [...NICHE_ADS.map((a) => ({ id: a.id, name: a.name, note: a.look!.shows })), ...DESIGN_ADS.map((a) => ({ id: a.id, name: a.name, note: a.use }))];
+/** A web address has a dot and no spaces. Anything else is a name. */
+export const isSite = (x: string) => /^(https?:\/\/)?[^\s/.]+(\.[^\s/.]+)*\.[a-z]{2,}(\/\S*)?$/i.test(x);
+const words = (n: number) => ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'][n] ?? String(n);
+
+function Ask({ value, onChange, onGo, id }: { value: string; onChange: (x: string) => void; onGo: () => void; id: string }) {
+  return <form className="ask" onSubmit={(e: FormEvent) => { e.preventDefault(); onGo(); }}><label className="hide" htmlFor={id}>Your company name or website</label><input id={id} value={value} onChange={(e) => onChange(e.target.value)} maxLength={500} autoComplete="organization" autoCapitalize="none" spellCheck={false} placeholder="Your name or website" /><button className="btn main">Make my ad</button></form>;
+}
+/** A line of sound with its pauses. They close up as the page scrolls past. */
+const Wave = () => <div className="wave" aria-hidden="true">{Array.from({ length: 62 }, (_, i) => <i key={i} className={[13, 14, 15, 16].includes(i % 19) ? 'x' : undefined} style={{ height: Math.round(18 + 66 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.53))) }} />)}</div>;
+
+function Pick({ onPick }: { onPick: (ad: string) => void }) {
+  const [group, setGroup] = useState(''), shown = group ? EVERY.filter((a) => a.id.startsWith('design-') && templateOf(a.id.slice(7))?.group === group).slice(0, 8) : BEST.map((id) => EVERY.find((a) => a.id === id)!);
+  return <section id="pick"><h2 className="large">Pick one. <em>Make it yours.</em></h2><p className="lead">{EVERY.length} finished edits, {NICHE_ADS.length} of them made for one kind of business. Each one ends on your brand, and works on your own footage too.</p>
+    <div className="chips" role="group" aria-label="Kind of business">{['', ...GROUPS].map((g) => <button key={g} type="button" aria-pressed={g === group} onClick={() => setGroup(g)}>{g || 'Our picks'}</button>)}</div>
+    <ul className="films" key={group}>{shown.map((a) => <li key={a.id}><a href="/studio#films/real" onClick={() => onPick(a.id)}><Tile ad={a.id} /><b>{a.name}</b><span>{a.note}</span></a></li>)}</ul>
+    <p className="mid"><a className="btn" href="#ads">See all {EVERY.length}</a></p></section>;
+}
+
+export function FrontPage() {
+  const info = useInfo(), [typed, setTyped] = useState(''), said = typed.trim(), site = isSite(said), name = site ? '' : said.slice(0, 60);
+  const brand = useMemo(() => makeBrand(Make.parse({ story: 'local', name: name || 'Your brand', colors: THEMES[0]!.colors, font: 'outfit' })), [name]);
+  const keep = () => startFrom({ name, colors: THEMES[0]!.colors }, '', 500), pick = (ad: string) => { keep(); sessionStorage.setItem('ad', ad); };
+  const go = () => { if (site) { sessionStorage.setItem('site', said); location.href = '/studio#films/site'; } else { keep(); location.href = '/studio'; } };
+  const toField = (id: string) => (e: { preventDefault: () => void }) => { e.preventDefault(); document.getElementById(id)?.focus(); };
+  const cheapest = [...info.packages].sort((a, b) => a.price - b.price)[0];
+  return <main id="main" tabIndex={-1} className="land">
+    <section className="first"><h1>Your business, in <span>an ad that looks <em>filmed.</em></span></h1><p className="lead">Type your name or your website. An ad starts playing with your words in it.</p>
+      <Ask id="website" value={typed} onChange={setTyped} onGo={go} /><p className="fine">Free for 7 days. Your films stay in your browser.</p>
+      <div className="fan">{ROW.map((ad, i) => <div key={ad || 'yours'} style={{ '--w': WIDE[i] } as CSSProperties} className={ad ? undefined : 'middle'}>{ad ? <Tile ad={ad} /> : <div className="stage" style={{ '--still': `url("${OPENING}")` } as CSSProperties}><RealAd brand={brand} /></div>}</div>)}</div></section>
+
+    <section id="start"><h2>Three ways <em>to start</em></h2><ul className="ways">
+      <li><a href="#website" onClick={toField('website')}><Quiet src="/real/light/team.mp4" poster="/real/light/team.webp" /><h3>From your website</h3><p>Paste the address. We write a first ad from your own pictures and words.</p><b>Paste my website</b></a></li>
+      <li><a href="#ads"><Tile ad="design-home-tour" /><h3>From your kind of business</h3><p>Pick one of {NICHE_ADS.length} finished edits, then swap in your words, pictures and colors.</p><b>See the {NICHE_ADS.length} edits</b></a></li>
+      <li><a href="/studio#films/mine" onClick={keep}><Quiet src="/real/light/solo.mp4" poster="/real/light/solo.webp" /><h3>From your own video</h3><p>Film yourself or bring a clip. Cut the pauses, add captions, show your product.</p><b>Use my video</b></a></li></ul></section>
+
+    <Pick onPick={pick} />
+
+    <section className="self" id="yours"><h2>Or put <em>yourself</em> in it</h2><p className="lead">Film on your phone or laptop. The studio turns it into something people watch to the end.</p>
+      <div className="cut"><div className="stage"><CutDemo brand={brand} clip="window-desk-stare" /></div><div><Wave /><dl><div><dt>Cut</dt><dd>Take out the pauses in one press.</dd></div><div><dt>Caption</dt><dd>It listens and writes them. You fix the words.</dd></div><div><dt>Show</dt><dd>Cover any part with your product screen while you talk.</dd></div><div><dt>Speak</dt><dd>Record your voice over any film, or pick a made voice.</dd></div></dl><a className="btn main" href="/studio#films/mine" onClick={keep}>Use my own video</a></div></div></section>
+
+    <section id="steps"><h2 className="small">From a name to a finished film</h2><ol className="steps"><li><b>Type your name</b><p>It lands in the film while you watch.</p></li><li><b>Change the words</b><p>Swap any shot for your own picture or clip.</p></li><li><b>Add your voice</b><p>Record it, or pick a made one.</p></li><li><b>Download it</b><p>Tall, square or wide, up to 4K.</p></li></ol></section>
+
+    <section id="prices"><h2>Free to try. <em>Clear after that.</em></h2><ul className="price">
+      <li><h3>The studio</h3><strong>$0</strong><small>for 7 days</small><p>Every design, captions, voice and downloads.</p><a className="btn" href="/studio" onClick={keep}>Open the studio</a></li>
+      <li className="on"><h3>Ad from your website</h3><strong>$49</strong><small>once, for one website</small><p>Watch it first. Pay only when you want to keep the finished video.</p><a className="btn main" href="#website" onClick={toField('website')}>Paste my website</a></li>
+      <li><h3>A film we make for you</h3><strong>{cheapest ? cost({ ...cheapest, from: true }) : ''}</strong><small>for each film</small><p>We draw the storyboard for free. You pay after you say yes. The full 3D films start at a higher price.</p><a className="btn" href="#examples">See films and prices</a></li></ul></section>
+
+    <section id="more"><h2 className="small">Also in the studio</h2><ul className="more"><li><a href="#memes"><b>Memes</b><span>Pick a layout, change the words</span></a></li><li><a href="#playbooks"><b>Playbooks</b><span>{words(PLAYBOOKS.length)} plans for what to post, and when</span></a></li><li><a href="#openings"><b>Openings</b><span>Seven first lines borrowed from X</span></a></li><li><a href="/studio#films/clips" onClick={keep}><b>Clips</b><span>One long video into many short ones</span></a></li></ul>
+      <nav className="trades" aria-label="Ideas by kind of business"><b>Shot lists and examples for</b>{TRADE_LINKS.map(([to, n]) => <a key={to} href={to}>{n}</a>)}</nav></section>
+
+    <section id="questions" className="asked"><h2 className="small">Questions people ask</h2><div>{FAQ.map(([q, a], i) => <details key={q} open={i === 1}><summary>{q}</summary><p>{a}</p></details>)}</div></section>
+
+    <section className="last"><h2 className="large">{name || 'Your name'} <em>goes here.</em></h2><Ask id="again" value={typed} onChange={setTyped} onGo={go} /><p className="fine">Something bigger in mind? <a href="#contact">Tell us</a> or <a href="https://plugmysite.com/book?source=filmdesk">book a call</a>.</p></section></main>;
+}
