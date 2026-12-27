@@ -71,4 +71,4 @@ export const pct = (n: number | null) => (n === null ? 'No data' : `${(n * 100).
 export const cash = (n: number | null) => (n === null ? 'No data' : n.toLocaleString(undefined, { maximumFractionDigits: n < 100 ? 2 : 0 }));
 export const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 export const price = (i: { once: number | null; monthly: number | null; free?: boolean }) => (i.free ? 'Free setup' : [i.once !== null ? usd(i.once) : '', i.monthly !== null ? `${usd(i.monthly)} a month` : ''].filter(Boolean).join(' + ') || 'Price agreed first');
-export const secs = (f: Film) => f.scenes.reduce((n, s) => n + s.seconds, 0);
+export const secs = (f: Film) => Math.round(f.scenes.reduce((n, s) => n + s.seconds, 0) * 10) / 10;

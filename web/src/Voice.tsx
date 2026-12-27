@@ -2,16 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { lineFor, OWN, VOICES } from '../../src/core/voice.ts';
 import { type Asset, backend, call, type Film, file, type Saved, useAction } from './api.ts';
 import { Button, Pick, Problem } from './ui.tsx';
+import { wav } from './wav.ts';
 
 const RATE = 24_000, MINE = 'mine';
 /** Any recording a browser can open, as plain sound, so every part of the studio can read it. */
 async function toWav(b: Blob): Promise<Blob> {
   const sound = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await b.arrayBuffer()).catch(() => { throw new Error('That file has no sound we can open. Use an MP3, M4A, WAV or video file.'); });
   if (sound.duration > 180) throw new Error('Use a recording of up to three minutes.');
-  const n = sound.length, out = new DataView(new ArrayBuffer(44 + n * 2)), tag = (at: number, t: string) => [...t].forEach((c, i) => out.setUint8(at + i, c.charCodeAt(0))), sides = Array.from({ length: sound.numberOfChannels }, (_, i) => sound.getChannelData(i));
-  tag(0, 'RIFF'); out.setUint32(4, 36 + n * 2, true); tag(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true); out.setUint32(24, RATE, true); out.setUint32(28, RATE * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); tag(36, 'data'); out.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sides.reduce((v, s) => v + s[i]!, 0) / sides.length)) * 32767, true);
-  return new Blob([out.buffer], { type: 'audio/wav' });
+  const n = sound.length, sides = Array.from({ length: sound.numberOfChannels }, (_, i) => sound.getChannelData(i));
+  return wav({ rate: RATE, samples: Float32Array.from({ length: n }, (_, i) => sides.reduce((v, x) => v + x[i]!, 0) / sides.length) });
 }
 const keep = async (b: Blob) => (await call<Saved<Asset>>('/assets?name=voiceover.wav', 'POST', await toWav(b))).id;
 

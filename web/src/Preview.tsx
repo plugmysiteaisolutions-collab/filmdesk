@@ -33,5 +33,5 @@ export function Player({ film, brand, format, assets, scene, onScene, auto = fal
   useEffect(() => { if (run) { onScene(0); setT(0); setOn(true); } else if (!auto) { setT(undefined); setOn(false); } }, [run, auto]); // eslint-disable-line react-hooks/exhaustive-deps
   const before = film.scenes.slice(0, i).reduce((n, x) => n + x.seconds, 0), total = before + film.scenes.slice(i).reduce((n, x) => n + x.seconds, 0);
   return <div className="player"><Frame scene={s} brand={brand} format={format} assets={assets} at={on ? t : undefined} />
-    <div className="bar"><Button kind="main" onClick={() => { if (on) { setOn(false); setT(undefined); } else { if (i === film.scenes.length - 1) onScene(0); setT(0); setOn(true); } }}>{on ? 'Stop' : 'Play preview'}</Button><progress max={total} value={before + (on ? t ?? 0 : 0)} aria-label="Preview progress" /><span className="n">{total} s</span></div></div>;
+    <div className="bar"><Button kind="main" onClick={() => { if (on) { setOn(false); setT(undefined); } else { if (i === film.scenes.length - 1) onScene(0); setT(0); setOn(true); } }}>{on ? 'Stop' : 'Play preview'}</Button><progress max={total} value={before + (on ? t ?? 0 : 0)} aria-label="Preview progress" /><span className="n">{Math.round(total * 10) / 10} s</span></div></div>;
 }

@@ -1,3 +1,4 @@
+import { HOLD } from './cuts.ts';
 import type { Brand, Film } from './schema.ts';
 import { format } from './formats.ts';
 import { structure } from './structures.ts';
@@ -8,6 +9,7 @@ const NUMBER = /(?:[$€£]\s?)?\d[\d,.]*\s?(?:%|\+|k\b|x\b|(?:[a-z]+\s)?(?:perc
 const HYPE = /\b(best|#1|number one|guaranteed?|cheapest|fastest|world[- ]class|revolutionary|unbeatable|100% safe|cures?)\b/gi;
 
 /** Reviews a film the way an editor would, before any time is spent rendering it. */
+const round = (n: number) => Math.round(n * 10) / 10;
 export function checkFilm(film: Film, brand: Brand): Check[] {
   const out: Check[] = [], total = film.scenes.reduce((n, s) => n + s.seconds, 0);
   const facts = [...brand.proof, brand.offer, brand.what, film.brief.offer, film.brief.topic, film.brief.notes].join(' ').toLowerCase();
@@ -18,7 +20,7 @@ export function checkFilm(film: Film, brand: Brand): Check[] {
 
   for (const s of film.scenes) {
     const read = words(s.headline) + words(s.sub), need = 0.6 + read / 3.2;
-    if (read && need > s.seconds) out.push({ level: 'fix', scene: s.id, text: `${read} words need about ${need.toFixed(1)} seconds to read. This scene has ${s.seconds}.` });
+    if (read && need > s.seconds && s.items[0] !== HOLD) out.push({ level: 'fix', scene: s.id, text: `${read} words need about ${need.toFixed(1)} seconds to read. This scene has ${round(s.seconds)}.` });
     if (words(s.voice) / 2.6 > s.seconds + 0.3) out.push({ level: 'fix', scene: s.id, text: `The voice line needs about ${(words(s.voice) / 2.6).toFixed(1)} seconds. Shorten it or give the scene more time.` });
     if ((s.headline.match(/\*/g)?.length ?? 0) % 2) out.push({ level: 'fix', scene: s.id, text: 'A star is missing around the highlighted words.' });
     if ((s.visual === 'footage' || s.visual === 'demo') && !s.assets.length) out.push({ level: 'fix', scene: s.id, text: 'Add your photo or video to this scene.' });
@@ -37,8 +39,8 @@ export function checkFilm(film: Film, brand: Brand): Check[] {
     out.push({ level: 'improve', scene: last.id, text: 'End with one clear action, such as book, call or visit.' });
   for (const id of film.brief.formats) {
     const f = format(id);
-    if (total > f.seconds[1]) out.push({ level: 'fix', text: `${f.name} works up to ${f.seconds[1]} seconds. This film is ${total}.` });
-    if (total < f.seconds[0]) out.push({ level: 'improve', text: `${f.name} usually needs at least ${f.seconds[0]} seconds. This film is ${total}.` });
+    if (total > f.seconds[1]) out.push({ level: 'fix', text: `${f.name} works up to ${f.seconds[1]} seconds. This film is ${round(total)}.` });
+    if (total < f.seconds[0]) out.push({ level: 'improve', text: `${f.name} usually needs at least ${f.seconds[0]} seconds. This film is ${round(total)}.` });
   }
   const need = structure(film.brief.structure).needs;
   if (need && !film.scenes.some((s) => s.assets.length) && !/review/i.test(need)) out.push({ level: 'improve', text: `This story needs: ${need.toLowerCase()}.` });

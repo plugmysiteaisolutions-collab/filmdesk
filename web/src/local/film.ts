@@ -1,4 +1,5 @@
 import { ALL_FORMATS, AudioBufferSource, BlobSource, BufferTarget, CanvasSink, CanvasSource, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output, QUALITY_HIGH } from 'mediabunny';
+import { HOLD } from '../../../src/core/cuts.ts';
 import { format } from '../../../src/core/formats.ts';
 import { styled } from '../../../src/core/styles.ts';
 import type { Brand, Film, Scene } from '../../../src/core/schema.ts';
@@ -58,7 +59,7 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
         stop.throwIfAborted(); const t = still ? Math.max(3, s.seconds) : q / FPS, shot = shots ? (await shots.next()).value : null;
         if (screen && shot) { screen.src = (shot.canvas as HTMLCanvasElement).toDataURL('image/jpeg', 0.9); await screen.decode().catch(() => {}); }
         pose(page, t, still ? t : s.seconds);
-        if (shot && !screen) { const z = 1 + 0.05 * (q / n); c.drawImage(shot.canvas, (W - W * z) / 2, (H - H * z) / 2, W * z, H * z); }
+        if (shot && !screen) { const z = s.items[0] === HOLD ? 1 : 1 + 0.05 * (q / n); c.drawImage(shot.canvas, (W - W * z) / 2, (H - H * z) / 2, W * z, H * z); }
         await painter.paint(c);
         if (still) { const name = `scene-${String(i + 1).padStart(2, '0')}.jpg`; save(name, await toBlob(canvas, 'image/jpeg', 0.9)); names.push(name); }
         else { await picture!.add(done / FPS, 1 / FPS); if (!i && q === Math.min(n - 1, 40)) save('cover.jpg', await toBlob(canvas, 'image/jpeg', 0.9)); }
