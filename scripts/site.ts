@@ -1,6 +1,7 @@
 import { cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
+import { guides, LANDINGS, landingPages } from './landing.ts';
 import { extraPages, head } from './pages.ts';
 import { frontPage } from './prerender.ts';
 
@@ -8,12 +9,12 @@ import { frontPage } from './prerender.ts';
 const root = resolve(import.meta.dirname, '..'), out = join(root, '.vercel/output'), fns = ['start', 'suggest', 'lead', 'site', 'site-picture', 'plan', 'unlock', 'video', 'publish', 'upload', 'research'].map((n) => join(out, `functions/api/${n}.func`));
 rmSync(out, { recursive: true, force: true }); for (const f of fns) mkdirSync(f, { recursive: true }); cpSync(join(root, 'web/live'), join(out, 'static'), { recursive: true }); renameSync(join(out, 'static/live.html'), join(out, 'static/index.html'));
 for (const [file, path, title] of [['index.html', '/', 'Filmdesk'], ['studio.html', '/studio', 'Filmdesk Studio']] as const) { const at = join(out, 'static', file); writeFileSync(at, readFileSync(at, 'utf8').replace('</head>', () => `${head(path, title)}</head>`)); }
-extraPages(join(out, 'static'));
+extraPages(join(out, 'static')); landingPages(join(out, 'static'));
 // The voice engine is served from this site, so no outside script ever runs on it.
 for (const f of readdirSync(join(out, 'static/assets'))) if (f.startsWith('ort-wasm')) rmSync(join(out, 'static/assets', f));
 mkdirSync(join(out, 'static/ort'), { recursive: true }); for (const f of ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm']) cpSync(join(root, 'node_modules/@huggingface/transformers/dist', f), join(out, 'static/ort', f));
 // Real words in the HTML for anything that does not run JavaScript. The app replaces them as soon as it starts.
-const words = { 'index.html': `${await frontPage()}<footer><span>Filmdesk</span><span>Made by <a href="https://plugmysite.com">PlugMySite</a></span><a href="/studio">Studio</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>`, 'studio.html': '<main><h1>Filmdesk Studio</h1><p>Make short business videos, memes and posts in your browser, scene by scene. Free for 7 days with your email and phone.</p><p><a href="/">About Filmdesk</a></p></main>' };
+const words = { 'index.html': `${await frontPage()}<footer><span>Filmdesk</span>${guides().join('')}<span>Made by <a href="https://plugmysite.com">PlugMySite</a></span><a href="/studio">Studio</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>`, 'studio.html': '<main><h1>Filmdesk Studio</h1><p>Make short business videos, memes and posts in your browser, scene by scene. Free for 7 days with your email and phone.</p><p><a href="/">About Filmdesk</a></p></main>' };
 for (const [file, html] of Object.entries(words)) { const at = join(out, 'static', file), page = readFileSync(at, 'utf8'); if (!page.includes('<div id="root"></div>')) throw new Error(`${file} has no place for its words`); writeFileSync(at, page.replace('<div id="root"></div>', () => `<div id="root">${html}</div>`)); }
 for (const fn of fns) {
   await build({ entryPoints: [join(root, 'src/site/api.ts')], outfile: join(fn, 'index.mjs'), bundle: true, platform: 'node', target: 'node22', format: 'esm', minify: true, banner: { js: "import{createRequire}from'node:module';const require=createRequire(import.meta.url);" } });
@@ -25,6 +26,6 @@ writeFileSync(join(out, 'config.json'), JSON.stringify({ version: 3, routes: [
   { src: '/assets/(.*)', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
   { src: '/(?:real|films)/(.*)', headers: { 'Cache-Control': 'public, max-age=604800' }, continue: true },
   { src: '/make/?', status: 308, headers: { Location: '/' } }, { handle: 'filesystem' }, { src: '/(.*)', status: 404, dest: '/404.html' }],
-  overrides: Object.fromEntries(['studio', 'desk', 'privacy', 'terms'].map((n) => [`${n}.html`, { path: n, contentType: 'text/html; charset=utf-8' }])) }, null, 1));
+  overrides: Object.fromEntries(['studio', 'desk', 'privacy', 'terms', ...LANDINGS.map((l) => l.path)].map((n) => [`${n}.html`, { path: n, contentType: 'text/html; charset=utf-8' }])) }, null, 1));
 writeFileSync(join(out, 'static/404.html'), '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Not found | Filmdesk</title><style>body{font:17px/1.5 system-ui;background:#eceef2;color:#12131a;margin:18vh auto;max-width:560px;padding:0 24px}a{color:#b02510}</style><h1>There is nothing here</h1><p><a href="/">Go to the Filmdesk front page</a></p></html>');
 console.log('Ready in .vercel/output');
