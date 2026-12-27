@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { captioned, settle, cutAt, cutFilm, even, joined, lasts, MOST, type Piece, withoutPauses } from '../../../src/core/cuts.ts';
+import { captioned, sentenced, settle, cutAt, cutFilm, even, joined, lasts, MOST, type Piece, withoutPauses } from '../../../src/core/cuts.ts';
 import { format } from '../../../src/core/formats.ts';
+import { beats, lettered, rolesOf } from '../../../src/core/dna.ts';
+import { sentencesOf } from '../../../src/core/talk.ts';
 import { LETTERING } from '../../../src/core/realads.ts';
 import { styled } from '../../../src/core/styles.ts';
 import type { Spoken } from '../../../src/core/voice.ts';
@@ -59,23 +61,23 @@ function Camera({ onDone, waiting }: { onDone: (b: Blob) => void; waiting: boole
 }
 
 function Cutter({ clip, brand, again }: { clip: Clip; brand: Brand; again: () => void }) {
-  const [pieces, setPieces] = useState<Piece[]>(() => even(clip.total, 4)), [covers, setCovers] = useState<Saved<Asset>[]>([]), [style, setStyle] = useState<(typeof LETTERING)[number]['id']>('captions'), [ending, setEnding] = useState(true), [end, setEnd] = useState({ text: brand.action || `Meet *${brand.name}.*`, small: brand.website || brand.name });
+  const [pieces, setPieces] = useState<Piece[]>(() => even(clip.total, 4)), [covers, setCovers] = useState<Saved<Asset>[]>([]), [style, setStyle] = useState<(typeof LETTERING)[number]['id']>('captions'), [ending, setEnding] = useState(true), [shape, setShape] = useState(true), [end, setEnd] = useState({ text: brand.action || `Meet *${brand.name}.*`, small: brand.website || brand.name });
   const [at, setAt] = useState(0), [note, setNote] = useState(''), [now, setNow] = useState(0), [language, setLanguage] = useState('english'), [past, setPast] = useState<Piece[][]>([]), { busy, error, run } = useAction(), video = useRef<HTMLVideoElement>(null), quit = useRef<AbortController>(null);
   useEffect(() => () => quit.current?.abort(), []);
-  const src = useMemo(() => file(`/assets/${clip.asset.id}`), [clip]), film = useMemo(() => cutFilm({ clip: clip.asset.id, pieces, style, title: '', voice: '', end: ending ? end : null }, brand), [clip, pieces, style, ending, end, brand]);
+  const src = useMemo(() => file(`/assets/${clip.asset.id}`), [clip]), dressed = useMemo(() => { if (!shape || !pieces.some((p) => p.text.trim())) return { pieces }; const items = beats(pieces, rolesOf(sentencesOf(pieces).map((s) => s.text))); return { pieces: lettered(pieces, items), items }; }, [pieces, shape]), film = useMemo(() => cutFilm({ clip: clip.asset.id, ...dressed, style, title: '', voice: '', end: ending ? end : null }, brand), [clip, dressed, style, ending, end, brand]);
   const recut = (next: Piece[]) => { setPast([...past.slice(-20), pieces]); setPieces(next); setAt(0); }, change = (i: number, x: Partial<Piece>) => setPieces(pieces.map((p, n) => (n === i ? { ...p, ...x } : p)));
   const auto = (what: 'pauses' | 'words') => run(what, async () => {
     setNote(''); if (!clip.sound) throw new Error('This video has no sound.');
     if (what === 'pauses') { const p = withoutPauses(clip.sound, clip.total); if (!p.length) throw new Error('We could not hear anyone talking in this video.'); setNote(`Cut out ${Math.max(0, clip.total - lasts(p)).toFixed(1)} seconds of silence.`); return recut(p); }
     const { hear, soundOf } = await import('../local/hear.ts'); quit.current = new AbortController();
-    try { const heard = (await soundOf(clip.blob, 16_000))!, words = settle(await hear(heard, language, setNote, quit.current.signal), heard), p = captioned(words, clip.total); if (!p.length) throw new Error('We could not hear any words in this video.'); recut(p); setNote(p.at(-1)!.to < words.at(-1)!.to - 1 ? 'Your video is long, so this is the first part. Remove pieces you do not need, or start from a shorter clip.' : 'Read the captions once and fix any word it misheard.'); } catch (e) { setNote(''); throw e; }
+    try { const heard = (await soundOf(clip.blob, 16_000))!, words = sentenced(settle(await hear(heard, language, setNote, quit.current.signal), heard)), p = captioned(words, clip.total); if (!p.length) throw new Error('We could not hear any words in this video.'); recut(p); setNote(p.at(-1)!.to < words.at(-1)!.to - 1 ? 'Your video is long, so this is the first part. Remove pieces you do not need, or start from a shorter clip.' : 'Read the captions once and fix any word it misheard.'); } catch (e) { setNote(''); throw e; }
   });
   const cut = () => { const next = cutAt(pieces, video.current?.currentTime ?? 0); if (next) { setNote(''); recut(next); } else setNote(pieces.length >= MOST ? `A video can have ${MOST} pieces.` : 'Move the video to a spot at least one second inside a piece, then cut.'); };
   const cover = (i: number, picked: File) => run('cover', async () => { const f = await readable(picked), a = await add(f.name, f); setCovers([...covers, a]); change(i, { cover: a.id, wide: await isWide(a) }); setAt(i); });
   const make = () => run('make', async () => {
     const voice = clip.sound ? (await add('voiceover.wav', wav(joined(clip.sound, pieces)))).id : '';
     const { film: { id, updatedAt: _u, ...was } } = await call<Reviewed>('/films', 'POST', { structure: 'founder-launch', formats: ['reel'], ai: false });
-    await call(`/films/${id}`, 'PUT', { ...was, ...cutFilm({ clip: clip.asset.id, pieces, style, title: clip.asset.name.replace(/\.[^.]+$/, ''), voice, end: ending ? end : null }, brand) }); go(`films/${id}`);
+    await call(`/films/${id}`, 'PUT', { ...was, ...cutFilm({ clip: clip.asset.id, ...dressed, style, title: clip.asset.name.replace(/\.[^.]+$/, ''), voice, end: ending ? end : null }, brand) }); go(`films/${id}`);
   });
   return <Page title="Your own video" lead={`${clock(clip.total)} long. The film is now ${clock(lasts(pieces) + (ending ? 3 : 0))}.`} action={<Button onClick={again}>Use another video</Button>}>
     <div className="editor real"><section className="left"><Player film={film} brand={styled(brand, film)} format={format('reel')} assets={[clip.asset, ...covers]} scene={at} onScene={setAt} /><p className="dim">The preview shows the cuts and captions. The finished video has the sound.</p></section>
@@ -86,6 +88,7 @@ function Cutter({ clip, brand, again }: { clip: Clip; brand: Brand; again: () =>
           {clip.sound && <div className="acts"><Button kind="main" busy={busy === 'words'} onClick={() => void auto('words')}>Write captions from what I say</Button><label className="keep">Spoken in <select value={language} onChange={(e) => setLanguage(e.target.value)}>{LANGUAGES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label></div>}
           {note && <p role="status" className="dim">{note}</p>}<Problem>{error}</Problem></section>
         <Pick label="Lettering" options={LETTERING} value={style} onChange={setStyle} />
+        <label className="check"><input type="checkbox" checked={shape} onChange={(e) => setShape(e.target.checked)} />Change the captions with the script: numbers get big, steps get counted, questions stand out</label>
         <fieldset className="shots"><legend>Pieces and captions</legend><p className="dim">Put *stars* around words to highlight them. A picture on a piece covers the video while the voice goes on.</p>
           <ol>{pieces.map((p, i) => <li key={`${i}-${p.from}`}><button type="button" className="shotpic" aria-label={`Show piece ${i + 1}`} aria-pressed={at === i} onClick={() => { setAt(i); if (video.current) video.current.currentTime = p.from; }}><video src={`${src}#t=${(p.from + 0.1).toFixed(2)}`} muted playsInline preload="metadata" /></button><div><b>{i + 1}. {clock(p.from)} to {clock(p.to)}</b>
             <input aria-label={`Caption for piece ${i + 1}`} maxLength={140} value={p.text} placeholder="No caption" onFocus={() => setAt(i)} onChange={(e) => { change(i, { text: e.target.value }); setAt(i); }} />

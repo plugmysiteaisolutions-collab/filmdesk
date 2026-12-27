@@ -28,7 +28,7 @@ It works with Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Grok, Groq,
 | **Results** | Record numbers or import a CSV. It compares you with your own past posts, and says so when there is too little data. |
 | **Company** | Reads a website to suggest your details, and checks 11 marketing basics on it. |
 | **Website to ad** | Type a website. By default the ad has a moving camera: the pictures fly in on the beat, someone types the address and the page opens, words turn over inside a ring of pictures, and the sound lands on every cut. It reads up to four pages, and AI works out who buys and why, then writes three ads with a voiceover from what the site really says. Numbers, quotes and offers that are not on the site are thrown out. Without an AI key you get simpler drafts. A person checks every line before it is made. |
-| **Long video into clips** | Bring a talk and get short videos. Pick captions only, or one of 42 designs for 7 kinds of business. What is said decides the cards: a number becomes a number card, a list becomes a list. AI can choose the scenes, and a card with a word that was not said is thrown out. |
+| **Long video into clips** | Bring a talk and get short videos. Pick captions only, or one of 42 designs for 7 kinds of business. What is said decides the cards: a number becomes a number card, a list becomes a list. Captions follow the script too: numbers get big, steps get counted, the wrong side of "not this, that" gets a line through it, and questions and the last ask get a box. It suggests designs that suit what you say. AI can choose the scenes, and a card with a word that was not said is thrown out. |
 | **Connect** | An MCP server with 46 tools, so Claude or another assistant can run the studio. |
 
 ## Start
@@ -151,7 +151,7 @@ test          npm test
 
 To add a story, add an entry to `src/core/structures.ts`. To add a trade, use `src/core/industries.ts`. A new picture type needs a face and a place in `src/render/stage.ts`, and a scene in `render/blender/studio.py`.
 
-`npm run dev` starts both parts with live reload at http://localhost:5173. Run `npm run check` before you push. `npm run score` lets the scene director work on six made-up talks and scores the plans. With `LANGSMITH_API_KEY` set, the runs are kept on LangSmith so two versions can be compared. Customers' words are never sent there.
+`npm run dev` starts both parts with live reload at http://localhost:5173. Run `npm run check` before you push. `npm run score` lets the scene director and the script reader work on ten made-up talks and scores the plans. With `LANGSMITH_API_KEY` set, the runs are kept on LangSmith so two versions can be compared. Customers' words are never sent there.
 
 ## Security
 

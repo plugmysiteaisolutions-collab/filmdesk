@@ -1,6 +1,6 @@
 import type { Seen as Height } from '../../../src/core/talk.ts';
 import { ALL_FORMATS, AudioBufferSink, BlobSource, BufferTarget, CanvasSink, Conversion, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output } from 'mediabunny';
-import { settle, type Word } from '../../../src/core/cuts.ts';
+import { sentenced, settle, type Word } from '../../../src/core/cuts.ts';
 import { edge, follow, lookAt, type Seen, type Step } from '../../../src/core/follow.ts';
 import { splits } from '../../../src/core/moments.ts';
 import type { Spoken } from '../../../src/core/voice.ts';
@@ -52,7 +52,7 @@ export async function listen(long: Long, language: string, told: (note: string, 
       const done = cuts[i + 1]! / rate, first = cuts[1]! / rate; if (!began) began = performance.now();
       told('Listening to your video', done, i ? ((performance.now() - began) / 1000 / (done - first)) * (long.total - done) : undefined);
     }
-    return out;
+    return sentenced(out);
   } finally { h.end(); }
 }
 

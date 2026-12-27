@@ -78,9 +78,9 @@ const NUMBERS: Record<string, string> = { ten: '10', eleven: '11', twelve: '12',
 const bare = (w: string) => w.replace(/^[^\p{L}\p{N}$£€]+|[^\p{L}\p{N}%]+$/gu, ''), cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1), clean = (s: string) => s.replace(/[|~*]/g, '').replace(/\s+/g, ' ').trim();
 const LEAD = /^(?:and|but|so|or|then|okay|ok|well|now|yeah|also)[, ]+/i, DROP = /^(?:they|we|you|i|it|he|she|that|there|this|to|a|an|the|your|our|my|and|or)\s+/i, WEAK = /^(?:the|a|an|of|to|in|on|and|or|is|are|was|were|it|for|with|at|by|from|that|this|you|we|they|will|can|have|has|be|your|our|my|their|how|not|but|so|if|as|i|when|who|than|until|then|there|just)$/i;
 
-type Said = { text: string; from: number; pieces: number[] };
+export type Said = { text: string; from: number; pieces: number[] };
 /** The talk as sentences, each knowing which pieces it runs across. */
-function talk(pieces: Piece[]): Said[] {
+export function talk(pieces: Piece[]): Said[] {
   const out: Said[] = []; let open: Said | undefined;
   pieces.forEach((p, i) => { const text = p.text.replaceAll('*', '').trim(); if (!text) return; if (!open) out.push((open = { text: '', from: p.said?.[0] ?? p.from, pieces: [] })); open.text = `${open.text} ${text}`.trim(); open.pieces.push(i); if (/[.!?…]["”']?$/.test(text)) open = undefined; }); return out;
 }
@@ -93,7 +93,7 @@ export function pictureFor(text: string, at: (word: number) => number): Gfx | nu
   const parts = text.replace(/[.!?]+$/, '').split(/,\s*|\s+(?=and\s)/).map((x) => x.trim()).filter(Boolean);
   if (parts.length >= 3 && parts.length <= 5 && parts.every((x) => x.split(/\s+/).length <= 7)) { let k = 0; const list = parts.map((x) => { const start = k; k += x.split(/\s+/).length; let y = clean(x.replace(LEAD, '')); while (DROP.test(y) && y.split(' ').length > 2) y = y.replace(DROP, ''); return `${at(start).toFixed(2)}~${cap(y).slice(0, 34)}`; }); return { kind: 'list', parts: list }; }
   // "The subject line was the problem, not the product."
-  const no = /(?:^|\s)(?:the |a |an )?([\p{L}\p{N}' -]{2,26}?),? not (?:the |a |an |your |our )?([\p{L}\p{N}' -]{2,26})[.!?]*$/iu.exec(clean(text)); if (no && no[2]!.trim().split(' ').length <= 3) { const yes = no[1]!.trim().split(' ').slice(-2).filter((w, i, a) => !(i === 0 && a.length > 1 && WEAK.test(w))).join(' '); if (yes && !WEAK.test(yes)) return { kind: 'versus', parts: [cap(no[2]!.trim()), cap(yes)] }; }
+  const no = /(?:^|\s)(?:the |a |an )?([\p{L}\p{N}' -]{2,26}?),? not (?:the |a |an |your |our )?([\p{L}\p{N}' -]{2,26})[.!?]*$/iu.exec(clean(text)); if (no && !/\b(?:do|does|did|can|could|will|would|should|have|has|had|may|might|must|am)$/i.test(no[1]!.trim()) && no[2]!.trim().split(' ').length <= 3) { const yes = no[1]!.trim().split(' ').slice(-2).filter((w, i, a) => !(i === 0 && a.length > 1 && WEAK.test(w))).join(' '); if (yes && !WEAK.test(yes)) return { kind: 'versus', parts: [cap(no[2]!.trim()), cap(yes)] }; }
   const k = words.findIndex((w) => /\d/.test(w) || NUMBERS[bare(w).toLowerCase()] !== undefined);
   if (k >= 0) {
     const n = bare(words[k]!), big = /\d/.test(n) ? n : NUMBERS[n.toLowerCase()]!, after: string[] = []; for (const w of words.slice(k + 1)) { if (after.length >= 3 || (after.length && WEAK.test(bare(w)))) break; after.push(bare(w)); if (/[,.!?;:]$/.test(w)) break; }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { captioned, cutFilm, joined, type Piece, type Word } from '../../../src/core/cuts.ts';
 import { check } from '../../../src/core/direct.ts';
+import { beats, type Fit, lettered, ROLE_NAMES, type Roles, rolesOf, suits } from '../../../src/core/dna.ts';
 import { closing, type Cue, cuesFrom, dress, type Seen, sentencesOf, type Template, templateOf, TEMPLATES } from '../../../src/core/talk.ts';
 import { format } from '../../../src/core/formats.ts';
 import { checkPicks, findMoments, LENGTHS, type LengthId, lengthOf, type Moment, type Sentence, sentences, titleOf, wordsBetween } from '../../../src/core/moments.ts';
@@ -24,15 +25,15 @@ const wait = (s: number) => (s < 75 ? 'about a minute' : `about ${Math.round(s /
 const add = (name: string, b: Blob) => call<Saved<Asset>>(`/assets?name=${encodeURIComponent(name)}`, 'POST', b);
 
 /** What someone chose for all their clips. A preset fills it in, and each part can be changed. */
-type Look = { preset: string; /** A designed template, or empty for captions only. */ template: string; look: StyleId; accent: string; music: MoodId; length: LengthId; end: string };
-const from = (p: Preset): Look => ({ preset: p.id, template: '', look: p.look, accent: p.accent, music: p.music, length: p.length, end: p.end });
+type Look = { preset: string; /** A designed template, or empty for captions only. */ template: string; look: StyleId; accent: string; music: MoodId; length: LengthId; end: string; /** Captions change with what each sentence does. */ shape: boolean };
+const from = (p: Preset): Look => ({ preset: p.id, template: '', look: p.look, accent: p.accent, music: p.music, length: p.length, end: p.end, shape: true });
 const wear = (k: Look, t: Template): Look => ({ ...k, template: t.id, look: t.look, accent: t.accent, music: t.music, end: t.end });
-const filmOf = (k: Look, brand: Brand, x: { clip: string; pieces: Piece[]; title: string; voice: string; cues?: Cue[] | undefined; faces?: Seen[] | undefined }) => { const t = templateOf(k.template); return cutFilm({ ...x, ...(t ? { items: dress(x.pieces, t, x.cues ?? cuesFrom(x.pieces), x.faces), endItems: closing(t) } : {}), pieces: x.pieces.map((p) => ({ ...p, text: lit(p.text) })), style: k.look, accent: k.accent, mood: k.music, end: k.end.trim() ? { text: k.end, small: brand.website || brand.name } : null }, brand); };
+const filmOf = (k: Look, brand: Brand, x: { clip: string; pieces: Piece[]; title: string; voice: string; cues?: Cue[] | undefined; faces?: Seen[] | undefined; roles?: Roles | undefined }) => { const t = templateOf(k.template), dressed = t ? dress(x.pieces, t, x.cues ?? cuesFrom(x.pieces), x.faces) : undefined, items = k.shape ? beats(x.pieces, rolesOf(sentencesOf(x.pieces).map((s) => s.text), x.roles), dressed) : dressed; return cutFilm({ ...x, ...(items ? { items } : {}), ...(t ? { endItems: closing(t) } : {}), pieces: k.shape ? lettered(x.pieces, items!) : x.pieces.map((p) => ({ ...p, text: lit(p.text) })), style: k.look, accent: k.accent, mood: k.music, end: k.end.trim() ? { text: k.end, small: brand.website || brand.name } : null }, brand); };
 /** An AI model picks the cards for one clip. Without one, or when it fails, the words decide. Only the words are sent. */
-async function directed(pieces: Piece[], template: string, brand: Brand, ai: boolean): Promise<Cue[]> {
-  const own = () => cuesFrom(pieces); if (!ai) return own();
+async function directed(pieces: Piece[], template: string, brand: Brand, ai: boolean): Promise<{ cues: Cue[]; roles?: Roles }> {
+  const own = () => ({ cues: cuesFrom(pieces) }); if (!ai) return own();
   const r = await fetch('/api/research', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...proof(), action: 'direct', talk: { template, about: brand.what.slice(0, 300), lines: sentencesOf(pieces).slice(0, 60).map((s) => ({ ...s, text: s.text.slice(0, 600) })) } }) }).catch(() => null);
-  const d = (await r?.json().catch(() => null)) as { cards?: unknown[] } | null, cues = check(d?.cards ?? [], pieces).cues; return cues.length ? cues : own();
+  const d = (await r?.json().catch(() => null)) as { cards?: unknown[] } | null, { cues, roles } = check(d?.cards ?? [], pieces); return cues.length ? { cues, roles } : { ...own(), roles };
 }
 
 export function ClipsPage() {
@@ -120,28 +121,33 @@ function Choose({ heard, brand, k, setK, again, done }: { heard: { long: Long; w
       for (const [i, m] of chosen.entries()) {
         const { from: a, to: b, key } = at(m), told = (t: string) => setNote(`Clip ${i + 1} of ${chosen.length}: ${t}`); told('cutting it out');
         const blob = await cutOut(long, a, b, framing(key), (p) => told(`cutting it out, ${Math.round(p * 100)}%`), stop), sound = await clipSound(long.file, a, b, stop), pieces = captioned(wordsBetween(words, a, b), b - a); stop.throwIfAborted(); if (!pieces.length) continue;
-        told(k.template ? 'designing the scenes' : 'adding the captions'); const cues = k.template ? await directed(pieces, k.template, brand, ai.paid && useIt) : undefined, faces = kind === 'whole' ? undefined : found[key]?.faces; const name = m.title.replace(/[^\w]+/g, '-').toLowerCase().slice(0, 40) || 'clip', clip = await add(`${name}.mp4`, blob), voice = await add('voiceover.wav', wav(joined(sound, pieces))), film = filmOf(k, brand, { clip: clip.id, pieces, title: m.title, voice: voice.id, cues, faces });
+        told(k.template ? 'designing the scenes' : 'adding the captions'); const plan = k.template ? await directed(pieces, k.template, brand, ai.paid && useIt) : undefined, faces = kind === 'whole' ? undefined : found[key]?.faces; const name = m.title.replace(/[^\w]+/g, '-').toLowerCase().slice(0, 40) || 'clip', clip = await add(`${name}.mp4`, blob), voice = await add('voiceover.wav', wav(joined(sound, pieces))), film = filmOf(k, brand, { clip: clip.id, pieces, title: m.title, voice: voice.id, cues: plan?.cues, roles: plan?.roles, faces });
         const { film: { id, updatedAt: _u, ...was } } = await call<Reviewed>('/films', 'POST', { structure: 'founder-launch', formats: ['reel'], ai: false }), caption = [m.title.replace(/…$/, ''), brand.website].filter(Boolean).join('\n\n');
         await call(`/films/${id}`, 'PUT', { ...was, ...film, caption }); const job = { filmId: id, format: 'reel', look: 'motion', quality: 'final', music: !!k.music, voice: film.narrator }; await call('/renders', 'POST', job); out.push({ title: m.title, name, caption, job });
       }
       if (!out.length) throw new Error('There were no words in those parts.'); done(out);
     } catch (e) { if (stop.aborted) { if (out.length) done(out); return; } throw e; } finally { setNote(''); }
   });
-  const first = parts.find((m) => found[at(m).key]?.still);
+  const first = parts.find((m) => found[at(m).key]?.still), fits = useMemo<Fit[]>(() => suits(parts.filter((m) => m.keep).flatMap((m) => s.slice(m.first, m.last + 1)).map((y) => ({ from: y.from, to: y.to, text: y.text })), `${brand.what} ${brand.industry}`), [parts, s, brand]);
   return <Page title="Choose your clips" lead={`${heard.note ? `${heard.note} ` : ''}${parts.length === 1 ? 'We found one part that works on its own.' : `We found ${parts.length} parts that work on their own, best first.`}`} action={<Button disabled={!!busy} onClick={again}>Use another video</Button>}>
     <div className="flow"><Looks k={k} setK={setK} brand={brand} {...(first ? { still: found[at(first).key]!.still } : {})} />
       <details><summary>Change the design</summary><Designs k={k} setK={setK} brand={brand} still={first ? found[at(first).key]!.still : undefined} /></details>
+      {fits.length > 0 && <div className="fits"><b>Designs that suit what you say</b><div className="acts">{fits.map((f) => { const t = templateOf(f.id)!; return <button type="button" key={f.id} aria-pressed={k.template === f.id} onClick={() => setK(wear(k, t))}><b>{t.name}</b><span>{f.why}</span></button>; })}</div></div>}
+      <label className="check"><input type="checkbox" checked={k.shape} onChange={(e) => setK({ ...k, shape: e.target.checked })} />Change the captions with the script: numbers get big, steps get counted, questions stand out</label>
       {wide && <><Pick label="Picture" options={[{ id: 'follow', name: 'Follow who is talking' }, { id: 'fixed', name: 'Stay in one place' }, { id: 'whole', name: 'Show the whole picture' }]} value={kind} onChange={setKind} />{kind === 'fixed' && <Field label="Where to look"><input type="range" min={0} max={1} step={0.01} value={x} onChange={(e) => setX(Number(e.target.value))} /></Field>}</>}
       <ol className="moments">{parts.map((m, i) => { const { from: a, to: b, key } = at(m), f = found[key], text = s.slice(m.first, m.last + 1).map((y) => y.text).join(' '), move = (y: Partial<Moment>) => { setPlay(undefined); change(m.id, y); }; return <li key={m.id} className={m.keep ? '' : 'out'}>
         <Tall long={long} url={url} from={a} to={b} framing={framing(key)} on={play === m.id} still={f?.still ?? ''} toggle={() => setPlay(play === m.id ? undefined : m.id)} title={m.title} />
         <div className="flow tight"><label className="check"><input type="checkbox" checked={m.keep} onChange={(e) => change(m.id, { keep: e.target.checked })} />Make this clip</label>
           <input aria-label={`Title of clip ${i + 1}`} maxLength={80} value={m.title} onChange={(e) => change(m.id, { title: e.target.value })} />
           <p className="dim">{clock(a)} to {clock(b)}, {Math.round(b - a)} seconds{m.why.length ? `. ${m.why.join('. ')}.` : ''}{wide && kind === 'follow' && !f ? ' Looking for the person.' : ''}{wide && kind === 'follow' && f && !f.steps.length ? ' No face found, so it shows the middle.' : ''}</p>
-          <details><summary>Read or trim it</summary><p className="whole">{text}</p><div className="acts"><Button kind="quiet" disabled={!m.first} onClick={() => move({ first: m.first - 1 })}>Start earlier</Button><Button kind="quiet" disabled={m.first >= m.last} onClick={() => move({ first: m.first + 1 })}>Start later</Button><Button kind="quiet" disabled={m.first >= m.last} onClick={() => move({ last: m.last - 1 })}>End earlier</Button><Button kind="quiet" disabled={m.last >= s.length - 1 || b - a > 110} onClick={() => move({ last: m.last + 1 })}>End later</Button></div></details></div></li>; })}</ol>
+          <details><summary>Read or trim it</summary><Script lines={s.slice(m.first, m.last + 1).map((y) => y.text)} /><div className="acts"><Button kind="quiet" disabled={!m.first} onClick={() => move({ first: m.first - 1 })}>Start earlier</Button><Button kind="quiet" disabled={m.first >= m.last} onClick={() => move({ first: m.first + 1 })}>Start later</Button><Button kind="quiet" disabled={m.first >= m.last} onClick={() => move({ last: m.last - 1 })}>End earlier</Button><Button kind="quiet" disabled={m.last >= s.length - 1 || b - a > 110} onClick={() => move({ last: m.last + 1 })}>End later</Button></div></details></div></li>; })}</ol>
       {k.template && ai.paid && <label className="check"><input type="checkbox" checked={useIt} onChange={(e) => setUse(e.target.checked)} />Let AI choose the scenes. Only the words are sent, not the video.</label>}
       {note && <p className="note" role="status">{note}. Keep this page open.</p>}<Problem>{error}</Problem>
       <div className="acts"><Button kind="main" busy={!!busy} disabled={!chosen.length || waiting} onClick={() => { setPlay(undefined); void make(); }}>{waiting ? 'Looking for the person' : `Make ${chosen.length} ${chosen.length === 1 ? 'clip' : 'clips'}`}</Button>{busy && <Button onClick={() => quit.current?.abort()}>Stop</Button>}{!parts.some((m) => m.keep) && <span className="dim">Tick at least one part.</span>}<Button kind="quiet" disabled={!!busy || parts.length >= 12} onClick={() => { const last = parts.at(-1)!, n = Math.min(s.length - 1, last.last + 1); setParts([...parts, { first: n, last: n, title: titleOf(s[n]!.text), why: ['Added by you'], keep: true, id: Math.max(...parts.map((p) => p.id)) + 1 }]); }}>Add another part</Button></div></div></Page>;
 }
+
+/** What is said, and what each sentence does. */
+export function Script({ lines }: { lines: string[] }) { const roles = rolesOf(lines); return <ol className="script">{lines.map((l, i) => <li key={i}><b>{ROLE_NAMES[roles[i]!]}</b><span>{l}</span></li>)}</ol>; }
 
 /** The tall picture as it will be cut, playing straight from the long video. */
 function Tall({ long, url, from, to, framing, on, still, toggle, title }: { long: Long; url: string; from: number; to: number; framing: Framing; on: boolean; still: string; toggle: () => void; title: string }) {

@@ -53,6 +53,28 @@ export function settle(words: Word[], { samples, rate }: Spoken): Word[] {
     const from = second(i); return i >= end || from - x.from < 0.12 ? x : { ...x, from, to: Math.max(x.to, from + 0.12) };
   });
 }
+const ENDS = /[.!?…]["”']?$/, JOINS = /^(?:and|or|but|nor|because|which|who|that|than)$/i, OPENS = /^(?:first|second|third|next|then|now|so|well|okay|ok|today|yesterday|also|finally|instead|yes|no|look|listen|and|but)$/i;
+const ASKS = /^(?:(?:do|does|did|are|is|was|were|can|could|would|will|should|have|has) (?:you|we|they|i|he|she|it|your|the|this|that|anyone|someone)\b|(?:what|why|who|how|where|when|which) (?:is|are|was|were|do|does|did|can|could|would|will|should|if|stops?|makes?|happens?|happened|owns?|wants?|needs?|keeps?)\b|how (?:many|much|long|often) \w+ (?:is|are|do|does|did|can|would|will|have)\b)/i;
+/**
+ * Listening often writes a whole talk as one sentence with commas. People stop for a moment between sentences, so the
+ * full stops are put back where the voice paused. Only the marks and the first capital change, never a word. Sentences
+ * that already have a normal length are left alone. `words` have to be settled first, or the pauses are not in them.
+ */
+export function sentenced(words: Word[]): Word[] {
+  const out = words.map((w) => ({ ...w })), text = (i: number) => out[i]!.text.trim(); let a = 0;
+  while (a < out.length) {
+    let b = a; while (b < out.length - 1 && !ENDS.test(text(b))) b++; const end = b + 1; if (end - a <= 16) { a = end; continue; }
+    let from = a; const close = (i: number) => { const said = out.slice(from, i + 1).map((w) => w.text.trim()).join(' '); if (i < b || !ENDS.test(text(i))) out[i]!.text = `${text(i).replace(/[,;:]$/, '')}${ASKS.test(said) ? '?' : '.'}`; out[from]!.text = text(from).replace(/^\p{Ll}/u, (c) => c.toUpperCase()); from = i + 1; };
+    for (let i = a; i < b; i++) {
+      const gap = out[i + 1]!.from - out[i]!.to, comma = /[,;:]$/.test(text(i)), n = i - from + 1; if (gap < (comma ? 0.2 : 0.45) || JOINS.test(text(i + 1).replace(/\W+$/, ''))) continue;
+      // "First, warm up", "Not a hard one, a short one" and the items of a list stay together.
+      if ((n === 1 && OPENS.test(text(i).replace(/\W+$/, ''))) || (/^not$/i.test(text(from)) && comma && !out.slice(from, i).some((w) => w.text.trim().endsWith(','))) || n < 2) continue; let next = i + 1; while (next < b && !/[,;:]$/.test(text(next))) next++; if (next - i < 3 && !OPENS.test(text(i + 1).replace(/\W+$/, ''))) continue;
+      close(i);
+    }
+    close(b); a = end;
+  }
+  return out;
+}
 /** Short captions from what was said, each with the piece of video it belongs to. Longer silences are left out. */
 export function captioned(words: Word[], total: number): Piece[] {
   const said = words.filter((w) => w.text.trim()), long = said.length ? said.at(-1)!.to - said[0]!.from : 0, sentences: Word[][] = [];
