@@ -1,6 +1,8 @@
 import { cardOn, faceOf, type Insert, layOf, sinceOf, type SkinId } from '../core/inserts.ts';
 import type { Format } from '../core/formats.ts';
 import type { Brand, Scene } from '../core/schema.ts';
+import { roomy, trickOn } from '../core/tricks.ts';
+import { roomHtml, roomOf } from './tricks.ts';
 import { blend, contrast, FONT, palette, WIDTH } from './look.ts';
 
 /** Draws the cards from `core/inserts.ts`. Everything that moves carries `data-in`, the second it arrives, and is placed by `poseInserts`. */
@@ -43,7 +45,7 @@ export function fit(text: string, box: { w: number; h: number }, font: Face, mos
 
 /** Where the picture sits, where the card goes, and whether the usual words stay. */
 export function stageOf(scene: Scene, f: Pick<Format, 'w' | 'h' | 'safe'>): { picture: Box; card: Box; words: boolean; paper: boolean; /** The card stands on the bottom of its space. */ low?: boolean } | null {
-  const l = layOf(scene.items); if (!l) return null;
+  const l = layOf(scene.items), room = trickOn(scene); if (roomy(room)) return { picture: roomOf(room, f), card: { x: 0, y: 0, w: f.w, h: f.h }, words: room !== 'list', paper: true }; if (!l) return null;
   const card = cardOn(scene), { w, h } = f, L = w * f.safe.left, R = w * (1 - f.safe.right), T = h * f.safe.top, B = h * (1 - f.safe.bottom), wide = w > h * 1.2, full: Box = { x: 0, y: 0, w, h }, lay = scene.visual === 'words' ? 'away' : l.lay, edge = Math.min(w, h) * 0.05;
   // A card that already says the whole line does not need it again underneath.
   const words = !card || (card.kind === 'list' || card.kind === 'stat' || card.kind === 'versus' || card.kind === 'shot') && card.parts.length > 0 && !!scene.items.find((i) => i.startsWith('said: '));
@@ -118,7 +120,8 @@ function inside(card: Insert, d: Draw): string {
 
 /** The paper around the picture and the card on it, ready to lie above the picture. Null for a scene without a layout. */
 export function insertHtml(scene: Scene, brand: Brand, f: Pick<Format, 'w' | 'h' | 'safe'>, src: (id: string) => string) {
-  const stage = stageOf(scene, f), l = layOf(scene.items); if (!stage || !l) return null;
+  const stage = stageOf(scene, f), l = layOf(scene.items), room = trickOn(scene); if (stage && !l && roomy(room)) return { ...stage, zoom: 1, html: `<div class="ins" data-since="0" style="position:absolute;inset:0">${roomHtml(room, scene, f, stage.picture, cut(f, stage.picture), brand.colors.accent)}</div>` };
+  if (!stage || !l) return null;
   const s = skinOf(l.skin, brand, scene.tone), c = brand.colors.accent, card = cardOn(scene), away = scene.visual === 'words' || l.lay === 'away', u = Math.min(f.w, f.h) / 1080, hole = stage.paper && !away ? cut(f, stage.picture) : '';
   const paper = stage.paper ? `<div style="position:absolute;inset:0;background:${s.paper};${hole}"></div>${s.tex ? `<div class="paper" style="position:absolute;inset:0;background:${s.tex};${hole}"></div>` : ''}` : '';
   return { ...stage, zoom: l.zoom, html: `<div class="ins" data-since="${sinceOf(scene.items)}" style="position:absolute;inset:0;--c:${c}">${paper}${card ? inside(card, { b: stage.card, s, c, u, scene, brand, src, bare: !stage.paper, low: !!stage.low }) : ''}</div>` };

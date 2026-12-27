@@ -1,5 +1,6 @@
 import { type Graphic, type GraphicId, graphicOf, GRAPHICS } from '../../src/core/graphics.ts';
 import { PlayHere, Quiet } from './Filmed.tsx';
+import { TRICKS, type TrickId, trickNamed } from '../../src/core/tricks.ts';
 import { ADS } from '../../src/core/realads.ts';
 import { templateOf, TEMPLATES } from '../../src/core/talk.ts';
 import { useState } from 'react';
@@ -14,9 +15,15 @@ export function GraphicWords({ value, onChange, shot, onFocus }: { value: Graphi
 
 type Wall = { picked?: string; onPick: (ad: string) => void; /** Pages outside the studio play each one where it is, with this link under it. */ href?: string };
 function Tiles({ ads, from, picked, onPick, href }: Wall & { ads: { id: string; name: string; note: string }[]; from: string }) {
-  return <ul className="nwall">{ads.map((a) => { const file = `/films/light/${from}/${a.id.slice(a.id.indexOf('-') + 1)}`, inside = <><Quiet src={`${file}.mp4`} poster={`${file}.webp`} /><b>{a.name}</b><span>{a.note}</span></>; return <li key={a.id}>{href ? <PlayHere ad={a.id} name={a.name} note={a.note} href={href} onMake={() => onPick(a.id)} /> : <button type="button" aria-pressed={a.id === picked} onClick={() => onPick(a.id)}>{inside}</button>}</li>; })}</ul>;
+  return <ul className="nwall">{ads.map((a) => { const file = `/films/light/${from}/${a.id.slice(a.id.indexOf('-') + 1)}`, inside = <><Quiet src={`${file}.mp4`} poster={`${file}.webp`} /><b>{a.name}</b><span>{a.note}</span></>; return <li key={a.id}>{href ? <PlayHere ad={a.id} name={a.name} note={a.note} href={`${href}/${a.id}`} onMake={() => onPick(a.id)} /> : <button type="button" aria-pressed={a.id === picked} onClick={() => onPick(a.id)}>{inside}</button>}</li>; })}</ul>;
 }
-export const NICHE_ADS = ADS.filter((a) => a.look), DESIGN_ADS = ADS.filter((a) => a.design);
+export const NICHE_ADS = ADS.filter((a) => a.look), DESIGN_ADS = ADS.filter((a) => a.design), WAY_ADS = ADS.filter((a) => a.way);
+/** A finished example for each way to film or edit a shot. */
+export const WayWall = (w: Wall) => <Tiles {...w} from="way" ads={WAY_ADS.map((a) => ({ id: a.id, name: a.name, note: a.use }))} />;
+/** Picks how one shot, or every shot, is filmed or edited. */
+export function TrickPick({ value, onPick, label = 'Effect', hint = false, onFocus }: { value: TrickId | null; onPick: (t: TrickId | null) => void; label?: string; hint?: boolean; onFocus?: () => void }) {
+  return <div className="graphic"><select aria-label={label} value={value ?? ''} onFocus={onFocus} onChange={(e) => onPick(trickNamed(e.target.value)?.id ?? null)}><option value="">No effect</option>{TRICKS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>{hint && <span className="dim">{trickNamed(value ?? '')?.use ?? 'Pick one to see it on your picture.'}</span>}</div>;
+}
 /** A finished example for each kind of business. They play silently while someone can see them. */
 export const NicheWall = (w: Wall) => <Tiles {...w} from="niche" ads={NICHE_ADS.map((a) => ({ id: a.id, name: a.name, note: a.look!.shows }))} />;
 

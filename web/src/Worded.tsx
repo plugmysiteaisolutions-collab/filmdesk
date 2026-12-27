@@ -5,10 +5,12 @@ import { guessPreset } from '../../src/core/presets.ts';
 import type { Scene } from '../../src/core/schema.ts';
 import { styled } from '../../src/core/styles.ts';
 import type { Seen } from '../../src/core/talk.ts';
+import { type TrickId, withTrick } from '../../src/core/tricks.ts';
 import { VOICES } from '../../src/core/voice.ts';
 import { linesOf, PICS, tooMuch, worded } from '../../src/core/worded.ts';
 import { type Asset, type Brand, call, file, go, type Reviewed, type Saved, useAction } from './api.ts';
 import { Designs, filmOf, from, type Look, Looks, useAgent } from './Look.tsx';
+import { TrickPick } from './Graphic.tsx';
 import { MEDIA, readable } from './photo.ts';
 import { Player } from './Preview.tsx';
 import { Button, Page, Pick, Problem } from './ui.tsx';
@@ -28,13 +30,14 @@ export async function bring(files: File[]): Promise<Shown[]> {
 
 /** Any photos or clips with typed words: every caption look, every design, and a made voice when wanted. */
 export function Worded({ first, brand, again }: { first: Shown[]; brand: Brand; again: () => void }) {
-  const [list, setList] = useState(first), [k, setK] = useState<Look>(() => from(guessPreset(`${brand.what} ${brand.offer}`))), [voice, setVoice] = useState(''), [at, setAt] = useState(0), [note, setNote] = useState(''), { busy, error, run } = useAction(), quit = useRef<AbortController>(null);
+  const [list, setList] = useState(first), [k, setK] = useState<Look>(() => from(guessPreset(`${brand.what} ${brand.offer}`))), [voice, setVoice] = useState(''), [at, setAt] = useState(0), [trick, setTrick] = useState<TrickId | null>(null), [note, setNote] = useState(''), { busy, error, run } = useAction(), quit = useRef<AbortController>(null);
   useEffect(() => () => quit.current?.abort(), []);
   const pics = useMemo(() => list.map((s) => ({ id: s.asset.id, still: still(s), seconds: s.seconds, text: s.text, wide: !!s.wide })), [list]), plan = useMemo(() => worded(pics), [pics]);
   const faced = (pieces: ReturnType<typeof worded>['pieces']): Seen[] => pieces.flatMap((p) => { const f = list.find((s) => s.asset.id === p.pic!.id)?.face; return f === undefined ? [] : [{ at: (p.from + p.to) / 2, ...(f ?? CLEAR) }]; });
   const { cards, panel } = useAgent(plan.pieces, brand, k, setK);
-  const make = (pieces: typeof plan.pieces, sound: string) => filmOf({ ...k, stand: false }, brand, { clip: list[0]!.asset.id, pieces, title: '', voice: sound, made: !!sound, faces: faced(pieces), cards });
-  const wrong = tooMuch(plan.pieces), film = useMemo(() => (wrong ? null : make(plan.pieces, '')), [plan, k, brand, list, wrong, cards]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tricked = (f: ReturnType<typeof filmOf>) => (trick ? { ...f, scenes: f.scenes.map((s) => (s.visual === 'footage' ? { ...s, items: withTrick(s.items, trick) } : s)) } : f);
+  const make = (pieces: typeof plan.pieces, sound: string) => tricked(filmOf({ ...k, stand: false }, brand, { clip: list[0]!.asset.id, pieces, title: '', voice: sound, made: !!sound, faces: faced(pieces), cards }));
+  const wrong = tooMuch(plan.pieces), film = useMemo(() => (wrong ? null : make(plan.pieces, '')), [plan, k, brand, list, wrong, cards, trick]); // eslint-disable-line react-hooks/exhaustive-deps
   // Cards keep clear of faces, so the first design looks for them.
   const next = k.template ? list.find((s) => s.face === undefined && !s.wide) : undefined;
   useEffect(() => {
@@ -71,6 +74,7 @@ export function Worded({ first, brand, again }: { first: Shown[]; brand: Brand; 
             <textarea rows={3} maxLength={900} aria-label={`Words for picture ${i + 1}`} value={s.text} placeholder="No words, just the picture" onFocus={() => see(i)} onChange={(e) => change(i, e.target.value)} />
             <div className="acts">{i > 0 && <Button kind="quiet" onClick={() => { const n = [...list]; n.splice(i - 1, 0, ...n.splice(i, 1)); setList(n); setAt(0); }}>Move up</Button>}{list.length > 1 && <Button kind="quiet" onClick={() => { setList(list.filter((_, n) => n !== i)); setAt(0); }}>Remove</Button>}</div></div></li>)}</ol>
           <div className="acts"><label className="btn plain">{busy === 'more' ? 'Adding them' : 'Add photos or clips'}<input type="file" multiple className="hide" aria-label="Add photos or clips" accept={MEDIA} disabled={!!busy} onChange={(e) => { const x = [...(e.target.files ?? [])]; e.target.value = ''; if (x.length) void more(x); }} /></label></div></fieldset>
+        <div className="field"><span className="lab">Effect on every picture</span><TrickPick hint label="Effect on every picture" value={trick} onPick={setTrick} /></div>
         <Pick label="Voice" options={[{ id: '', name: 'No voice' }, ...VOICES]} value={voice as (typeof VOICES)[number]['id'] | ''} onChange={setVoice} />
         {voice && <p className="dim">A made voice reads your words. The first time it is downloaded, about 90 MB. The file and the post say it is an AI voice.</p>}
         <Looks k={k} setK={setK} brand={brand} music {...(sample ? { still: sample } : {})} />

@@ -315,7 +315,7 @@ export const DEMOS: Array<{ id: string; note: string; make: Make }> = ([
   ['coppercomb', 'Hair salon', { story: 'salon', what: 'Cuts, Color, Nails, Brows' }, 'berry', 'instrument'],
   ['lantern', 'Tutoring service', { story: 'tutor', what: 'Math, Reading, Test prep, Languages' }, 'plum', 'sora'],
   ['juniper', 'Grocer that is hiring', { story: 'hiring', what: 'Full time, Part time, Weekends, Training given' }, 'cobalt', 'space'],
-  ['opentable', 'Community group', { story: 'cause', what: 'Volunteering, Donations, Events, Programs' }, 'ocean', 'montserrat'],
+  ['openhouse', 'Community group', { story: 'cause', what: 'Volunteering, Donations, Events, Programs' }, 'ocean', 'montserrat'],
   ['pinecrest', 'Guesthouse', { story: 'stay', what: 'Rooms, Weekend stays, Long stays, Group bookings' }, 'crimson', 'instrument'],
   ['twodoor', 'Moving company', { story: 'moving', what: 'Local moves, Packing, Haul away, Deliveries' }, 'graphite', 'outfit'],
 ] as const).map(([id, note, m, theme, font]) => ({ id, note, make: Make.parse({ ...m, name: 'Your Brand', website: 'https://yourbrand.example', font, colors: THEMES.find((t) => t.id === theme)!.colors }) }));

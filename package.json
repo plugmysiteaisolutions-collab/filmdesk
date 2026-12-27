@@ -21,6 +21,7 @@
     "code": "tsx --env-file-if-exists=.env scripts/access-code.ts",
     "demos": "tsx scripts/demos.ts",
     "light": "tsx scripts/light.ts",
+    "share": "tsx scripts/share.ts",
     "tell-search": "tsx scripts/tell-search.ts",
     "examples": "tsx scripts/examples.ts",
     "score": "tsx --env-file-if-exists=.env scripts/score-director.ts",

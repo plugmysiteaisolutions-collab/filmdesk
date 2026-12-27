@@ -1,0 +1,52 @@
+import type { Ad, Line, Script } from './realads.ts';
+import type { StyleId } from './styles.ts';
+import { type TrickId, trickNamed } from './tricks.ts';
+
+/** One finished example for each camera or editing trick. They end on "Your Brand", like every example. */
+type Beat = [clip: string, name: string, seconds: number, text: string, small?: string, trick?: TrickId | null];
+const end: Line = { text: '{action}', small: '{name}' };
+function way(id: TrickId, group: string, use: string, look: { style: StyleId; accent: string }, turn: number, beats: Beat[], mood: Ad['mood'] = 'pulse'): Ad {
+  const script: Script = { id: 'ready', name: 'Ready to use', use, tale: 'problem-solution', lines: beats.map(([, , , text, small = '', trick]) => ({ text, small, ...(trick === null ? {} : { trick: trick ?? id }) })), end };
+  return { id: `way-${id}`, name: trickNamed(id)!.name, use, mood, way: { ...look, group }, turn: `${id}-${beats[turn]![0]}-${turn}`, scripts: [script], shots: beats.map(([clip, name, seconds], i) => ({ id: `${id}-${clip}-${i}`, file: `${clip}.mp4`, name, seconds })) };
+}
+const bold = { style: 'captions-bold' as const, accent: '#ff7a4d' }, serif = { style: 'cinema' as const, accent: '#ff5136' }, clean = { style: 'captions-clean' as const, accent: '#ffb45c' };
+
+export const WAYS: Ad[] = [
+  way('list', 'Lists', 'Count down reasons, mistakes or steps. Each cut adds a name.', { style: 'cinema-clean', accent: '#ff7a4d' }, 5, [
+    ['doubt', 'A bad day', 1.6, 'Nine open tabs', '6 signs you need a better tool'], ['latenight', 'Working late', 1.3, 'Late nights'], ['papers', 'Paper everywhere', 1.3, 'Lost notes'],
+    ['wait', 'Waiting', 1.3, 'Slow replies'], ['strain', 'Tired eyes', 1.6, 'Copy and paste'], ['cheer', 'A real laugh', 2, 'You read lists'],
+  ]),
+  way('fisheye', 'Camera', 'Quick cuts through a round lens. Loud, close and a little silly.', bold, 2, [
+    ['solo', 'One person, one desk', 1.6, 'We built *this*'], ['stare', 'A long look', 1.4, 'Nobody *asked*'], ['team', 'The team', 1.6, 'Then *everybody* did'], ['cheer', 'A real laugh', 2, 'Come *see it*'],
+  ]),
+  way('circle', 'Camera', 'One picture in a warm glow, one line under it. For a story or a quote.', { style: 'cinema', accent: '#ff9b45' }, 2, [
+    ['window', 'One light on', 2.6, 'It started with *one light*'], ['latenight', 'Working late', 2.4, 'and one *stubborn idea*'], ['sunrise', 'Morning', 2.8, 'Today it is *yours*'],
+  ], 'warm'),
+  way('mirror', 'Camera', 'Two worlds that meet in the middle, in black and white, with your words between.', serif, 1, [
+    ['stare', 'A long look', 2.6, 'Before'], ['calm', 'At ease', 2.6, 'After'], ['go', 'Pressing go', 2.4, 'Your *turn*'],
+  ], 'warm'),
+  way('swing', 'Camera', 'The camera looks from one person to the other. Made for a talk between two.', clean, 1, [
+    ['team', 'The team', 3.2, '“Did it *ship?*”'], ['board', 'Drawing the plan', 3.2, '“It *shipped.*”'], ['cheer', 'A real laugh', 2, 'On a *Tuesday*'],
+  ]),
+  way('flash', 'Editing', 'The light changes on the beat. For a launch or an event.', { style: 'captions-bold', accent: '#8ea2ff' }, 2, [
+    ['go', 'Pressing go', 2.2, 'It *drops*'], ['signal', 'Good news', 2.2, '*Friday*'], ['cheer', 'A real laugh', 2.2, 'Be *there*'],
+  ]),
+  way('glitch', 'Editing', 'The picture breaks and jumps closer. For tech, games and security.', { style: 'captions-code', accent: '#5cf598' }, 2, [
+    ['screens', 'Screens in the dark', 2.3, 'Something *is off*'], ['racks', 'Blinking lights', 2.3, 'We *saw it first*'], ['calm', 'Fixed', 2.3, 'Already *fixed*', '', null],
+  ]),
+  way('echo', 'Editing', 'The picture inside the picture, on and on. For anything that repeats.', bold, 2, [
+    ['latenight', 'Working late', 2.6, 'Same task'], ['strain', 'Tired eyes', 2.4, 'Again *and again*'], ['rested', 'A normal day', 2.4, 'Not *anymore*', '', null],
+  ]),
+  way('pull', 'Editing', 'One photo after another, each one a print in the next. For a week, a job or a menu in pictures.', clean, 5, [
+    ['stove', 'On the stove', 1.4, '*Monday*'], ['dinner', 'Dinner', 1.2, '*Tuesday*'], ['garden', 'A garden', 1.2, '*Wednesday*'], ['book', 'A book', 1.2, '*Thursday*'], ['home', 'At home', 1.2, '*Friday*'], ['sunrise', 'Morning', 2, 'See you *next week*'],
+  ], 'warm'),
+  way('screens', 'Frames', 'A camera, a phone and a game console on a table, all playing your clip.', clean, 1, [
+    ['cheer', 'A real laugh', 3, 'Your story, on *every screen*'], ['team', 'The team', 2.8, 'One film. *All the places.*'],
+  ], 'warm'),
+  way('posts', 'Frames', 'One picture that runs across two posts, so people stop to look.', { style: 'captions-box', accent: '#e8622c' }, 1, [
+    ['garden', 'A garden', 2.8, ''], ['home', 'At home', 2.8, ''],
+  ], 'warm'),
+  way('wide', 'Frames', 'Chapters of a film in a thin frame. For a case story or a look behind the scenes.', { style: 'cinema-clean', accent: '#ffb45c' }, 2, [
+    ['board', 'Drawing the plan', 2.9, 'We drew it *forty times*', 'Chapter 1'], ['doubt', 'A bad day', 2.9, 'Most of them *were bad*', 'Chapter 2'], ['signal', 'Good news', 2.8, 'One of them *was yours*', 'Chapter 3'],
+  ], 'warm'),
+];

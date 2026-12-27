@@ -1,5 +1,6 @@
 import { createContext, type CSSProperties, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fitText, pose, sceneHtml, STAGE_CSS } from '../../src/render/stage.ts';
+import { relist } from '../../src/core/tricks.ts';
 import { type Asset, type Brand, type Film, file, type Format } from './api.ts';
 import { Button } from './ui.tsx';
 import './player.css';
@@ -63,7 +64,9 @@ type PlayerProps = {
   /** Someone is being recorded while it plays, so it can't be paused or moved. */ locked?: boolean;
   /** Starts by itself and keeps looping. */ auto?: boolean;
 };
-export function Player({ film, brand, format, assets, scene, onScene, auto = false, run = 0, sound, locked = false }: PlayerProps) {
+export function Player({ film: given, brand, format, assets, scene, onScene, auto = false, run = 0, sound, locked = false }: PlayerProps) {
+  // Shots that share a list or a picture need to know each other.
+  const film = useMemo(() => ({ ...given, scenes: relist(given.scenes) }), [given]);
   const [on, setOn] = useState(auto), [t, setT] = useState<number>(), [jump, setJump] = useState(0), i = Math.min(scene, film.scenes.length - 1), s = film.scenes[i]!;
   // `now` is the second within the scene, and `ours` the scene we moved to ourselves. Any other scene was picked in the script beside it.
   const now = useRef(0), ours = useRef(i), wasOn = useRef(false);

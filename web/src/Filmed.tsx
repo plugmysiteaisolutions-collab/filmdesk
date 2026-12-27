@@ -47,14 +47,14 @@ export function Quiet({ src, poster, label }: { src: string; poster: string; lab
 export const Loop = ({ id, label }: { id: string; label?: string }) => <Quiet src={clipUrl(id)} poster={stillOf(clipUrl(id))} label={label} />;
 
 /** The finished film for an example, with its sound. The light copy next to it is silent. */
-const whole = (ad: string) => `/films/${ad.startsWith('design-') ? 'design' : 'niche'}/${ad.slice(ad.indexOf('-') + 1)}`;
+const whole = (ad: string) => `/films/${ad.startsWith('design-') ? 'design' : ad.startsWith('way-') ? 'way' : 'niche'}/${ad.slice(ad.indexOf('-') + 1)}`;
 /** Only one film is heard at a time, wherever on the page the others are. */
 const hush = (me: HTMLVideoElement) => document.querySelectorAll('video').forEach((v) => { if (v !== me && !v.muted) v.pause(); });
 /** Plays an example from the start, with sound and controls. It is only shown after a press, so the browser lets it play. */
 export function Watch({ ad, name }: { ad: string; name: string }) {
   const ref = useRef<HTMLVideoElement>(null), poster = `${whole(ad).replace('/films/', '/films/light/')}.webp`;
   useEffect(() => { const v = ref.current!; v.focus({ preventScroll: true }); void v.play().catch(() => undefined); }, [ad]);
-  return <video key={ad} ref={ref} className="watching" controls playsInline preload="auto" src={`${whole(ad)}.mp4?v=2`} poster={poster} style={behindClip(poster)} aria-label={`${name}, example ad`} onPlay={(e) => hush(e.currentTarget)} />;
+  return <video key={ad} ref={ref} className="watching" controls playsInline preload="auto" src={`${whole(ad)}.mp4?v=3`} poster={poster} style={behindClip(poster)} aria-label={`${name}, example ad`} onPlay={(e) => hush(e.currentTarget)} />;
 }
 /** An example in a list. A press plays it where it is, and a link under it opens it in the studio. */
 export function PlayHere({ ad, name, note, href, onMake }: { ad: string; name: string; note: string; href: string; onMake: () => void }) {
@@ -69,9 +69,9 @@ export const FILMS: { file: string; name: string; use: string; ad?: string; v?: 
   { file: 'side-effects', name: 'Side effects', use: 'A medicine ad for doing everything yourself.', ad: 'medicine' },
   { file: 'breaking-up', name: 'Breaking up with my website', use: 'A breakup, by text message.' },
   { file: 'stock-footage', name: 'This is stock footage', use: 'An ad that admits what it is.', ad: 'stock' },
-  { file: 'tuesday-job', name: 'Who killed the Tuesday job?', use: 'True crime about a missed call.', ad: 'crime' },
+  { file: 'tuesday-job', name: 'Who killed the Tuesday job?', use: 'True crime about a missed call.', ad: 'crime', v: 2 },
   { file: 'breathe', name: 'Breathe', use: 'A meditation that work keeps interrupting.', ad: 'breathe', v: 2 },
-  { file: 'net-thirty', name: 'Net Thirty', use: 'A movie trailer about an unpaid invoice.', ad: 'trailer' },
+  { file: 'net-thirty', name: 'Net Thirty', use: 'A movie trailer about an unpaid invoice.', ad: 'trailer', v: 2 },
   { file: 'guests-at-six', name: 'Guests at six', use: 'A sink breaks right before dinner.', ad: 'home' },
   { file: 'the-light-still-on', name: 'The light still on', use: 'A team that finally gets out by six.', ad: 'office' },
   { file: 'three-in-the-morning', name: 'Three in the morning', use: 'Something is down, and someone has it covered.', ad: 'outage' },
@@ -85,5 +85,5 @@ function Film({ f, only }: { f: (typeof FILMS)[number]; only: (v: HTMLVideoEleme
 export function Films({ onMake }: { onMake: (ad: string) => void }) {
   const list = useRef<HTMLUListElement>(null), only = (v: HTMLVideoElement) => list.current?.querySelectorAll('video').forEach((x) => { if (x !== v) x.pause(); });
   return <ul ref={list}>{FILMS.map((f) => <li key={f.file}><Film f={f} only={only} />
-    <b>{f.name}</b><span>{f.use}</span>{f.ad && <a href="/studio#films/real" onClick={() => onMake(f.ad!)}>Make yours from this one</a>}</li>)}</ul>;
+    <b>{f.name}</b><span>{f.use}</span>{f.ad && <a href={`/studio#films/real/${f.ad}`} onClick={() => onMake(f.ad!)}>Make yours from this one</a>}</li>)}</ul>;
 }

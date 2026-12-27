@@ -1,6 +1,6 @@
 # Clips in the real footage ads
 
-Some lost a small emblem or were blurred where text could be read. All from Coverr, under the [Coverr license](https://coverr.co/license), which lets video editors offer its footage inside their products. Checked on December 27, 2026: none is marked AI-made or Premium. Each is cropped to 9:16, graded, silent and cut to four seconds. They are here for use inside this editor, not as stock files to pass on. The license does not cover logos, and nobody in them endorses anything.
+Some lost a small emblem or were blurred where text could be read. All from Coverr, under the [Coverr license](https://coverr.co/license), which lets video editors offer its footage inside their products. Checked on December 27, 2026: none is marked AI-made or Premium. Each is cropped to 9:16, graded, silent and cut to four seconds. They are here for use inside this editor, not as stock files to pass on. The license does not cover logos, brands, famous buildings or private places, so none may be recognizable in a clip. On December 27, 2026 every clip was looked at again for this, and the skyline was cropped to leave out One World Trade Center. The people are models whose releases Coverr holds. Nobody in them endorses anything, and none may be shown as a real customer.
 
 | File | Source |
 |---|---|
