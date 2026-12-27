@@ -1,5 +1,5 @@
 import { type Piece, SAID } from './cuts.ts';
-import { insertOf } from './inserts.ts';
+import { insertOf, nearOf } from './inserts.ts';
 import { guessFrom, lit } from './presets.ts';
 import { type Cue, pictureFor, type Template, TEMPLATES, talk, tokens } from './talk.ts';
 
@@ -85,7 +85,7 @@ export function momentOf(s: { items: string[]; headline: string; seconds: number
   const w = s.headline.split(/\s+/).filter(Boolean), said = s.items.find((i) => i.startsWith(SAID))?.slice(SAID.length).split(' ').map(Number) ?? [], no = b.role === 'contrast' ? struck(s.headline) : null;
   // A question, a warning and what to do next are about the whole line, so they count from its first word.
   const k = no ? no[0] : ['question', 'ask', 'problem', 'steps'].includes(b.role) ? 0 : Math.max(0, w.findIndex((x) => x.startsWith('*')));
-  return { role: b.role, at: Math.max(0, Math.min(said.length === w.length ? said[k]! : 0.1, s.seconds - 0.4)), nearer: NEARER[b.role] };
+  return { role: b.role, at: Math.max(0, Math.min(said.length === w.length ? said[k]! : 0.1, s.seconds - 0.4)), nearer: NEARER[b.role] * nearOf(s.items) };
 }
 /** How close the picture is at `t`. It gets there in a quarter of a second and stays, so the next cut lets it go. */
 export function zoomAt(m: { at: number; nearer: number } | null, t: number) { return m ? 1 + m.nearer * (1 - (1 - Math.max(0, Math.min(1, (t - m.at + 0.05) / 0.26))) ** 3) : 1; }

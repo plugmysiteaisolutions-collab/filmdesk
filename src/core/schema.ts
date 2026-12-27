@@ -98,7 +98,7 @@ export const Film = z.object({
   accent: z.union([z.literal(''), hex]).default(''),
   /** The voice this film starts with: a made voice, `own:` and the id of a recording, or none. */
   narrator: z.string().max(90).default(''),
-  scenes: z.array(Scene).min(1).max(24),
+  /** Clips with quick captions have the most. */ scenes: z.array(Scene).min(1).max(60),
   hooks: z.array(line(140)).max(8).default([]),
   caption: line(2200).default(''),
   hashtags: z.array(line(40)).max(15).default([]),

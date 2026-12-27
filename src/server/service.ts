@@ -28,6 +28,7 @@ import { Card } from '../core/cards.ts';
 import { reviewCard, reviewFilm, reviewPosts, ReviewsAsk, WORKFLOW as REVIEW } from '../core/reviews.ts';
 import { Play, playbook, playPosts } from '../core/playbooks.ts';
 import { Finder, Spot } from '../core/reach.ts';
+import { Kept, learn, NoteAsk } from '../core/rhythm.ts';
 import type { Store } from './db.ts';
 
 /** What the studio needs from its storage. A server keeps it in a database, the live site in the visitor's browser. */
@@ -238,6 +239,13 @@ export class Studio {
     return this.store.put(ws, 'spot', id ?? randomUUID(), s);
   }
   removeSpot(ws: string, id: string) { if (!this.store.remove(ws, 'spot', id)) this.must(null, 'post'); }
+
+  // Formats: the rhythm of a video, as numbers, and what was said about the clips made with it.
+  formats(ws: string) { return this.store.list<Kept>(ws, 'format'); }
+  saveFormat(ws: string, data: unknown) { if (this.formats(ws).length >= 40) throw new UserError('You have 40 formats. Remove one first.'); return this.store.put<Kept>(ws, 'format', randomUUID(), Kept.parse(data)); }
+  /** One opinion on a clip made with this format. The next clip starts from the changed numbers. */
+  teachFormat(ws: string, id: string, data: unknown) { const k = this.must(this.store.get<Kept>(ws, 'format', id), 'format'); return this.store.put<Kept>(ws, 'format', id, learn(Kept.parse(k), NoteAsk.parse(data))); }
+  removeFormat(ws: string, id: string) { if (!this.store.remove(ws, 'format', id)) this.must(null, 'format'); }
 
   // Results
   results(ws: string) { return this.store.list<Result>(ws, 'result'); }

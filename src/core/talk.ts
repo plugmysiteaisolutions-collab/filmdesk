@@ -125,14 +125,14 @@ const played = (pieces: Piece[], from: number, to: number) => pieces.reduce((n, 
 /** Words as they compare: small letters, no punctuation, numbers as figures. */
 export const tokens = (t: string) => t.toLowerCase().replace(/(\d),(?=\d{3})/g, '$1').replace(/[’']/g, '').split(/[^\p{L}\p{N}.%$£€]+/u).map((w) => w.replace(/^\.+|\.+$/g, '')).filter(Boolean).map((w) => NUMBERS[w]?.toLowerCase() ?? (DIGITS.includes(w) ? String(DIGITS.indexOf(w)) : w));
 
-/** The cards the words ask for, decided without AI. `shots` are the person's own pictures; they take the place of plain word cards. */
-export function cuesFrom(pieces: Piece[], shots: string[] = []): Cue[] {
+/** The cards the words ask for, decided without AI. `shots` are the person's own pictures; they take the place of plain word cards. `rest` is how many plain sentences it takes before one gets a card. */
+export function cuesFrom(pieces: Piece[], shots: string[] = [], rest = 2): Cue[] {
   const out: Cue[] = []; let quiet = 0, shot = 0;
   talk(pieces).forEach((s, n) => {
     const start = pieces[s.pieces[0]!]!.from; let g = pictureFor(s.text, (w) => Math.max(0, played(pieces, start, when(pieces, s, w))));
     if (n === 0) { const t = clean(s.text.replace(LEAD, '')).replace(/[.!…]+$/, ''); g = g?.kind === 'stat' || g?.kind === 'list' ? g : t.length <= 84 ? { kind: 'hook', parts: [cap(t)] } : null; }
     // A plain sentence gives the eyes a rest. Two in a row bring a word card or one of their pictures.
-    else if (g?.kind === 'word' || !g) { quiet++; if (quiet < 2) g = null; else if (shots.length) g = { kind: 'shot', parts: [shots[shot++ % shots.length]!] }; }
+    else if (g?.kind === 'word' || !g) { quiet++; if (quiet < rest) g = null; else if (shots.length) g = { kind: 'shot', parts: [shots[shot++ % shots.length]!] }; }
     if (g) { quiet = 0; out.push({ first: n, last: n, gfx: g }); }
   });
   return out;
