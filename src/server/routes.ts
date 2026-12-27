@@ -24,6 +24,10 @@ export function studioRoutes(a: Hono<Env>, studio: Studio, sendFile: SendFile, b
   a.put('/brand', async (c) => c.json(studio.saveBrand(c.get('ws'), await body(c))));
   a.post('/brand/suggest', async (c) => { const { site: { text: _, ...site }, ...r } = await studio.suggestBrand(c.get('ws'), z.string().max(500).parse((await body(c)).url)); return c.json({ ...r, site }); });
   a.post('/site', async (c) => { const { text: _, ...r } = await studio.checkWebsite(c.get('ws'), z.string().max(500).parse((await body(c)).url)); return c.json(r); });
+  const link = z.string().max(2000);
+  a.post('/site/read', async (c) => c.json(await studio.readForAd(c.get('ws'), z.string().max(500).parse((await body(c)).url))));
+  a.post('/site/picture', async (c) => c.json(await studio.addSitePicture(c.get('ws'), link.parse((await body(c)).url))));
+  a.post('/site/ad', async (c) => c.json(studio.makeSiteAd(c.get('ws'), await body(c))));
   const g = studio.growth, d = studio.desk;
   a.get('/pipeline', (c) => c.json({ ...g.pipeline(c.get('ws')), clients: g.clients(c.get('ws')), check: g.check(c.get('ws')) }));
   a.post('/clients', async (c) => c.json(g.saveClient(c.get('ws'), await body(c))));
