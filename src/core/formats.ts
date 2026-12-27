@@ -25,4 +25,21 @@ export const FORMATS: Format[] = [
   f('screen', 'In-store screen', 'TV or lobby display', 1920, 1080, [15, 60], flat, 'No sound. Large words, slow pace, clear price.'),
 ];
 export const format = (id: string) => FORMATS.find((x) => x.id === id) ?? FORMATS[0]!;
+/** The four shapes that cover every place in FORMATS. One film is made in all of them at once. */
+export const SIZES = [
+  { id: 'reel', name: 'Tall 9:16', file: 'tall', where: 'Reels, TikTok, Shorts, Stories' },
+  { id: 'feed', name: 'Feed 4:5', file: 'feed', where: 'Instagram and Facebook feed' },
+  { id: 'square', name: 'Square 1:1', file: 'square', where: 'Facebook, LinkedIn' },
+  { id: 'x', name: 'Wide 16:9', file: 'wide', where: 'X, LinkedIn, YouTube, your website' },
+] as const;
+/** The size a format belongs to. */
+export const sizeOf = (id: string) => { const f = format(id); return SIZES.find((s) => shape(format(s.id)) === shape(f)) ?? SIZES[0]; };
+/** One format for each size. The one that was picked keeps its own place in the list, because its edges differ. */
+export const everySize = (picked: string) => SIZES.map((s) => (sizeOf(picked).id === s.id && FORMATS.some((f) => f.id === picked) ? picked : s.id));
+
+/** Where a picture sits when the frame is much wider than it is, such as a phone clip in a wide video. Filling the frame would cut off most of it. Null means it fills the frame. */
+export function seat(W: number, H: number, w: number, h: number) {
+  if (!w || !h || (w / h) * 1.7 >= W / H) return null;
+  const width = (H * w) / h; return { x: W > H * 1.2 ? Math.min(W * 0.73 - width / 2, W * 0.96 - width) : (W - width) / 2, width };
+}
 export const shape = (x: Pick<Format, 'w' | 'h'>) => `${x.w}x${x.h}`;

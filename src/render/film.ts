@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildSync } from 'esbuild';
 import { chromium, type Page } from 'playwright-core';
-import { format, type Format } from '../core/formats.ts';
+import { format, type Format, seat } from '../core/formats.ts';
 import type { Look } from '../core/looks.ts';
 import type { Brand, Film, Scene } from '../core/schema.ts';
 import { blend, contrast, palette, pieces, sceneHtml, STAGE_CSS, windowBox, zones } from './stage.ts';
@@ -36,6 +36,11 @@ function run(cmd: string, args: string[], signal: AbortSignal, line?: (s: string
     p.stdout.on('data', (d: Buffer) => String(d).split('\n').forEach((s) => line?.(s))); p.stderr.on('data', (d: Buffer) => { tail = (tail + d).slice(-3000); });
     p.on('error', fail); p.on('close', (code) => (code === 0 ? ok() : fail(new Error(`${cmd} stopped with ${code}: ${tail}`))));
   });
+}
+
+/** Width and height as people see them. Phones store a tall clip sideways with a note to turn it. */
+function clipSize(path: string): [number, number] {
+  try { const s = JSON.parse(spawnSync('ffprobe', ['-v', 'error', '-protocol_whitelist', 'file', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:stream_side_data=rotation', '-of', 'json', path], { timeout: 15_000 }).stdout.toString()).streams[0], turned = (s.side_data_list ?? []).some((x: { rotation?: number }) => Math.abs(x.rotation ?? 0) % 180 === 90); return turned ? [s.height, s.width] : [s.width, s.height]; } catch { return [0, 0]; }
 }
 
 const require = createRequire(import.meta.url);
@@ -91,12 +96,13 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
     }
     const src = (id: string) => stills.get(id) ?? '';
 
-    const frames: string[][] = [];
+    const frames: string[][] = [], sizes: Record<number, string> = {};
     for (const [i, s] of scenes.entries()) {
       const at = join(tmp, `s${i}`); mkdirSync(at, { recursive: true }); const a = (s.visual === 'footage' || s.visual === 'demo') && s.assets[0] ? job.asset(s.assets[0]) : null;
       if (a?.type.startsWith('video/') && !still) {
-        report(done, total, `Preparing footage for scene ${i + 1}`); const w = Math.round((f.w * out) / 2) * 2, h = Math.round((f.h * out) / 2) * 2;
-        await run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-stream_loop', '-1', '-i', a.path, '-ss', String(s.from ?? 0), '-t', String(s.seconds), '-vf', s.visual === 'demo' ? `fps=${FPS},scale='min(1920,iw)':-2` : `fps=${FPS},scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}`, '-q:v', '2', join(at, '%04d.jpg')], signal);
+        report(done, total, `Preparing footage for scene ${i + 1}`); const w = Math.round((f.w * out) / 2) * 2, h = Math.round((f.h * out) / 2) * 2, size = s.visual === 'footage' ? clipSize(a.path) : [0, 0], spot = seat(w, h, size[0]!, size[1]!); if (spot) sizes[i] = `${size[0]},${size[1]}`;
+        const cover = `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}`;
+        await run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-stream_loop', '-1', '-i', a.path, '-ss', String(s.from ?? 0), '-t', String(s.seconds), '-vf', s.visual === 'demo' ? `fps=${FPS},scale='min(1920,iw)':-2` : spot ? `fps=${FPS},split[a][b];[a]${cover},scale=${Math.round(w / 32) * 2}:${Math.round(h / 32) * 2},boxblur=4:2,scale=${w}:${h}:flags=bicubic,drawbox=color=black@0.45:t=fill[soft];[b]scale=${Math.round(spot.width / 2) * 2}:${h}[clip];[soft][clip]overlay=${Math.round(spot.x)}:0` : `fps=${FPS},${cover}`, '-q:v', '2', join(at, '%04d.jpg')], signal);
       } else if (solid(s)) {
         const ps = pieces(s, brand, src), textures: Record<string, { file: string; w: number; h: number; bg: string }> = {}, tex = await browser.newPage({ viewport: { width: 1300, height: 900 }, deviceScaleFactor: 2 });
         await tex.route(/^https?:/, (r) => r.abort()); await tex.goto(pathToFileURL(html).href);
@@ -112,7 +118,7 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
       frames.push(readdirSync(at).filter((x) => /^\d+\.jpg$/.test(x)).sort().map((x) => pathToFileURL(join(at, x)).href));
     }
 
-    const mount = (i: number) => { const s = scenes[i]!, list = frames[i]!, clip = s.visual === 'footage'; return show(sceneHtml(s, brand, f, src, list.length ? { html: `<img id="v" src="${list[still ? list.length - 1 : 0]}" alt="">`, shade: clip, ...(clip || deep ? {} : { tint: palette(brand, s.tone).bg }) } : undefined)); };
+    const mount = (i: number) => { const s = scenes[i]!, list = frames[i]!, clip = s.visual === 'footage'; return show(sceneHtml(s, brand, f, src, list.length ? { html: `<img id="v" src="${list[still ? list.length - 1 : 0]}" alt="">`, shade: clip, ...(clip || deep ? {} : { tint: palette(brand, s.tone).bg }) } : undefined).replace(' data-clip', sizes[i] ? ` data-clip="${sizes[i]}"` : ' data-clip')); };
     const files: string[] = [];
     if (still) {
       for (const [i, s] of scenes.entries()) { signal.throwIfAborted(); await mount(i); await page.evaluate(([t]) => window.pose(document, t!, t!), [Math.max(3, s.seconds)]); const name = `scene-${String(i + 1).padStart(2, '0')}.jpg`; await page.screenshot({ path: join(dir, name), type: 'jpeg', quality: 90 }); files.push(name); report(++done, total, `Finishing scene ${i + 1}`); }

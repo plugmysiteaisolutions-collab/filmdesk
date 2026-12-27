@@ -18,10 +18,10 @@ export const Frame = memo(function Frame({ scene, brand, format, at, assets, lab
   useLayoutEffect(() => { const el = box.current!; const o = new ResizeObserver(() => setW(el.clientWidth)); o.observe(el); setW(el.clientWidth); return () => o.disconnect(); }, []);
   useLayoutEffect(() => { const el = inner.current!; el.innerHTML = html; fitText(el); let live = true; void document.fonts.ready.then(() => { if (live) fitText(el); }); return () => { live = false; }; }, [html]);
   useLayoutEffect(() => {
-    const el = inner.current!, draw = () => pose(el, at ?? scene.seconds, scene.seconds); draw();
-    // A demo is measured from its picture, so draw again once that has arrived.
-    const media = [...el.querySelectorAll('.shot img, .shot video')]; media.forEach((m) => { m.addEventListener('load', draw); m.addEventListener('loadedmetadata', draw); });
-    return () => media.forEach((m) => { m.removeEventListener('load', draw); m.removeEventListener('loadedmetadata', draw); });
+    const el = inner.current!, draw = () => pose(el, at ?? scene.seconds, scene.seconds), arrived = () => { fitText(el); draw(); }; draw();
+    // A demo is measured from its picture, and a tall clip moves the words, so draw again once it has arrived.
+    const media = [...el.querySelectorAll('.shot img, .shot video, .bg img, .bg video')]; media.forEach((m) => { m.addEventListener('load', arrived); m.addEventListener('loadedmetadata', arrived); });
+    return () => media.forEach((m) => { m.removeEventListener('load', arrived); m.removeEventListener('loadedmetadata', arrived); });
   }, [html, at, scene.seconds]);
   useEffect(() => {
     if (playing === undefined) return; const from = scene.from ?? 0, off: (() => void)[] = [];

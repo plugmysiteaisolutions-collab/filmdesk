@@ -1,6 +1,6 @@
 import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSink, CanvasSource, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output, QUALITY_HIGH } from 'mediabunny';
 import { HOLD } from '../../../src/core/cuts.ts';
-import { format } from '../../../src/core/formats.ts';
+import { format, seat } from '../../../src/core/formats.ts';
 import { styled } from '../../../src/core/styles.ts';
 import type { Brand, Film, Scene } from '../../../src/core/schema.ts';
 import { filmScore, score, turnOf } from '../../../src/render/music.ts';
@@ -53,6 +53,15 @@ export function soundtrack(style: string, scenes: Scene[], talk: Talk[], music: 
   const made = new AudioBuffer({ length: m.left.length, numberOfChannels: 2, sampleRate: m.rate }); made.copyToChannel(new Float32Array(m.left), 0); made.copyToChannel(new Float32Array(m.right), 1); return made;
 }
 
+/** Paints a soft, darker copy of a picture over the whole frame. Shrinking it a lot and growing it again is quick, and works in browsers without canvas filters. */
+function softener(W: number, H: number) {
+  const make = (w: number) => { const x = document.createElement('canvas'); x.width = w; x.height = Math.max(2, Math.round((w * H) / W)); const c = x.getContext('2d')!; c.imageSmoothingQuality = 'high'; return { x, c }; }, steps = [make(24), make(96), make(384)];
+  return (to: CanvasRenderingContext2D, from: CanvasImageSource & { width: number; height: number }) => {
+    const h = (from.width * H) / W; steps.reduce<{ from: CanvasImageSource; cut: [number, number, number, number] }>((p, s) => { s.c.drawImage(p.from, ...p.cut, 0, 0, s.x.width, s.x.height); return { from: s.x, cut: [0, 0, s.x.width, s.x.height] }; }, { from, cut: [0, (from.height - h) / 2, from.width, h] });
+    to.imageSmoothingQuality = 'high'; to.drawImage(steps[2]!.x, 0, 0, W, H); to.fillStyle = 'rgba(0,0,0,.45)'; to.fillRect(0, 0, W, H);
+  };
+}
+
 /** Makes the film, or one picture for each scene, in the visitor's own browser. Nothing is uploaded. */
 export async function makeFilm(job: Job, save: (name: string, body: Blob) => void, report: (done: number, total: number, note: string) => void, stop: AbortSignal): Promise<string[]> {
   // The voice is made first, because a scene lasts at least as long as its line.
@@ -79,15 +88,16 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
     }
     for (const [i, s] of scenes.entries()) {
       const own = (s.visual === 'footage' || s.visual === 'demo') && s.assets[0] ? job.asset(s.assets[0]) : null, clip = own?.type.startsWith('video/') ? await film(own.blob) : null, n = still ? 1 : Math.round(s.seconds * FPS);
-      const page = await painter.show(sceneHtml(s, brand, f, (id) => pictures.get(id) ?? '', clip && s.visual === 'footage' ? { html: '', shade: true } : undefined), STAGE_CSS, fitText); if (clip && s.visual === 'footage') (page.firstElementChild as HTMLElement).style.background = 'none';
+      const page = await painter.show(sceneHtml(s, brand, f, (id) => pictures.get(id) ?? '', clip && s.visual === 'footage' ? { html: '', shade: true } : undefined).replace(' data-clip', clip ? ` data-clip="${clip.track.displayWidth},${clip.track.displayHeight}"` : ' data-clip'), STAGE_CSS, fitText); if (clip && s.visual === 'footage') (page.firstElementChild as HTMLElement).style.background = 'none';
+      const at = clip && s.visual === 'footage' ? seat(W, H, clip.track.displayWidth, clip.track.displayHeight) : null, soft = at && softener(W, H);
       // A screen recording plays inside the demo window, so its picture there is swapped on every frame.
       const screen = s.visual === 'demo' ? page.querySelector<HTMLImageElement>('.shot img') : null;
-      const shots = clip && new CanvasSink(clip.track, s.visual === 'demo' ? { width: job.quality === '4k' ? 2560 : 1280, poolSize: 2 } : { width: W, height: H, fit: 'cover', poolSize: 2 }).canvasesAtTimestamps(Array.from({ length: n }, (_, q) => ((s.from ?? 0) + q / FPS) % clip.length));
+      const shots = clip && new CanvasSink(clip.track, s.visual === 'demo' ? { width: job.quality === '4k' ? 2560 : 1280, poolSize: 2 } : { width: at ? even(at.width) : W, height: H, fit: 'cover', poolSize: 2 }).canvasesAtTimestamps(Array.from({ length: n }, (_, q) => ((s.from ?? 0) + q / FPS) % clip.length));
       for (let q = 0; q < n; q++) {
         stop.throwIfAborted(); const t = still ? Math.max(3, s.seconds) : q / FPS, shot = shots ? (await shots.next()).value : null;
         if (screen && shot) { screen.src = (shot.canvas as HTMLCanvasElement).toDataURL('image/jpeg', 0.9); await screen.decode().catch(() => {}); }
         pose(page, t, still ? t : s.seconds);
-        if (shot && !screen) { const z = s.items[0] === HOLD ? 1 : 1 + 0.05 * (q / n); c.drawImage(shot.canvas, (W - W * z) / 2, (H - H * z) / 2, W * z, H * z); }
+        if (shot && !screen) { const z = s.items[0] === HOLD ? 1 : 1 + 0.05 * (q / n), X = (W - W * z) / 2, Y = (H - H * z) / 2; if (at && soft) { soft(c, shot.canvas); c.drawImage(shot.canvas, X + at.x * z, Y, at.width * z, H * z); } else c.drawImage(shot.canvas, X, Y, W * z, H * z); }
         await painter.paint(c);
         if (still) { const name = `scene-${String(i + 1).padStart(2, '0')}.jpg`; save(name, await toBlob(canvas, 'image/jpeg', 0.9)); names.push(name); }
         else { await picture!.add(done / FPS, 1 / FPS); if (!i && q === Math.min(n - 1, 40)) save('cover.jpg', await toBlob(canvas, 'image/jpeg', 0.9)); }

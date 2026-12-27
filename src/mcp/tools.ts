@@ -13,7 +13,7 @@ import { SiteAdAsk } from '../core/sitead.ts';
 import { STRUCTURES } from '../core/structures.ts';
 import { AiError } from '../ai/write.ts';
 import { PriceAsk } from '../server/shop.ts';
-import { PlanAsk, RenderAsk, UserError, type Studio } from '../server/service.ts';
+import { EveryAsk, PlanAsk, RenderAsk, UserError, type Studio } from '../server/service.ts';
 
 /** The whole platform as tools, for Claude or any other assistant that speaks MCP. */
 export function mcpServer(studio: Studio, ws: string) {
@@ -64,6 +64,7 @@ export function mcpServer(studio: Studio, ws: string) {
   tool('make_test_version', 'Copy a film with a different opening line, to test which one holds attention.', { id, hook: z.string() }, {}, (a) => studio.testVersion(ws, a.id, a.hook));
   tool('check_film', 'Review a film for reading time, unproven claims, missing pictures and format length.', { id }, { read: true }, (a) => studio.review(ws, studio.film(ws, a.id)));
   tool('render_film', 'Start making a video or storyboard. Returns at once; follow it with render_status.', RenderAsk.shape, {}, (a) => studio.render(ws, a));
+  tool('render_every_size', 'Make the same video in four sizes: tall 9:16, feed 4:5, square and wide 16:9. Each one counts as a render. Follow each with render_status.', EveryAsk.shape, {}, (a) => studio.renderEvery(ws, a));
   tool('render_status', 'Progress of a render and links to its finished files.', { id }, { read: true }, (a) => { const r = studio.renderStatus(ws, a.id); return { ...r, files: r.files.map((f) => `${studio.publicUrl}/api/renders/${r.id}/${f}`) }; });
   tool('plan_posts', 'Suggest a posting plan. Nothing is added until you call save_post.', PlanAsk.shape, { open: true }, (a) => studio.plan(ws, a));
   tool('list_posts', 'The content calendar, with tracked links and clicks.', {}, { read: true }, () => studio.posts(ws));
