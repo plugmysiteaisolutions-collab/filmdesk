@@ -7,7 +7,7 @@ import { Button, Field, Page, Pick, PickMany, Problem, Waiting } from '../ui.tsx
 
 export function FilmsPage({ options }: { options: Options }) {
   const { data, error } = useData<(Saved<Film> & { score: number })[]>('/films'), { data: brand } = useData<Brand | null>('/brand');
-  return <Page title="Films" action={<><a className="btn plain" href="#films/real">Real footage ad</a><a className="btn plain" href="#films/stories">Stories, scene by scene</a><a className="btn plain" href="#films/workflows">Workflows</a><a className="btn plain" href="#films/mine">Your own video</a><a className="btn main" href="#films/new">New film</a></>}>
+  return <Page title="Films" action={<><a className="btn plain" href="#films/real">Real footage ad</a><a className="btn plain" href="#films/stories">Stories, scene by scene</a><a className="btn plain" href="#films/workflows">Workflows</a><a className="btn plain" href="#films/mine">Your own video</a><a className="btn plain" href="#films/clips">Long video into clips</a><a className="btn main" href="#films/new">New film</a></>}>
     {!data ? <Waiting error={error} /> : !data.length ? <div className="empty"><h2>No films yet</h2><p>Pick a story, say what it is about, and get a full script with pictures in a minute.</p><a className="btn main" href="#films/new">Make your first film</a></div>
       : <ul className="films">{data.map((f) => { const fmt = options.formats.find((x) => x.id === f.brief.formats[0])!; return <li key={f.id}><a href={`#films/${f.id}`}><div className="thumb">{brand && <Frame scene={f.scenes[0]!} brand={styled(brand, f)} format={fmt} />}</div><b>{f.title}</b><span className="dim">{fmt.name}, {secs(f)} s. {f.score === 100 ? 'Ready to make' : 'Has notes to fix'}</span></a></li>; })}</ul>}
   </Page>;

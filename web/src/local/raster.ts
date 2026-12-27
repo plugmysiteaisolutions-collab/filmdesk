@@ -1,5 +1,6 @@
 import instrument from '@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2?url';
 import instrumentExt from '@fontsource/instrument-serif/files/instrument-serif-latin-ext-400-normal.woff2?url';
+import instrumentItalic from '@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2?url';
 import jetbrains from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2?url';
 import jetbrainsExt from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-700-normal.woff2?url';
 import space from '@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2?url';
@@ -22,14 +23,14 @@ import montserratExt from '@fontsource/montserrat/files/montserrat-latin-ext-800
 import outfit from '@fontsource/outfit/files/outfit-latin-800-normal.woff2?url';
 import outfitExt from '@fontsource/outfit/files/outfit-latin-ext-800-normal.woff2?url';
 
-const FACES: Array<[family: string, weight: number, latin: string, more?: string]> = [['Outfit', 800, outfit, outfitExt], ['Montserrat', 800, montserrat, montserratExt], ['Anton', 400, anton, antonExt], ['Inter', 500, inter5, inter5Ext], ['Inter', 700, inter7, inter7Ext], ['Caveat', 700, caveat], ['Instrument Serif', 400, instrument, instrumentExt], ['JetBrains Mono', 700, jetbrains, jetbrainsExt], ['Space Grotesk', 700, space, spaceExt], ['Sora', 800, sora, soraExt], ['Bricolage Grotesque', 800, bricolage, bricolageExt], ['Space Mono', 700, spacemono, spacemonoExt]];
+const FACES: Array<[family: string, weight: number, latin: string, more?: string, slant?: string]> = [['Outfit', 800, outfit, outfitExt], ['Montserrat', 800, montserrat, montserratExt], ['Anton', 400, anton, antonExt], ['Inter', 500, inter5, inter5Ext], ['Inter', 700, inter7, inter7Ext], ['Caveat', 700, caveat], ['Instrument Serif', 400, instrument, instrumentExt, instrumentItalic], ['JetBrains Mono', 700, jetbrains, jetbrainsExt], ['Space Grotesk', 700, space, spaceExt], ['Sora', 800, sora, soraExt], ['Bricolage Grotesque', 800, bricolage, bricolageExt], ['Space Mono', 700, spacemono, spacemonoExt]];
 export const dataUrl = (b: Blob) => new Promise<string>((ok, fail) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => fail(r.error); r.readAsDataURL(b); });
 const loaded = new Map<string, Promise<string>>();
 const load = (url: string) => { let p = loaded.get(url); if (!p) loaded.set(url, (p = fetch(url).then((r) => { if (!r.ok) throw new Error('A font did not load.'); return r.blob(); }).then(dataUrl))); p.catch(() => loaded.delete(url)); return p; };
 /** The fonts a page uses, written into its styles. A picture made from a page cannot load anything itself. */
 async function fonts(html: string) {
   const accents = /[\u0100-\u024f\u1e00-\u1eff]/.test(html), out: string[] = [];
-  for (const [family, weight, latin, more] of FACES) if (family === 'Inter' || html.includes(family)) { out.push(`@font-face{font-family:'${family}';font-weight:${weight};src:url(${await load(latin)})}`); if (accents && more) out.push(`@font-face{font-family:'${family}';font-weight:${weight};src:url(${await load(more)});unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+2C60-2C7F}`); }
+  for (const [family, weight, latin, more, slant] of FACES) if (family === 'Inter' || html.includes(family)) { if (slant) out.push(`@font-face{font-family:'${family}';font-style:italic;font-weight:${weight};src:url(${await load(slant)})}`); out.push(`@font-face{font-family:'${family}';font-weight:${weight};src:url(${await load(latin)})}`); if (accents && more) out.push(`@font-face{font-family:'${family}';font-weight:${weight};src:url(${await load(more)});unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+2C60-2C7F}`); }
   return out.join('');
 }
 

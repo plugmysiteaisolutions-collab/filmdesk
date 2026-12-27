@@ -6,8 +6,10 @@ import { OWN, PAUSE, phrases, type Spoken } from './voice.ts';
  * One filmed clip, cut into pieces with a caption on each. The sound of the kept pieces becomes the film's voice track,
  * so a picture can cover a piece while the person keeps talking.
  */
-export type Piece = { from: number; to: number; text: string; /** A picture or clip shown over this piece. The voice goes on underneath. */ cover?: string | undefined; /** Wider than it is tall, such as a product screen. It is shown whole, in a window. */ wide?: boolean };
+export type Piece = { from: number; to: number; text: string; /** A picture or clip shown over this piece. The voice goes on underneath. */ cover?: string | undefined; /** Wider than it is tall, such as a product screen. It is shown whole, in a window. */ wide?: boolean; /** The moment of the clip each word is said, when we heard it. */ said?: number[] };
 export type Word = { text: string; from: number; to: number };
+/** Written on a scene, it holds the second each word of the caption is said, so the words come up with the voice. */
+export const SAID = 'said: ';
 /** Marks a shot that does not slowly zoom, so a cut inside one clip does not jump. */
 export const HOLD = 'hold';
 export const MIN = 1, MAX = 20, MOST = 23;
@@ -21,7 +23,7 @@ export function tidy(pieces: Piece[], total: number): Piece[] {
     let from = snap(Math.max(0, p.from, 0)), to = snap(Math.min(total, p.to)); if (to - from < 0.1) continue;
     const last = out.at(-1);
     // A sliver joins the piece before it when they touch. Otherwise it grows until it can be seen.
-    if (to - from < MIN) { if (last && from - last.to < 0.05 && to - last.from <= MAX && !last.cover && !p.cover) { last.to = to; last.text = [last.text, p.text].filter(Boolean).join(' ').slice(0, 140); continue; } to = Math.min(Math.floor(total * FPS) / FPS, from + MIN); from = Math.max(0, to - MIN); }
+    if (to - from < MIN) { if (last && from - last.to < 0.05 && to - last.from <= MAX && !last.cover && !p.cover) { last.to = to; last.text = [last.text, p.text].filter(Boolean).join(' ').slice(0, 140); if (last.said && p.said) last.said = [...last.said, ...p.said]; continue; } to = Math.min(Math.floor(total * FPS) / FPS, from + MIN); from = Math.max(0, to - MIN); }
     for (let a = from; a < to - 0.01; a += MAX) out.push({ ...p, from: a, to: Math.min(to, a + MAX), text: a === from ? p.text : '' });
   }
   return out;
@@ -60,7 +62,7 @@ export function captioned(words: Word[], total: number): Piece[] {
     return cuts.map((c, i) => s.slice(c, cuts[i + 1]));
   });
   let groups = share(6, 2.4); for (let k = 1; groups.length > MOST && k < 12; k++) groups = share(6 + k * 2, Math.max(2.4, long / 18) + k * 0.5);
-  const out: Piece[] = groups.map((g) => ({ from: Math.max(0, g[0]!.from - 0.08), to: Math.min(total, g.at(-1)!.to + 0.12), text: g.map((w) => w.text.trim()).join(' ').slice(0, 140) }));
+  const out: Piece[] = groups.map((g) => ({ from: Math.max(0, g[0]!.from - 0.08), to: Math.min(total, g.at(-1)!.to + 0.12), text: g.map((w) => w.text.trim()).join(' ').slice(0, 140), said: g.map((w) => w.from) }));
   // Pieces that follow on directly meet in the middle, so no word is said twice.
   for (let i = 1; i < out.length; i++) { const a = out[i - 1]!, b = out[i]!; if (b.from - a.to < 0.45) { const m = Math.max(a.from, (a.to + b.from) / 2); a.to = m; b.from = m; } }
   return tidy(out, total).slice(0, MOST);
@@ -71,11 +73,14 @@ export function joined({ samples, rate }: Spoken, pieces: Piece[]): Spoken {
   for (const p of pieces) { const a = Math.round(p.from * rate), start = Math.round(at * rate), n = Math.round(size(p) * rate); for (let i = 0; i < n && start + i < out.length; i++) out[start + i] = (samples[a + i] ?? 0) * Math.min(1, i / fade, (n - i) / fade); at += size(p); }
   return { samples: out, rate };
 }
+const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
+/** The timing only holds while the caption still has the words we heard. */
+const timed = (p: Piece) => (p.said?.length && p.said.length === count(p.text) && p.said.length <= 22 ? [SAID + p.said.map((t) => Math.max(0, t - p.from).toFixed(2)).join(' ')] : []);
 /** The film. `voice` is the stored sound of the pieces, and is empty for a clip without any. */
-export function cutFilm(ask: { clip: string; pieces: Piece[]; style: StyleId; title: string; voice: string; end: { text: string; small: string } | null }, brand: Pick<Brand, 'name'>): Film {
-  const scenes = ask.pieces.map((p, i) => ({ id: `cut-${i + 1}`, role: p.cover ? 'Picture over the voice' : `Piece ${i + 1}`, headline: p.text, visual: p.cover && p.wide ? 'demo' : 'footage', assets: [p.cover ?? ask.clip], from: p.cover ? 0 : p.from, seconds: size(p), voice: PAUSE, items: p.cover ? [] : [HOLD], tone: 'light' }));
+export function cutFilm(ask: { clip: string; pieces: Piece[]; style: StyleId; /** The color of the key words. Left out, it is the brand's. */ accent?: string; /** A mood for the music, see `filmScore`. */ mood?: string; title: string; voice: string; end: { text: string; small: string } | null }, brand: Pick<Brand, 'name'>): Film {
+  const scenes = ask.pieces.map((p, i) => ({ id: `cut-${i + 1}`, role: p.cover ? 'Picture over the voice' : `Piece ${i + 1}`, headline: p.text, visual: p.cover && p.wide ? 'demo' : 'footage', assets: [p.cover ?? ask.clip], from: p.cover ? 0 : p.from, seconds: size(p), voice: PAUSE, items: [...(p.cover ? [] : [HOLD]), ...(ask.mood && !i ? [`music: ${ask.mood}`] : []), ...timed(p)], tone: 'light' }));
   return Film.parse({
-    title: (ask.title || `${brand.name}: my video`).slice(0, 120), style: ask.style, ownColors: true, workflow: 'my-video', narrator: ask.voice && OWN + ask.voice,
+    title: (ask.title || `${brand.name}: my video`).slice(0, 120), style: ask.style, ownColors: true, accent: ask.accent ?? '', workflow: 'my-video', narrator: ask.voice && OWN + ask.voice,
     brief: Brief.parse({ structure: 'founder-launch', formats: ['reel'], seconds: Math.max(6, Math.min(180, Math.round(lasts(ask.pieces) + (ask.end ? 3 : 0)))) }),
     scenes: [...scenes, ...(ask.end ? [{ id: 'cut-end', role: 'Ending', headline: ask.end.text, sub: ask.end.small, voice: PAUSE, visual: 'words', seconds: 3, tone: 'dark' }] : [])],
   });
