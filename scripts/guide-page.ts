@@ -11,7 +11,7 @@ export const foot = () => `<footer class="foot"><nav aria-label="All pages">${FO
 
 /** The last word of a heading is set in the other typeface. A single word is left alone. */
 const styled = (h: string) => { const at = h.lastIndexOf(' '); return at < 0 ? h : `${h.slice(0, at)} <em>${h.slice(at + 1)}</em>`; };
-const film = (file: string, name: string, more = '') => `<a class="film${more}" href="/films/${file}.mp4?v=3" data-name="${esc(name)}" aria-label="Play ${esc(name)}"><img src="/films/light/${file}.webp" alt="" width="360" height="640"${more.includes('mid') ? ' fetchpriority="high"' : ' loading="lazy"'}><i aria-hidden="true"></i></a>`;
+const film = (file: string, name: string, more = '') => `<a class="film${more}" href="/films/${file}.mp4?v=3" data-name="${esc(name)}" aria-label="Play ${esc(name)}"><img src="/films/light/${file}.webp" alt="${esc(`Still from the film ${name}`)}" width="360" height="640"${more.includes('mid') ? ' fetchpriority="high"' : ' loading="lazy"'}><i aria-hidden="true"></i></a>`;
 
 const FINISHED = ADS.filter((a) => a.look || a.design || a.way).map((a) => { const dir = a.look ? 'niche' : a.design ? 'design' : 'way'; return { id: a.id, name: a.name, file: `${dir}/${a.id.slice(a.id.indexOf('-') + 1)}` }; });
 /** A mix of ads that starts with the page's own, and differs from page to page. */
