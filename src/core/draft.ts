@@ -49,7 +49,7 @@ export function draftFilm(brand: Brand, brief: Brief): Film {
   const trade = industry(brand.industry);
   return {
     title: `${plan.name}: ${clip(brief.topic || brand.name, 70)}`, brief, scenes, hooks: trade.ideas.slice(0, 3),
-    caption: [plain(scenes[0]!.headline), brief.topic, map.action, brand.website].filter(Boolean).join('\n\n'), hashtags: [], status: 'draft', style: 'studio', ownColors: false, workflow: '',
+    caption: [plain(scenes[0]!.headline), brief.topic, map.action, brand.website].filter(Boolean).join('\n\n'), hashtags: [], status: 'draft', style: 'studio', ownColors: false, workflow: '', narrator: '',
   };
 }
 

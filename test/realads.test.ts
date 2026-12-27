@@ -3,37 +3,39 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkFilm } from '../src/core/checks.ts';
 import { format } from '../src/core/formats.ts';
-import { endLine, LETTERING, realAd, SCRIPTS, SHOTS, TURN } from '../src/core/realads.ts';
+import { ADS, endLine, linesFor, LETTERING, realAd, type Script } from '../src/core/realads.ts';
 import { Brand } from '../src/core/schema.ts';
 import { structure } from '../src/core/structures.ts';
 import { styled } from '../src/core/styles.ts';
 import { filmScore, turnOf } from '../src/render/music.ts';
 import { sceneHtml } from '../src/render/stage.ts';
 
-const brand = Brand.parse({ name: 'Oakline Repairs', action: 'Book online' }), clips = Object.fromEntries(SHOTS.map((s) => [s.id, `id-${s.id}`]));
-const ad = (s: (typeof SCRIPTS)[number], style = LETTERING[0]!.id) => realAd({ script: s.id, lines: s.lines, end: endLine(s, brand), style, clips }, brand);
+const brand = Brand.parse({ name: 'Oakline Repairs', action: 'Book online' }), HOME = ADS.find((a) => a.id === 'home')!, SHOTS = HOME.shots, SCRIPTS = HOME.scripts, clips = Object.fromEntries(ADS.flatMap((a) => a.shots).map((s) => [s.id, `id-${s.id}`]));
+const ad = (s: Script, style = LETTERING[0]!.id, which = 'home') => realAd({ ad: which, script: s.id, lines: linesFor(s, brand), end: endLine(s, brand), style, clips }, brand);
 const dir = join(import.meta.dirname, '../web/public/real');
 
 describe('Real footage ads', () => {
-  it('has a line for every shot, a real story type, and nothing to fix, in every script', () => {
-    for (const s of SCRIPTS) { expect(s.lines, s.id).toHaveLength(SHOTS.length); expect(structure(s.tale).id).toBe(s.tale); expect(checkFilm(ad(s), brand).filter((c) => c.level === 'fix'), s.id).toEqual([]); }
+  it('has a line for every shot, a real story type, and nothing to fix, in every script of every ad', () => {
+    for (const a of ADS) for (const s of a.scripts) { expect(s.lines, s.id).toHaveLength(a.shots.length); expect(structure(s.tale).id).toBe(s.tale); expect(checkFilm(ad(s, 'cinema', a.id), brand).filter((c) => c.level === 'fix'), s.id).toEqual([]); }
   });
   it('uses the customer’s own words, name and clips', () => {
-    const film = realAd({ script: 'own', lines: SHOTS.map((_, i) => ({ text: `Line ${i}`, small: '' })), end: { text: 'Come by', small: 'Oakline Repairs' }, style: 'cinema', clips }, brand);
+    const film = realAd({ ad: 'home', script: 'own', lines: SHOTS.map((_, i) => ({ text: `Line ${i}`, small: '' })), end: { text: 'Come by', small: 'Oakline Repairs' }, style: 'cinema', clips }, brand);
     expect(film.scenes.map((s) => s.headline)).toEqual([...SHOTS.map((_, i) => `Line ${i}`), 'Come by']); expect(film.scenes.slice(0, -1).map((s) => s.assets[0])).toEqual(SHOTS.map((s) => `id-${s.id}`));
   });
-  it('says on the last card that the people are actors', () => { for (const s of SCRIPTS) expect(ad(s).scenes.at(-1)!.sub).toContain('Dramatization'); });
+  it('puts only their own words on the last card', () => { for (const a of ADS) for (const s of a.scripts) expect(ad(s, 'cinema', a.id).scenes.at(-1)!.sub).toBe(endLine(s, brand).small); });
   it('keeps the captions low, and draws no shade over a shot without words', () => {
     const film = ad(SCRIPTS[0]!), look = styled(brand, film), f = format('reel'), src = () => 'x';
     expect(sceneHtml(film.scenes[0]!, look, f, src)).toContain(`top:${f.h * 0.56}px`); expect(sceneHtml({ ...film.scenes[0]!, headline: '', sub: '' }, look, f, src)).not.toContain('linear-gradient(transparent');
   });
   it('holds the music back until the trouble ends', () => {
-    const film = ad(SCRIPTS[0]!), turn = turnOf(film.style, film.scenes)!; expect(turn).toBe(SHOTS.findIndex((s) => s.id === TURN)); expect(turnOf('studio', film.scenes)).toBeUndefined();
+    for (const a of ADS) expect(turnOf('cinema', ad(a.scripts[0]!, 'cinema', a.id).scenes)).toBe(a.shots.findIndex((x) => x.id === a.turn));
+    const film = ad(SCRIPTS[0]!), turn = turnOf(film.style, film.scenes)!; expect(turnOf('studio', film.scenes)).toBeUndefined();
     const { left, rate } = filmScore(film.scenes, turn), at = film.scenes.slice(0, turn).reduce((n, s) => n + s.seconds, 0), loud = (a: number, b: number) => Math.sqrt(left.slice(a * rate, b * rate).reduce((n, v) => n + v * v, 0) / ((b - a) * rate));
     expect(left.length).toBe(Math.round(film.scenes.reduce((n, s) => n + s.seconds, 0) * rate)); expect(left.every(Number.isFinite)).toBe(true); expect(loud(at + 0.5, at + 3)).toBeGreaterThan(loud(1, 3));
   });
   it('ships every clip, small enough to load, with its source', () => {
     const credits = readFileSync(join(dir, 'CREDITS.md'), 'utf8');
-    for (const s of SHOTS) { expect(existsSync(join(dir, s.file)), s.file).toBe(true); expect(statSync(join(dir, s.file)).size).toBeLessThan(4_000_000); expect(credits).toContain(s.file); }
+    const all = ADS.flatMap((a) => a.shots); expect(new Set(all.map((s) => s.id)).size).toBe(all.length);
+    for (const s of all) { expect(existsSync(join(dir, s.file)), s.file).toBe(true); expect(statSync(join(dir, s.file)).size).toBeLessThan(4_000_000); expect(credits).toContain(s.file); }
   });
 });

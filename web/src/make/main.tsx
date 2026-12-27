@@ -1,5 +1,5 @@
 import '../zod.ts';
-import '@fontsource-variable/archivo/wdth.css'; import '@fontsource/outfit/800.css'; import '@fontsource/inter/500.css'; import '@fontsource/inter/700.css'; import '@fontsource/anton/400.css'; import '@fontsource/montserrat/800.css'; import '@fontsource/caveat/700.css';
+import '@fontsource-variable/archivo/wdth.css'; import '@fontsource-variable/geist'; import '@fontsource/instrument-serif/400.css'; import '@fontsource/instrument-serif/400-italic.css'; import '@fontsource/outfit/800.css'; import '@fontsource/inter/500.css'; import '@fontsource/inter/700.css'; import '@fontsource/anton/400.css'; import '@fontsource/montserrat/800.css'; import '@fontsource/caveat/700.css';
 import './make.css';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -17,8 +17,9 @@ function App() {
   if (error) return <main className="alone"><h1>We will be back soon.</h1><p>{error}</p></main>; if (!info) return <p className="alone" role="status">Loading</p>;
   // Links use a dash. The studio's own links use a slash, and both work.
   const [, page = '', id = ''] = hash.match(/^([a-z]+)(?:[/-](.*))?$/) ?? [];
+  if (LIVE) document.documentElement.classList.add('fd');
   return <InfoContext value={info}><StageStyles /><a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.querySelector<HTMLElement>('main')?.focus(); }}>Skip to content</a>
-    <header className="top"><a className="brand" href="#"><i aria-hidden="true" />{info.name}</a><nav aria-label="Main">{LIVE && <><a href="#memes">Memes</a><a href="#playbooks">Playbooks</a></>}<a href="#examples">Examples</a><a href="#prices">Prices</a>{LIVE && <a href="#contact">Contact</a>}</nav>{LIVE ? <a className="btn main" href="/studio">Open the studio</a> : page !== 'create' && page !== 'change' && <a className="btn main" href="#create">Make yours</a>}</header>
+    <header className="top"><a className="brand" href="#"><i aria-hidden="true" />{info.name}</a><nav aria-label="Main">{LIVE && <><a href="#ads">Ads</a><a href="#yours">Your video</a><a href="#memes">Memes</a><a href="#playbooks">Playbooks</a></>}<a href="#examples">{LIVE ? '3D films' : 'Examples'}</a><a href="#prices">Prices</a>{LIVE && <a href="#contact">Contact</a>}</nav>{LIVE ? <a className="btn main" href="/studio">Open the studio</a> : page !== 'create' && page !== 'change' && <a className="btn main" href="#create">Make yours</a>}</header>
     {page === 'create' ? <CreatePage key={hash} from={id} /> : page === 'change' ? <ChangePage key={id} code={id} /> : page === 'member' ? <MemberPage key={id} code={id} /> : page === 'order' ? <OrderPage key={id} code={id} /> : page === 'build' ? <BuildPage key={id} packed={id} /> : page === 'sent' && LIVE ? <SentPage code={id} /> : LIVE ? <FrontPage /> : <HomePage />}
     <footer><span>{info.name}</span>{SHOWING && <span>This is a copy for looking around. It does not send or keep orders.</span>}{LIVE && <><a href="/desk">Research (paid)</a><span>Made by <a href="https://plugmysite.com">PlugMySite</a></span><a href="/privacy">Privacy</a><a href="/terms">Terms</a></>}{info.email && <a href={`mailto:${info.email}`}>{info.email}</a>}</footer></InfoContext>;
 }

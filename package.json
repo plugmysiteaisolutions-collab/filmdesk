@@ -27,6 +27,7 @@
     "@ai-sdk/openai": "^4.0.144",
     "@ai-sdk/openai-compatible": "^3.0.112",
     "@fontsource-variable/archivo": "^6.0.0",
+    "@fontsource-variable/geist": "^6.0.0",
     "@fontsource/anton": "^6.0.0",
     "@fontsource/bricolage-grotesque": "^6.0.0",
     "@fontsource/caveat": "^6.0.0",

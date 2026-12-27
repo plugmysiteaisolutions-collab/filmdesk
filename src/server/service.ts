@@ -1,4 +1,4 @@
-import { VOICE_IDS } from '../core/voice.ts';
+import { PAUSE, VoicePick } from '../core/voice.ts';
 import { randomUUID } from 'node:crypto';
 import { story, storyFilm, type Version } from '../core/shop.ts';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -33,7 +33,7 @@ export type Keep = Omit<Store, 'db'>;
 export class UserError extends Error { constructor(message: string, readonly status: 400 | 402 | 404 | 409 | 429 = 400) { super(message); } }
 
 export type Asset = { name: string; type: string; ext: string; size: number };
-export const RenderAsk = z.object({ filmId: z.string(), format: z.string(), look: z.enum(LOOKS).default('3d'), quality: z.enum(['storyboard', 'draft', 'final', '4k']).default('draft'), music: z.boolean().default(true), sound: z.boolean().default(false), voice: z.enum(['', ...VOICE_IDS]).default('') });
+export const RenderAsk = z.object({ filmId: z.string(), format: z.string(), look: z.enum(LOOKS).default('3d'), quality: z.enum(['storyboard', 'draft', 'final', '4k']).default('draft'), music: z.boolean().default(true), sound: z.boolean().default(false), voice: VoicePick.default('') });
 export type RenderAsk = z.infer<typeof RenderAsk>;
 export type Render = RenderAsk & { title: string; status: 'waiting' | 'running' | 'done' | 'failed' | 'stopped'; done: number; total: number; note: string; left?: number; tries?: number; files: string[]; created: string; film: Film; brand: Brand };
 export type Renderer = { start(ws: string, id: string): void; stop(ws: string, id: string): void; close(): Promise<void>; has3d: boolean };
@@ -47,6 +47,7 @@ const SNIFF: Array<[ext: string, type: string, test: (b: Uint8Array) => boolean]
   ['png', 'image/png', (b) => starts(b, 137, 80, 78, 71, 13, 10, 26, 10)],
   ['jpg', 'image/jpeg', (b) => starts(b, 0xff, 0xd8, 0xff)],
   ['webp', 'image/webp', (b) => text(b, 0, 4) === 'RIFF' && text(b, 8, 12) === 'WEBP'],
+  ['wav', 'audio/wav', (b) => text(b, 0, 4) === 'RIFF' && text(b, 8, 12) === 'WAVE'],
   ['mov', 'video/quicktime', (b) => text(b, 4, 12) === 'ftypqt  '],
   ['mp4', 'video/mp4', (b) => text(b, 4, 8) === 'ftyp' && !/heic|heix|mif1|avif/.test(text(b, 8, 12))],
   ['webm', 'video/webm', (b) => starts(b, 0x1a, 0x45, 0xdf, 0xa3)],
@@ -147,7 +148,7 @@ export class Studio {
   }
   subtitles(ws: string, id: string) {
     const t = (s: number) => new Date(s * 1000).toISOString().slice(11, 23).replace('.', ','); let at = 0;
-    return this.film(ws, id).scenes.map((s) => { const a = at; at += s.seconds; return [a, at, s.voice || s.headline.replaceAll('*', '')] as const; }).filter((x) => x[2]).map(([a, b, x], i) => `${i + 1}\n${t(a)} --> ${t(b)}\n${x}\n`).join('\n');
+    return this.film(ws, id).scenes.map((s) => { const a = at; at += s.seconds; return [a, at, (s.voice !== PAUSE && s.voice) || s.headline.replaceAll('*', '')] as const; }).filter((x) => x[2]).map(([a, b, x], i) => `${i + 1}\n${t(a)} --> ${t(b)}\n${x}\n`).join('\n');
   }
 
   // Calendar

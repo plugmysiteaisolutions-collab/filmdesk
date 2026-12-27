@@ -1,5 +1,5 @@
 import { FAQ } from '../../../src/core/faq.ts';
-import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, draftCard, TEMPLATES, template } from '../../../src/core/cards.ts';
 import { draftFilm } from '../../../src/core/draft.ts';
 import { format } from '../../../src/core/formats.ts';
@@ -10,12 +10,14 @@ import { DEMOS, forBudget, Make, makeBrand, makeFilm, story, THEMES } from '../.
 import { STRUCTURES } from '../../../src/core/structures.ts';
 import { sendLead } from '../lead.ts';
 import { CardStyles, CardView, cardPng, saveAs } from '../pages/Cards.tsx';
-import { Frame, Player } from '../Preview.tsx';
+import { ADS } from '../../../src/core/realads.ts';
+import { CutDemo, Loop, RealAd } from '../Filmed.tsx';
+import { Frame } from '../Preview.tsx';
 import { calm, demo, useInfo } from './api.ts';
 import { BudgetSlider, Packages, Plans } from './Budget.tsx';
 import { startFrom, keepDraft, readDraft } from './draft.ts';
 
-const NONE: never[] = [], VIRAL = ['old-way', 'odd-number', 'pain-point', 'dare', 'x-for-y', 'pov', 'system-map'];
+const VIRAL = ['old-way', 'odd-number', 'pain-point', 'dare', 'x-for-y', 'pov', 'system-map'];
 const Clip = ({ id, label }: { id: string; label: string }) => <video src={demo(id, 'clip.mp4')} poster={demo(id, '1.jpg')} muted loop playsInline autoPlay={!calm()} preload="none" aria-label={label} />;
 
 /** One moving row of 3D scenes. It waits while someone is looking closely, and stands still for reduced motion. */
@@ -30,18 +32,26 @@ function Reel() {
 }
 
 export function FrontPage() {
-  const info = useInfo(), [name, setName] = useState(''), [theme, setTheme] = useState(0), [scene, setScene] = useState(0), [budget, setBudget] = useState(500), [tale, setTale] = useState('old-way');
+  const info = useInfo(), [name, setName] = useState(''), [theme, setTheme] = useState(0), [budget, setBudget] = useState(500), [tale, setTale] = useState('old-way');
   const mine = useMemo(() => Make.parse({ story: 'local', name: name.trim() || 'Your business', colors: THEMES[theme]!.colors, font: 'outfit' }), [name, theme]), brand = useMemo(() => makeBrand(mine), [mine]);
   const film = useMemo(() => draftFilm(brand, Brief.parse({ structure: tale, formats: ['reel'] })), [brand, tale]), keep = () => startFrom({ name: name.trim(), colors: THEMES[theme]!.colors }, '', budget), open = (e: FormEvent) => { e.preventDefault(); keep(); location.href = '/studio'; };
-  const shapes = useMemo(() => (['expect', 'take', 'old-new'] as const).map((id) => draftCard(id, brand)), [brand]), order = (pack = '') => { startFrom({ name: name.trim(), colors: THEMES[theme]!.colors }, pack, budget); location.hash = 'create'; };
+  const order = (pack = '') => { startFrom({ name: name.trim(), colors: THEMES[theme]!.colors }, pack, budget); location.hash = 'create'; };
   return <main id="main" tabIndex={-1} className="front"><CardStyles />
-    <section className="open"><div className="say"><h1>A month of films, memes and posts, from one browser tab</h1><p>Type your business name and watch it all change. Make the files yourself, free for 7 days, or send us the draft and we finish it in 3D.</p>
-      <form onSubmit={open}><label>Business name<input value={name} maxLength={60} autoComplete="organization" placeholder="Oakline Repairs" onChange={(e) => setName(e.target.value)} /></label><button className="btn main big">Open my studio</button></form>
-      <fieldset className="dabs"><legend className="hide">Colors</legend>{THEMES.map((t, i) => <label key={t.id} title={t.name}><input type="radio" name="dab" aria-label={t.name} checked={i === theme} onChange={() => setTheme(i)} /><span style={{ background: `linear-gradient(120deg,${t.colors.primary} 0 58%,${t.colors.accent} 58%)` }} /></label>)}</fieldset><p className="fine">No password. Your films stay in your browser.</p></div>
-      <div className="bench"><Player film={film} brand={brand} format={format('reel')} assets={NONE} scene={Math.min(scene, film.scenes.length - 1)} onScene={setScene} auto={!calm()} /><div>{shapes.map((c) => <CardView key={c.template} card={c} brand={brand} />)}</div></div></section>
+    <section className="open"><div className="say"><h1>{['Your', 'startup,', 'in', 'an', 'ad', 'that', 'looks'].map((w, i) => <span key={w} style={{ '--i': i } as CSSProperties}>{w} </span>)}<em style={{ '--i': 7 } as CSSProperties}>filmed.</em></h1><p>Type your name and watch it land in the film. Then change the words, add your voice and download it.</p>
+      <form onSubmit={open}><label>Company name<input value={name} maxLength={60} autoComplete="organization" placeholder="Northwind" onChange={(e) => setName(e.target.value)} /></label><button className="btn main big">Make my ad</button></form><p className="fine">Free for 7 days. Your films stay in your browser.</p></div>
+      <div className="screen"><RealAd brand={brand} /></div></section>
 
-    <section className="tales" id="films"><header><h2>Seven openings borrowed from X</h2><p>Each one is a full film with a script, pictures, music and a video file. There are {STRUCTURES.length} story types in the studio.</p></header>
-      <div className="tale"><ul>{VIRAL.map((id) => { const s = STRUCTURES.find((x) => x.id === id)!; return <li key={id}><button type="button" aria-pressed={id === tale} onClick={() => { setTale(id); setScene(0); }}><b>{s.name}</b><span>{s.use}</span></button></li>; })}</ul>
+    <section className="strip" id="ads"><header><h2>Real footage. <em>Your words.</em></h2><p>Each one is a finished edit with sound, a script and a last card. You only change what it says.</p></header>
+      <ul>{ADS.map((a) => <li key={a.id}><a href="/studio#films/real" onClick={keep}><Loop id={a.shots.at(-1)!.id} /><b>{a.name}</b><span>{a.use}</span></a></li>)}</ul></section>
+
+    <section className="yours" id="yours"><div className="screen"><CutDemo brand={brand} /></div>
+      <div className="say"><h2>Or put <em>yourself</em> in it</h2><p>Film on your laptop or phone, or bring a clip you have. The studio turns it into something people watch to the end.</p>
+        <dl><div><dt>Cut</dt><dd>Take out the pauses in one press, or cut where you want.</dd></div><div><dt>Caption</dt><dd>It listens and writes the captions. You fix the words.</dd></div><div><dt>Show</dt><dd>Cover any part with your product screen while you keep talking.</dd></div><div><dt>Speak</dt><dd>Record your own voice over any film, or pick one of four.</dd></div></dl>
+        <a className="btn main" href="/studio#films/mine" onClick={keep}>Use my own video</a></div></section>
+
+    <section className="tales" id="films"><header><h2>Seven openings borrowed from X</h2><p>Each one is a full film with a script, pictures, music and a video file. There are {STRUCTURES.length} story types in the studio.</p>
+      <fieldset className="dabs"><legend>Your colors</legend>{THEMES.map((t, i) => <label key={t.id} title={t.name}><input type="radio" name="dab" aria-label={t.name} checked={i === theme} onChange={() => setTheme(i)} /><span style={{ background: `linear-gradient(120deg,${t.colors.primary} 0 58%,${t.colors.accent} 58%)` }} /></label>)}</fieldset></header>
+      <div className="tale"><ul>{VIRAL.map((id) => { const s = STRUCTURES.find((x) => x.id === id)!; return <li key={id}><button type="button" aria-pressed={id === tale} onClick={() => { setTale(id); }}><b>{s.name}</b><span>{s.use}</span></button></li>; })}</ul>
         <div><ol aria-label="The scenes of this film">{film.scenes.slice(0, 4).map((s) => <li key={s.id}><Frame scene={s} brand={brand} format={format('reel')} /></li>)}</ol>{STRUCTURES.find((x) => x.id === tale)?.evidence && <p>{STRUCTURES.find((x) => x.id === tale)!.evidence}</p>}</div></div></section>
 
     <MemeMaker brand={brand} onOpen={keep} />
@@ -52,8 +62,8 @@ export function FrontPage() {
     <section id="examples" className="wall"><header><h2>Or have us finish it in 3D</h2><p>These businesses are made up. The scenes are real output from our 3D workshop.</p></header><Reel /></section>
     <section id="prices" className="prices"><header><h2>Try the studio free for 7 days. 3D films have a price.</h2><p>Move the slider and we show the most complete film it covers.</p></header><BudgetSlider value={budget} onChange={setBudget} /><Packages best={forBudget(info, budget).pick.id} onPick={order} /></section>
     <Plans />
-    <section id="questions" className="questions"><header><h2>Questions people ask</h2></header>{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</section>
     <section className="how"><h2>What happens after you send a film</h2><ol><li><b>We draw your storyboard</b><p>One finished picture for each scene, sent by email. This part is free.</p></li><li><b>You say yes, or change it</b><p>Reply with what is off and we draw it again.</p></li><li><b>You pay, and we make it</b><p>A person checks the finished film before you get it.</p></li><li><b>You download it</b><p>In every shape you ordered, ready to post.</p></li></ol><button type="button" className="btn main" onClick={() => order()}>Send us a film</button></section>
+    <section id="questions" className="questions"><header><h2>Questions people ask</h2></header>{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</section>
     <Contact company={name} /></main>;
 }
 

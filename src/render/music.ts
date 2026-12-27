@@ -89,12 +89,20 @@ export function filmScore(scenes: Pick<Scene, 'seconds' | 'items'>[], turn: numb
   // What the pictures would sound like. A shot names its sound in its first item, and loses it when the clip is swapped.
   const drip = make(0.22, (t) => Math.sin(TAU * (620 * t + 900 * t * t * 9)) * Math.exp(-t * 26) * Math.min(1, t / 0.002)), ring = make(1.5, (t) => (Math.sin(TAU * 440 * t) + Math.sin(TAU * 480 * t)) * Math.min(1, t / 0.02, (1.5 - t) / 0.02)), touch = make(0.05, (t) => noise() * Math.exp(-t * 150)), chime = make(1.4, (t) => (Math.sin(TAU * hz(84) * t) + 0.4 * Math.sin(TAU * hz(91) * t)) * Math.exp(-t * 4.5) * Math.min(1, t / 0.004));
   let water = 0; const pour = make(1.7, (t) => { water += 0.12 * (noise() - water); return water * (0.7 + 0.3 * Math.sin(TAU * (5 + t) * t)) * Math.min(1, t / 0.25, (1.7 - t) / 0.4); });
+  let fat = 0, spit = 0; const sizzle = make(2.2, (t) => { const n = noise(); fat += 0.3 * (n - fat); spit = noise() > 0.9992 ? 1 : spit * 0.994; return (n - fat) * (0.35 + spit) * Math.min(1, t / 0.12, (2.2 - t) / 0.8); });
+  const hum = make(0.7, (t) => Math.tanh(3 * Math.sin(TAU * 155 * t)) * (0.7 + 0.3 * Math.sin(TAU * 27 * t)) * Math.min(1, t / 0.02, (0.7 - t) / 0.03));
+  const bell = make(1.6, (t) => (Math.sin(TAU * 2093 * t) + 0.5 * Math.sin(TAU * 2093 * 2.76 * t) * Math.exp(-t * 6)) * Math.exp(-t * 3.5) * Math.min(1, t / 0.002)), tape = make(0.75, (t) => noise() * (0.55 + 0.45 * Math.sin(TAU * (60 + 90 * t) * t)) * Math.min(1, t / 0.03, (0.75 - t) / 0.03) * (0.4 + t));
   scenes.forEach((s, i) => {
     const a = starts[i]!, sound = s.items[0];
     if (sound === 'sound: drip') for (const at of [0.15, 1.05, 1.95]) if (at < s.seconds) add(drip, a + at, 0.3);
     if (sound === 'sound: ringing') add(ring, a + 0.3, 0.035);
     if (sound === 'sound: booked') { add(touch, a + 0.5, 0.2); add(touch, a + 0.95, 0.2); add(chime, a + 1.35, 0.13); }
     if (sound === 'sound: pouring') add(pour, a + 0.1, 0.35);
+    if (sound === 'sound: sizzle') add(sizzle, a + 0.1, 0.16);
+    if (sound === 'sound: bell') { add(bell, a + 0.35, 0.09, 0.3); add(bell, a + 0.52, 0.06, 0.3); }
+    if (sound === 'sound: typing') [0.2, 0.33, 0.42, 0.6, 0.71, 0.95, 1.35, 1.44, 1.58, 1.8].forEach((at, k) => add(touch, a + at, 0.09 + 0.03 * (k % 3), k % 2 ? 0.15 : -0.1));
+    if (sound === 'sound: buzz') for (const at of [0.3, 1.5]) add(hum, a + at, 0.22);
+    if (sound === 'sound: tape') add(tape, a + 0.5, 0.2);
   });
   const home = [48, 55, 60, 64, 67, 72]; add(strings(home, T - last), last, 0.2); home.forEach((m, i) => add(piano(m), last + i * 0.05, 0.2, (i % 3 - 1) * 0.3));
   let top = 1e-6; const fade = Math.min(1.2, T / 4) * SR; for (let i = 0; i < N; i++) { const g = Math.min(1, (N - i) / fade); L[i]! *= g; R[i]! *= g; top = Math.max(top, Math.abs(L[i]!), Math.abs(R[i]!)); }
