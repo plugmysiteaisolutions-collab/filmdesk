@@ -12,6 +12,8 @@ extraPages(join(out, 'static'));
 // The voice engine is served from this site, so no outside script ever runs on it.
 for (const f of readdirSync(join(out, 'static/assets'))) if (f.startsWith('ort-wasm')) rmSync(join(out, 'static/assets', f));
 mkdirSync(join(out, 'static/ort'), { recursive: true }); for (const f of ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm']) cpSync(join(root, 'node_modules/@huggingface/transformers/dist', f), join(out, 'static/ort', f));
+// So is the tool that cuts a person out of a picture. It works in the visitor's browser.
+for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) cpSync(join(root, 'node_modules/@mediapipe/tasks-vision/wasm', f), join(out, 'static/cut', f));
 // Real words in the HTML for anything that does not run JavaScript. The app replaces them as soon as it starts.
 const words = { 'index.html': `${await frontPage()}<footer><span>Filmdesk</span><span>Made by <a href="https://plugmysite.com">PlugMySite</a></span><a href="/studio">Studio</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>`, 'studio.html': '<main><h1>Filmdesk Studio</h1><p>Make short business videos, memes and posts in your browser, scene by scene. Free for 7 days with your email and phone.</p><p><a href="/">About Filmdesk</a></p></main>' };
 for (const [file, html] of Object.entries(words)) { const at = join(out, 'static', file), page = readFileSync(at, 'utf8'); if (!page.includes('<div id="root"></div>')) throw new Error(`${file} has no place for its words`); writeFileSync(at, page.replace('<div id="root"></div>', () => `<div id="root">${html}</div>`)); }

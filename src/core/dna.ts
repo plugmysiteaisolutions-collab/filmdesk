@@ -90,6 +90,17 @@ export function momentOf(s: { items: string[]; headline: string; seconds: number
 /** How close the picture is at `t`. It gets there in a quarter of a second and stays, so the next cut lets it go. */
 export function zoomAt(m: { at: number; nearer: number } | null, t: number) { return m ? 1 + m.nearer * (1 - (1 - Math.max(0, Math.min(1, (t - m.at + 0.05) / 0.26))) ** 3) : 1; }
 
+const BEHIND = 'behind: ';
+/** Big words that stand behind the person while this caption is on. */
+export const behindOf = (items: string[]): string => items.find((i) => i.startsWith(BEHIND))?.slice(BEHIND.length) ?? '';
+/** Puts the key words of an opening, a point or a number behind the person. Never on two pieces in a row, and never where a card or a cover already is. */
+export function standing(pieces: Piece[], items: string[][]): string[][] {
+  let before = false; return pieces.map((p, i) => {
+    const own = items[i] ?? [], r = beatOf(own)?.role, lit = [...p.text.matchAll(/\*([^*]+)\*/g)].map((m) => m[1]!).join(' ').replace(/[^\p{L}\p{N}%$€£' .,]/gu, '').replace(/[.,]+(?=\s|$)/g, '').trim();
+    const go = !before && !p.cover && !insertOf(own) && ['hook', 'point', 'number'].includes(r ?? '') && lit.length > 1 && lit.length <= 16; before = go; return go ? [...own, BEHIND + lit.toUpperCase()] : own;
+  });
+}
+
 export type Fit = { id: string; why: string };
 const GROUP: Record<string, string> = { saas: 'Tech and SaaS', ai: 'Tech and SaaS', fitness: 'Health and fitness', realestate: 'Real estate', ecommerce: 'Online shops', restaurant: 'Local business' };
 /** The designs that suit a script, best first: who is talking, what they say a lot of, and how fast. */

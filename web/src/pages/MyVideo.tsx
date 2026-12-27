@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { captioned, sentenced, settle, cutAt, cutFilm, even, joined, lasts, MOST, type Piece, withoutPauses } from '../../../src/core/cuts.ts';
 import { format } from '../../../src/core/formats.ts';
-import { beats, lettered, rolesOf } from '../../../src/core/dna.ts';
+import { beats, lettered, rolesOf, standing } from '../../../src/core/dna.ts';
 import { sentencesOf } from '../../../src/core/talk.ts';
 import { LETTERING } from '../../../src/core/realads.ts';
 import { styled } from '../../../src/core/styles.ts';
@@ -61,10 +61,10 @@ function Camera({ onDone, waiting }: { onDone: (b: Blob) => void; waiting: boole
 }
 
 function Cutter({ clip, brand, again }: { clip: Clip; brand: Brand; again: () => void }) {
-  const [pieces, setPieces] = useState<Piece[]>(() => even(clip.total, 4)), [covers, setCovers] = useState<Saved<Asset>[]>([]), [style, setStyle] = useState<(typeof LETTERING)[number]['id']>('captions'), [ending, setEnding] = useState(true), [shape, setShape] = useState(true), [end, setEnd] = useState({ text: brand.action || `Meet *${brand.name}.*`, small: brand.website || brand.name });
+  const [pieces, setPieces] = useState<Piece[]>(() => even(clip.total, 4)), [covers, setCovers] = useState<Saved<Asset>[]>([]), [style, setStyle] = useState<(typeof LETTERING)[number]['id']>('captions'), [ending, setEnding] = useState(true), [shape, setShape] = useState(true), [stand, setStand] = useState(true), [end, setEnd] = useState({ text: brand.action || `Meet *${brand.name}.*`, small: brand.website || brand.name });
   const [at, setAt] = useState(0), [note, setNote] = useState(''), [now, setNow] = useState(0), [language, setLanguage] = useState('english'), [past, setPast] = useState<Piece[][]>([]), { busy, error, run } = useAction(), video = useRef<HTMLVideoElement>(null), quit = useRef<AbortController>(null);
   useEffect(() => () => quit.current?.abort(), []);
-  const src = useMemo(() => file(`/assets/${clip.asset.id}`), [clip]), dressed = useMemo(() => { if (!shape || !pieces.some((p) => p.text.trim())) return { pieces }; const items = beats(pieces, rolesOf(sentencesOf(pieces).map((s) => s.text))); return { pieces: lettered(pieces, items), items }; }, [pieces, shape]), film = useMemo(() => cutFilm({ clip: clip.asset.id, ...dressed, style, title: '', voice: '', end: ending ? end : null }, brand), [clip, dressed, style, ending, end, brand]);
+  const src = useMemo(() => file(`/assets/${clip.asset.id}`), [clip]), dressed = useMemo(() => { if (!shape || !pieces.some((p) => p.text.trim())) return { pieces }; const items = beats(pieces, rolesOf(sentencesOf(pieces).map((s) => s.text))); const said = lettered(pieces, items); return { pieces: said, items: stand ? standing(said, items) : items }; }, [pieces, shape, stand]), film = useMemo(() => cutFilm({ clip: clip.asset.id, ...dressed, style, title: '', voice: '', end: ending ? end : null }, brand), [clip, dressed, style, ending, end, brand]);
   const recut = (next: Piece[]) => { setPast([...past.slice(-20), pieces]); setPieces(next); setAt(0); }, change = (i: number, x: Partial<Piece>) => setPieces(pieces.map((p, n) => (n === i ? { ...p, ...x } : p)));
   const auto = (what: 'pauses' | 'words') => run(what, async () => {
     setNote(''); if (!clip.sound) throw new Error('This video has no sound.');
@@ -89,6 +89,7 @@ function Cutter({ clip, brand, again }: { clip: Clip; brand: Brand; again: () =>
           {note && <p role="status" className="dim">{note}</p>}<Problem>{error}</Problem></section>
         <Pick label="Lettering" options={LETTERING} value={style} onChange={setStyle} />
         <label className="check"><input type="checkbox" checked={shape} onChange={(e) => setShape(e.target.checked)} />Change the captions with the script: numbers get big, steps get counted, questions stand out</label>
+        <label className="check"><input type="checkbox" checked={shape && stand} disabled={!shape} onChange={(e) => setStand(e.target.checked)} />Put big words behind me, where there is room above my head</label>
         <fieldset className="shots"><legend>Pieces and captions</legend><p className="dim">Put *stars* around words to highlight them. A picture on a piece covers the video while the voice goes on.</p>
           <ol>{pieces.map((p, i) => <li key={`${i}-${p.from}`}><button type="button" className="shotpic" aria-label={`Show piece ${i + 1}`} aria-pressed={at === i} onClick={() => { setAt(i); if (video.current) video.current.currentTime = p.from; }}><video src={`${src}#t=${(p.from + 0.1).toFixed(2)}`} muted playsInline preload="metadata" /></button><div><b>{i + 1}. {clock(p.from)} to {clock(p.to)}</b>
             <input aria-label={`Caption for piece ${i + 1}`} maxLength={140} value={p.text} placeholder="No caption" onFocus={() => setAt(i)} onChange={(e) => { change(i, { text: e.target.value }); setAt(i); }} />

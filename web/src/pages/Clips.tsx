@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { captioned, cutFilm, joined, type Piece, type Word } from '../../../src/core/cuts.ts';
 import { check } from '../../../src/core/direct.ts';
-import { beats, type Fit, lettered, ROLE_NAMES, type Roles, rolesOf, suits } from '../../../src/core/dna.ts';
+import { beats, type Fit, lettered, ROLE_NAMES, type Roles, rolesOf, standing, suits } from '../../../src/core/dna.ts';
 import { closing, type Cue, cuesFrom, dress, type Seen, sentencesOf, type Template, templateOf, TEMPLATES } from '../../../src/core/talk.ts';
 import { format } from '../../../src/core/formats.ts';
 import { checkPicks, findMoments, LENGTHS, type LengthId, lengthOf, type Moment, type Sentence, sentences, titleOf, wordsBetween } from '../../../src/core/moments.ts';
@@ -25,10 +25,10 @@ const wait = (s: number) => (s < 75 ? 'about a minute' : `about ${Math.round(s /
 const add = (name: string, b: Blob) => call<Saved<Asset>>(`/assets?name=${encodeURIComponent(name)}`, 'POST', b);
 
 /** What someone chose for all their clips. A preset fills it in, and each part can be changed. */
-type Look = { preset: string; /** A designed template, or empty for captions only. */ template: string; look: StyleId; accent: string; music: MoodId; length: LengthId; end: string; /** Captions change with what each sentence does. */ shape: boolean };
-const from = (p: Preset): Look => ({ preset: p.id, template: '', look: p.look, accent: p.accent, music: p.music, length: p.length, end: p.end, shape: true });
+type Look = { preset: string; /** A designed template, or empty for captions only. */ template: string; look: StyleId; accent: string; music: MoodId; length: LengthId; end: string; /** Captions change with what each sentence does. */ shape: boolean; /** Key words stand behind the person. */ stand: boolean };
+const from = (p: Preset): Look => ({ preset: p.id, template: '', look: p.look, accent: p.accent, music: p.music, length: p.length, end: p.end, shape: true, stand: true });
 const wear = (k: Look, t: Template): Look => ({ ...k, template: t.id, look: t.look, accent: t.accent, music: t.music, end: t.end });
-const filmOf = (k: Look, brand: Brand, x: { clip: string; pieces: Piece[]; title: string; voice: string; cues?: Cue[] | undefined; faces?: Seen[] | undefined; roles?: Roles | undefined }) => { const t = templateOf(k.template), dressed = t ? dress(x.pieces, t, x.cues ?? cuesFrom(x.pieces), x.faces) : undefined, items = k.shape ? beats(x.pieces, rolesOf(sentencesOf(x.pieces).map((s) => s.text), x.roles), dressed) : dressed; return cutFilm({ ...x, ...(items ? { items } : {}), ...(t ? { endItems: closing(t) } : {}), pieces: k.shape ? lettered(x.pieces, items!) : x.pieces.map((p) => ({ ...p, text: lit(p.text) })), style: k.look, accent: k.accent, mood: k.music, end: k.end.trim() ? { text: k.end, small: brand.website || brand.name } : null }, brand); };
+const filmOf = (k: Look, brand: Brand, x: { clip: string; pieces: Piece[]; title: string; voice: string; cues?: Cue[] | undefined; faces?: Seen[] | undefined; roles?: Roles | undefined }) => { const t = templateOf(k.template), dressed = t ? dress(x.pieces, t, x.cues ?? cuesFrom(x.pieces), x.faces) : undefined, items = k.shape ? beats(x.pieces, rolesOf(sentencesOf(x.pieces).map((s) => s.text), x.roles), dressed) : dressed; const said = k.shape ? lettered(x.pieces, items!) : x.pieces.map((p) => ({ ...p, text: lit(p.text) })); return cutFilm({ ...x, ...(items ? { items: k.shape && k.stand ? standing(said, items) : items } : {}), ...(t ? { endItems: closing(t) } : {}), pieces: said, style: k.look, accent: k.accent, mood: k.music, end: k.end.trim() ? { text: k.end, small: brand.website || brand.name } : null }, brand); };
 /** An AI model picks the cards for one clip. Without one, or when it fails, the words decide. Only the words are sent. */
 async function directed(pieces: Piece[], template: string, brand: Brand, ai: boolean): Promise<{ cues: Cue[]; roles?: Roles }> {
   const own = () => ({ cues: cuesFrom(pieces) }); if (!ai) return own();
@@ -134,6 +134,7 @@ function Choose({ heard, brand, k, setK, again, done }: { heard: { long: Long; w
       <details><summary>Change the design</summary><Designs k={k} setK={setK} brand={brand} still={first ? found[at(first).key]!.still : undefined} /></details>
       {fits.length > 0 && <div className="fits"><b>Designs that suit what you say</b><div className="acts">{fits.map((f) => { const t = templateOf(f.id)!; return <button type="button" key={f.id} aria-pressed={k.template === f.id} onClick={() => setK(wear(k, t))}><b>{t.name}</b><span>{f.why}</span></button>; })}</div></div>}
       <label className="check"><input type="checkbox" checked={k.shape} onChange={(e) => setK({ ...k, shape: e.target.checked })} />Change the captions with the script: numbers get big, steps get counted, questions stand out</label>
+      <label className="check"><input type="checkbox" checked={k.shape && k.stand} disabled={!k.shape} onChange={(e) => setK({ ...k, stand: e.target.checked })} />Put big words behind the person, where there is room above their head</label>
       {wide && <><Pick label="Picture" options={[{ id: 'follow', name: 'Follow who is talking' }, { id: 'fixed', name: 'Stay in one place' }, { id: 'whole', name: 'Show the whole picture' }]} value={kind} onChange={setKind} />{kind === 'fixed' && <Field label="Where to look"><input type="range" min={0} max={1} step={0.01} value={x} onChange={(e) => setX(Number(e.target.value))} /></Field>}</>}
       <ol className="moments">{parts.map((m, i) => { const { from: a, to: b, key } = at(m), f = found[key], text = s.slice(m.first, m.last + 1).map((y) => y.text).join(' '), move = (y: Partial<Moment>) => { setPlay(undefined); change(m.id, y); }; return <li key={m.id} className={m.keep ? '' : 'out'}>
         <Tall long={long} url={url} from={a} to={b} framing={framing(key)} on={play === m.id} still={f?.still ?? ''} toggle={() => setPlay(play === m.id ? undefined : m.id)} title={m.title} />
