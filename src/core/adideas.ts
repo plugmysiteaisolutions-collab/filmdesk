@@ -86,14 +86,17 @@ export async function writeIdeas(ask: IdeasAsk, write: Write): Promise<AdPlan> {
 const scene = (part: Part, line: string, more: Partial<IdeaScene> = {}): IdeaScene => ({ part, line, picture: null, voice: '', big: '', points: [], who: '', ...more });
 /** A figure at the start or the middle of a fact, and what it counts. */
 export function figure(fact: string): { big: string; line: string } | null {
-  const m = /(?:[$£€]\s?)?\d[\d,.]*(?:\s?(?:%|\+|k\b|m\b|\/\s?5))*/i.exec(fact); if (!m) return null; const big = m[0].replace(/\s+/g, '').replace(/[.,]$/, ''), rest = fact.slice(m.index + m[0].length).replace(/^[\s,.:+-]+/, '').trim(), before = fact.slice(0, m.index).trim();
-  // "Since 1998" and "Over 500 homes" keep their first word.
-  const line = m.index === 0 && rest ? rest : before && rest && before.split(' ').length <= 2 && !/since|from/i.test(before) ? rest : fact; return big.length <= 10 && line.length >= 3 ? { big, line: line.slice(0, 90) } : null;
+  const m = /(?:[$£€]\s?)?\d[\d,.]*(?:\s?(?:%|\+|k\b|m\b|\/\s?5))*/i.exec(fact); if (!m || /^0\d/.test(m[0])) return null; const big = m[0].replace(/\s+/g, '').replace(/[.,]$/, ''), rest = fact.slice(m.index + m[0].length).replace(/^[\s,.:+-]+/, '').trim(), before = fact.slice(0, m.index).trim();
+  // "03" is the number of a section, not a fact. "Since 1998" and "Over 500 homes" keep their first word.
+  const line = m.index === 0 && rest ? rest : before && rest && before.split(' ').length <= 2 && !/since|from/i.test(before) ? rest : fact; // A long sentence is left out whole: cut short, it could say something else.
+  return big.length <= 10 && line.length >= 3 && line.length <= 70 ? { big, line } : null;
 }
 type Draft = { name: string; openings: string[]; lines: string[]; offers: string[]; proof: string[]; quotes: { text: string; who: string }[]; ends: string[]; pictures: { near: string }[] };
+/** Headings that run a page. They are not something a customer gets. */
+const FURNITURE = /\b(newsletter|subscribe|follow us|featured|favou?rites|contact|about us|our story|welcome|learn more|read more|preview|book a|get started|sign up|log ?in|now open|hours|location|faqs?|questions|testimonials|reviews|as seen|latest|blog|news|gallery|cart|search|menu)\b/i;
 /** First ideas with no AI, only from the page's own words. An idea is left out when the page has nothing to build it on. */
 export function draftIdeas(d: Draft, star: (t: string) => string): Idea[] {
-  const own = (n: number, from = 0) => d.pictures.map((p, i) => ({ i, line: p.near })).slice(from, from + n), pic = (i: number, line = '') => scene('picture', line ? star(line) : '', { picture: i }), out: Idea[] = [], open = d.openings.find((o) => !o.startsWith('Meet ')) ?? d.openings[0] ?? d.name, plain = d.lines.filter((l) => !l.endsWith('?')), list = plain.filter((l) => l.length <= 40).slice(0, 4), ask = d.lines.find((l) => l.endsWith('?')), nums = d.proof.map(figure).filter((x) => x !== null), say = d.quotes[0], end = d.ends[0] ?? '';
+  const own = (n: number, from = 0) => d.pictures.map((p, i) => ({ i, line: p.near })).slice(from, from + n), pic = (i: number, line = '') => scene('picture', line ? star(line) : '', { picture: i }), out: Idea[] = [], open = d.openings.find((o) => !o.startsWith('Meet ')) ?? d.openings[0] ?? d.name, plain = d.lines.filter((l) => !l.endsWith('?')), list = plain.filter((l) => l.length <= 40 && !FURNITURE.test(l)).slice(0, 4), ask = d.lines.find((l) => l.endsWith('?')), nums = d.proof.map(figure).filter((x) => x !== null), say = d.quotes[0], end = d.ends[0] ?? '';
   const lists = list.length >= 3 ? [scene('list', star(`What you get`), { points: list })] : [], words = say ? [scene('quote', star(say.text), { who: say.who })] : [], num = (k: number) => (nums[k] ? [scene('number', nums[k].line, { big: nums[k].big })] : []);
   const add = (name: string, why: string, skin: Idea['skin'], scenes: IdeaScene[]) => { if (scenes.length >= 3) out.push({ name, why, skin, scenes, end }); };
   add('Show and tell', 'Opens on their own main line, then shows the thing itself.', 'brand', [...(d.pictures.length ? [pic(0, open)] : [scene('question', star(open))]), ...own(2, 1).map((p) => pic(p.i, p.line)), ...lists, ...num(0), ...words].slice(0, 7));

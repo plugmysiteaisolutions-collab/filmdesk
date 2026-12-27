@@ -1,4 +1,6 @@
+import { depthOf } from '../core/depth.ts';
 import type { Scene } from '../core/schema.ts';
+import { driveScore } from './drive.ts';
 import { passes } from './flights.ts';
 
 /** Original music and sound effects, built from the film's own timing. No samples, so there is nothing to license. */
@@ -58,6 +60,7 @@ export function score(scenes: Pick<Scene, 'visual' | 'seconds' | 'items'>[], imm
 export const STOP = 'music: stop';
 /** For the film titles look, and any film that names its music: the scene where the trouble ends, which is the first one with a light tone. Other films get none. */
 export function turnOf(style: string, scenes: (Pick<Scene, 'tone'> & Partial<Pick<Scene, 'items'>>)[]): number | undefined {
+  if (scenes.some((s) => depthOf(s.items ?? []))) return 0;
   if (!style.startsWith('cinema') && !scenes[0]?.items?.some((x) => x.startsWith('music: ') && x !== STOP)) return undefined;
   return Math.max(0, scenes.findIndex((s) => s.tone === 'light'));
 }
@@ -65,7 +68,8 @@ export function turnOf(style: string, scenes: (Pick<Scene, 'tone'> & Partial<Pic
  * Quiet music for real footage. A clock and a low note until scene `turn`, then piano and a slow pulse, and one long chord to end on.
  * Also made from the timing alone, with no samples.
  */
-export function filmScore(scenes: Pick<Scene, 'seconds' | 'items'>[], turn: number) {
+export function filmScore(scenes: (Pick<Scene, 'seconds' | 'items'> & Partial<Pick<Scene, 'headline' | 'assets'>>)[], turn: number) {
+  if (scenes.some((s) => depthOf(s.items))) return driveScore(scenes.map((s) => ({ headline: '', assets: [], ...s })));
   const SR = 44100, TAU = Math.PI * 2, starts = scenes.reduce<number[]>((a, s) => [...a, a.at(-1)! + s.seconds], [0]), T = starts.at(-1)!, N = Math.round(T * SR), L = new Float32Array(N), R = new Float32Array(N);
   let seed = 11; const noise = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647) * 2 - 1; }, hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
   const make = (sec: number, f: (t: number) => number) => Float32Array.from({ length: Math.round(sec * SR) }, (_, i) => f(i / SR));

@@ -27,7 +27,7 @@ It works with Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Grok, Groq,
 | **Calendar** | A posting plan for 18 trades, with busy seasons. Each post can have a short link that counts clicks. |
 | **Results** | Record numbers or import a CSV. It compares you with your own past posts, and says so when there is too little data. |
 | **Company** | Reads a website to suggest your details, and checks 11 marketing basics on it. |
-| **Website to ad** | Type a website. It reads up to four pages, and AI works out who buys and why, then writes three ads with a voiceover from what the site really says. Numbers, quotes and offers that are not on the site are thrown out. Without an AI key you get simpler drafts. A person checks every line before it is made. |
+| **Website to ad** | Type a website. By default the ad has a moving camera: the pictures fly in on the beat, someone types the address and the page opens, words turn over inside a ring of pictures, and the sound lands on every cut. It reads up to four pages, and AI works out who buys and why, then writes three ads with a voiceover from what the site really says. Numbers, quotes and offers that are not on the site are thrown out. Without an AI key you get simpler drafts. A person checks every line before it is made. |
 | **Long video into clips** | Bring a talk and get short videos. Pick captions only, or one of 42 designs for 7 kinds of business. What is said decides the cards: a number becomes a number card, a list becomes a list. AI can choose the scenes, and a card with a word that was not said is thrown out. |
 | **Connect** | An MCP server with 46 tools, so Claude or another assistant can run the studio. |
 

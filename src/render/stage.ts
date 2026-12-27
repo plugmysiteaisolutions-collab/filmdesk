@@ -1,3 +1,4 @@
+import { DEPTH_CSS, depthHtml, poseDepth } from './depth.ts';
 import { readCard } from '../core/graphics.ts';
 import { GRAPHIC_CSS, graphicHtml, poseGraphics } from './graphics.ts';
 import { HOLD, MARK, SAID } from '../core/cuts.ts';
@@ -60,7 +61,7 @@ const STYLE_CSS = `
 .st .demo .chip{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:#101216;color:#fff;font-size:38px;font-weight:700;padding:14px 30px;border-radius:99px;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;opacity:0}
 .st[data-anim=build] .hl .w,.st[data-anim=assemble] .hl .w,.st[data-anim=punch] .hl .w,.st[data-anim=pop] .hl .w,.st[data-anim=blur] .hl .w{overflow:visible}
 `;
-export const STAGE_CSS = `.st{position:relative;overflow:hidden;font-family:'Inter',sans-serif;font-weight:500;line-height:1.35}.st *{box-sizing:border-box}.st .bg,.st .bg>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.st .bg.face>*{object-position:50% var(--face)}
+export const STAGE_CSS = `${DEPTH_CSS}.st{position:relative;overflow:hidden;font-family:'Inter',sans-serif;font-weight:500;line-height:1.35}.st *{box-sizing:border-box}.st .bg,.st .bg>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.st .bg.face>*{object-position:50% var(--face)}
 .st .hl{margin:0;line-height:1.02;letter-spacing:-.022em;text-wrap:balance}.st .hl .w{display:inline-block;overflow:hidden;vertical-align:top;padding:.04em .05em .16em;margin:-.04em -.05em -.16em}.st .hl .w span{display:inline-block}.st .tx{position:absolute;display:flex;flex-direction:column;gap:.35em}.st .sb{margin:0;line-height:1.25}
 .st .pc{position:absolute;left:0;top:0;transform-origin:50% 50%;transform-style:preserve-3d}.st .art{position:absolute;perspective:2200px}
 .p{position:relative;overflow:hidden;width:100%;height:100%;font-family:'Inter',sans-serif;font-weight:500;line-height:1.35}.p *{box-sizing:border-box}.p h1,.p h2,.p p{margin:0}.p img{width:100%;height:100%;object-fit:cover;display:block}.p .fx{display:flex;justify-content:space-between;gap:20px}.p .col{display:flex;flex-direction:column;height:100%}${STYLE_CSS}${GRAPHIC_CSS}`;
@@ -169,6 +170,7 @@ function headline(text: string, mark: string, said: string[] = []) {
 const CLIP_SIZE: Record<string, number> = { 'captions-bold': 1.12, 'captions-marker': 0.86, 'captions-box': 0.8, 'captions-clean': 0.66, 'captions-serif': 1.02, 'captions-code': 0.56, 'captions-glow': 0.82, 'captions-tag': 0.72 };
 /** `back` is a rendered 3D frame or footage. Without it, the props are drawn flat. */
 export function sceneHtml(scene: Scene, brand: Brand, f: Pick<Format, 'w' | 'h' | 'safe'>, src: Src, back?: { html: string; shade: boolean; tint?: string }) {
+  const deep = depthHtml(scene, brand, f, src); if (deep) return deep;
   const pal = palette(brand, scene.tone), z = zones(f), only = scene.visual === 'words', media = scene.visual === 'footage' || scene.visual === 'demo', photo = !back && !media ? scene.photo : '', film = !!photo || (back?.shade ?? scene.visual === 'footage');
   const cards = scene.visual === 'footage' || scene.visual === 'words' ? insertHtml(scene, brand, f, src) : null;
   const x = styleOf(brand.style), cinema = x.id.startsWith('cinema'), caps = x.id.startsWith('captions-'), low = film && (cinema || caps || x.id === 'captions');
@@ -222,6 +224,7 @@ export function fitText(root: ParentNode) {
 /** Puts every moving part where it belongs `t` seconds into a scene that lasts `total` seconds. */
 export function pose(root: ParentNode, t: number, total: number) {
   const cl = (x: number) => Math.max(0, Math.min(1, x)), out = (x: number) => 1 - (1 - cl(x)) ** 4, back = (x: number) => { const y = cl(x) - 1; return 1 + 2.2 * y ** 3 + 1.2 * y ** 2; };
+  if (root.querySelector('[data-depth]')) return poseDepth(root, t, total);
   const anim = root.querySelector<HTMLElement>('.st')?.dataset.anim ?? 'rise';
   root.querySelectorAll<HTMLElement>('[data-word]').forEach((w, i) => {
     // A word that was really said comes up as it is said, a blink early.

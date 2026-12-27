@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Brand, Brief, Film } from './schema.ts';
 import { draftIdeas, PARTS } from './adideas.ts';
+import { depthItem } from './depth.ts';
 import { insertItem, layItem, type Lay, SKINS } from './inserts.ts';
 import { guessFrom, PRESETS, presetOf } from './presets.ts';
 import type { SiteReport } from './sitecheck.ts';
@@ -21,6 +22,8 @@ export const SiteAdAsk = z.object({
     /** The figure of a number card, or the old way in a comparison. */ big: words(48).default(''), points: z.array(words(48)).max(5).default([]), /** Who said the quote. */ who: words(60).default('') }).refine((s) => s.part !== 'picture' || !!s.picture, 'Pick a picture for every picture scene.')).min(1, 'Add at least one scene.').max(MOST),
   offer: words(100).default(''),
   end: words(80).default(''),
+  /** `depth` flies the pictures and words through space, with a camera and sound on every cut. `flat` is pictures with words over them. */
+  look: z.enum(['flat', 'depth']).default('flat'),
   /** How the cards look. `brand` uses the business's own colors. */
   skin: z.enum(SKINS).default('brand'),
   /** Left out, it is the niche's. */
@@ -68,11 +71,36 @@ export type SiteDraft = ReturnType<typeof draftFromSite>;
 const spoken = (t: string) => { const s = t.replaceAll('*', '').trim(); return !s ? '' : /[.!?]$/.test(s) ? s : `${s}.`; };
 /** Long enough to read at an easy pace, and to say. */
 const time = (t: string, voice: string, least: number) => { const n = (x: string) => x.split(/\s+/).filter(Boolean).length; return Math.max(least, Math.min(8, Math.ceil(Math.max(n(t) / 2.7 + 0.8, n(voice) / 2.6 + 0.2) * 2) / 2)); };
-const CARD = { number: 'stat', list: 'list', versus: 'versus', quote: 'quote', question: 'ask', offer: 'offer' } as const, TONES = ['dark', 'light', 'bold'] as const;
+const TONES = ['dark', 'light', 'bold'] as const;
+/** The same scenes with a camera. Every word and picture is still the one that was approved; only how it moves differs. */
+function depthScenes(a: z.output<typeof SiteAdAsk>, music: string) {
+  const site = host(a.website), all = [...new Set(a.shots.map((s) => s.picture).filter(Boolean))].slice(0, 6), from = (id: string) => [id, ...all.filter((x) => x !== id)]; let paged = false, cards = 0;
+  const say = (s: { text: string; voice?: string | undefined }) => (s.voice === undefined ? spoken(s.text) : spoken(s.voice)) || PAUSE;
+  const beat = (text: string, voice: string, least: number) => Math.max(least, Math.min(7, time(text, voice, least)));
+  const scenes = [
+    ...a.shots.map((s, i) => {
+      const base = { id: `site-${i + 1}`, headline: s.text, voice: say(s), role: i ? `Scene ${i + 1}` : 'Opening', visual: 'words', assets: s.picture ? from(s.picture) : all, tone: 'dark' };
+      if (!i && s.text && all.length > 1 && (s.part === 'picture' || s.part === 'question')) return { ...base, items: [depthItem('pile')], seconds: beat(s.text, base.voice, 3) };
+      if (s.part === 'picture') {
+        // The first picture after the opening is shown as the website itself: someone types the address and the page opens.
+        if (i && !paged) { paged = true; return { ...base, items: [depthItem('search', site)], seconds: beat(s.text, base.voice, 4.5) }; }
+        return { ...base, items: [depthItem('card')], seconds: beat(s.text, base.voice, 2.5), tone: cards++ % 2 ? 'dark' : 'bold' };
+      }
+      if (s.part === 'list') { const points = s.points.filter(Boolean); return { ...base, items: [depthItem('ring', ...points)], seconds: Math.max(beat('', base.voice, 2.5), (points.length + 1) * 0.75 + 0.75) }; }
+      const who = s.part === 'quote' ? s.who : '';
+      return { ...base, items: [depthItem('say', s.part, s.part === 'number' || s.part === 'versus' ? s.big : '', who)], seconds: beat(`${s.text} ${s.big} ${who}`, base.voice, 2.5), tone: TONES[cards++ % 3] };
+    }),
+    ...(a.offer && a.offer.replaceAll('*', '').toLowerCase() !== a.end.replaceAll('*', '').toLowerCase() ? [{ id: 'site-offer', role: 'Offer', headline: a.offer, voice: spoken(a.offer), visual: 'words', items: [depthItem('say', 'offer')], assets: all, seconds: beat(a.offer, a.offer, 2.5), tone: 'light' }] : []),
+    { id: 'site-end', role: 'Ending', headline: a.end || a.name, sub: a.end ? site : '', voice: spoken(a.end || a.name), visual: 'words', items: [depthItem('mark')], assets: all, seconds: beat(`${a.end} ${a.name}`, a.end, 4), tone: a.ending },
+  ];
+  // Everything is a whole number of half seconds, so each cut is on the beat.
+  return scenes.map((s, i) => ({ ...s, seconds: Math.ceil(s.seconds * 2) / 2, items: i || !music ? s.items : [...s.items, `music: ${music}`] }));
+}
+const CARD = { number: 'stat', list: 'list', versus: 'versus', quote: 'quote', question: 'ask', offer: 'offer' } as const;
 export function siteFilm(data: SiteAdAsk): Film {
   const a = SiteAdAsk.parse(data), site = host(a.website), line = (s: { text: string; voice?: string | undefined }) => (s.voice === undefined ? spoken(s.text) : spoken(s.voice)) || PAUSE; let cards = 0, tall = 0;
   const niche = a.niche ? presetOf(a.niche) : null, wear = a.style ?? niche?.look, music = a.music ?? (niche?.music || 'pulse');
-  const scenes = [
+  const scenes = a.look === 'depth' ? depthScenes(a, music) : [
     ...a.shots.map((s, i) => {
       const base = { id: `site-${i + 1}`, headline: s.text, voice: line(s), role: i ? `Scene ${i + 1}` : 'Opening' };
       if (s.part !== 'picture') {

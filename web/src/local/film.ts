@@ -1,4 +1,5 @@
 import { ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, CanvasSink, CanvasSource, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output, QUALITY_HIGH } from 'mediabunny';
+import { depthOf, rushes } from '../../../src/core/depth.ts';
 import { HOLD } from '../../../src/core/cuts.ts';
 import { format, seat } from '../../../src/core/formats.ts';
 import { styled } from '../../../src/core/styles.ts';
@@ -104,7 +105,9 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
         if (screen && shot) { screen.src = (shot.canvas as HTMLCanvasElement).toDataURL('image/jpeg', 0.9); await screen.decode().catch(() => {}); }
         pose(page, t, still ? t : s.seconds);
         if (shot && !screen) { const z = near * (s.items[0] === HOLD ? 1 : 1 + 0.05 * (q / n)), X = spot.x + (spot.w - spot.w * z) / 2, Y = spot.y + (spot.h - spot.h * z) / 2; if (at && soft) { soft(c, shot.canvas); c.drawImage(shot.canvas, X + at.x * z, Y, at.width * z, H * z); } else if (tall) { const h = shot.canvas.height, part = (spot.h / long) * h; c.drawImage(shot.canvas, 0, (h - part) * down, shot.canvas.width, part, X, Y, spot.w * z, spot.h * z); } else c.drawImage(shot.canvas, X, Y, spot.w * z, spot.h * z); }
-        await painter.paint(c);
+        // A fast move drawn once looks like a slide show. Drawn six times within the frame and mixed, it blurs as a camera does.
+        const deep = !still && job.quality !== 'draft' && depthOf(s.items) && rushes(t, s.seconds) ? 6 : 1;
+        for (let m = 0; m < deep; m++) { if (m) pose(page, Math.min(s.seconds - 0.002, t + (m * 0.5) / FPS / deep), s.seconds); c.globalAlpha = 1 / (m + 1); await painter.paint(c); } c.globalAlpha = 1;
         if (still) { const name = `scene-${String(i + 1).padStart(2, '0')}.jpg`; save(name, await toBlob(canvas, 'image/jpeg', 0.9)); names.push(name); }
         else { await picture!.add(done / FPS, 1 / FPS); if (!i && q === Math.min(n - 1, 40)) save('cover.jpg', await toBlob(canvas, 'image/jpeg', 0.9)); }
         report(++done, total, `Making scene ${i + 1} of ${scenes.length}`);
