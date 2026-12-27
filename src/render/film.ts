@@ -9,6 +9,7 @@ import { chromium, type Page } from 'playwright-core';
 import { format, type Format, seat } from '../core/formats.ts';
 import type { Look } from '../core/looks.ts';
 import type { Brand, Film, Scene } from '../core/schema.ts';
+import { relist } from '../core/tricks.ts';
 import { blend, contrast, palette, pieces, sceneHtml, STAGE_CSS, windowBox, zones } from './stage.ts';
 import { flights } from './flights.ts';
 import { turnOf } from './music.ts';
@@ -69,7 +70,7 @@ async function clipSound(job: RenderJob, scenes: Scene[], tmp: string, out: stri
 export async function renderFilm(job: RenderJob, report: Report, signal: AbortSignal): Promise<string[]> {
   const { film, dir } = job, brand = styled(job.brand, film), f = format(job.format), still = job.quality === 'storyboard', tmp = join(dir, 'work');
   // The voice is made first, because a scene lasts at least as long as its line.
-  let scenes = film.scenes, talk: Talk[] = [];
+  let scenes = relist(film.scenes), talk: Talk[] = [];
   if (job.voice && !still) {
     report(0, 1, 'Recording the voiceover'); const voice = await import('./voice.ts');
     if (job.voice.startsWith(OWN)) { const own = await voice.recording(job.asset(job.voice.slice(OWN.length)).path, signal); scenes = fitRecording(scenes, own); talk = phrases(own); }

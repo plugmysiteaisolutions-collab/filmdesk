@@ -1,0 +1,39 @@
+import { existsSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { FORMATS } from '../src/core/formats.ts';
+import { endLine, linesFor, realAd } from '../src/core/realads.ts';
+import { Brand } from '../src/core/schema.ts';
+import { innerOf, LIST_MOST, relist, rowsOf, trickItem, TRICKS, trickOf, trickOn, withTrick } from '../src/core/tricks.ts';
+import { WAYS } from '../src/core/ways.ts';
+import { sceneHtml } from '../src/render/stage.ts';
+import { styled } from '../src/core/styles.ts';
+import { roomOf } from '../src/render/tricks.ts';
+
+const brand = Brand.parse({ name: 'Oakline', action: 'Book online' }), src = (id: string) => `at/${id}`;
+const made = (id: string, more = {}) => { const a = WAYS.find((w) => w.id === `way-${id}`)!, s = a.scripts[0]!; return realAd({ ad: a.id, script: s.id, lines: linesFor(s, brand), end: endLine(s, brand), style: a.way!.style, accent: a.way!.accent, clips: Object.fromEntries(a.shots.map((x) => [x.id, x.id])), ...more }, brand); };
+
+describe('effects on a shot', () => {
+  it('has one finished example for each effect, built from clips we have', () => {
+    expect(WAYS.map((w) => w.id.slice(4)).sort()).toEqual(TRICKS.map((t) => t.id).sort());
+    for (const w of WAYS) { expect(w.shots.some((s) => s.id === w.turn), w.id).toBe(true); for (const s of w.shots) expect(existsSync(join(import.meta.dirname, '../web/public/real', s.file)), s.file).toBe(true); for (const x of ['mp4', 'jpg']) { const p = join(import.meta.dirname, '../web/public/films/way', `${w.id.slice(4)}.${x}`); expect(existsSync(p), p).toBe(true); expect(statSync(p).size).toBeLessThan(2_500_000); } }
+  });
+  it('is kept on the scene, one at a time, and takes the place of a layout', () => {
+    const items = withTrick(['sound: typing', 'lay: top|paper', trickItem('flash')], 'glitch'); expect(items).toEqual(['sound: typing', 'trick: glitch']); expect(trickOf(items)).toBe('glitch'); expect(withTrick(items, null)).toEqual(['sound: typing']);
+    expect(trickOf(['trick: nonsense'])).toBeNull(); expect(trickOn({ visual: 'words', items })).toBeNull(); expect(trickOn({ visual: 'footage', items })).toBe('glitch');
+  });
+  it('keeps the effect when a design is worn over it', () => { for (const s of made('fisheye', { design: 'big-numbers' }).scenes.filter((x) => x.visual === 'footage')) expect(trickOn(s)).toBe('fisheye'); });
+  it('names the shots of a list in order, and starts a new list after a break or when it is full', () => {
+    const shot = (headline: string, on = true) => ({ headline, sub: headline === 'a' ? 'Three things' : '', items: on ? [trickItem('list')] : [] }), out = relist([shot('a'), shot('*b*'), shot('x', false), shot('c')]);
+    expect(rowsOf(out[1]!)).toEqual({ title: 'Three things', total: 2, names: ['a', 'b'] }); expect(rowsOf(out[3]!)).toEqual({ title: '', total: 1, names: ['c'] }); expect(relist(out)).toEqual(out);
+    const long = relist(Array.from({ length: LIST_MOST + 2 }, (_, i) => shot(`n${i}`))); expect(rowsOf(long[LIST_MOST - 1]!).names).toHaveLength(LIST_MOST); expect(rowsOf(long[LIST_MOST]!)).toMatchObject({ total: 2, names: [`n${LIST_MOST}`] }); for (const s of long) expect(s.items.length).toBeLessThanOrEqual(18);
+  });
+  it('puts the pictures before it inside each photo, and waits while two captions share one', () => {
+    const shot = (id: string) => ({ headline: '', assets: [id], items: [trickItem('pull')] }), out = relist(['a', 'b', 'b', 'c'].map(shot)).map((s) => innerOf(s.items));
+    expect(out.map((x) => x.before.map((b) => b.id))).toEqual([[], ['a'], ['a'], ['b', 'a']]); expect(out.map((x) => x.still)).toEqual([false, false, true, false]); expect(out.map((x) => x.n)).toEqual([0, 1, 1, 2]);
+  });
+  it.each(FORMATS.map((f) => [f.id, f] as const))('keeps the smaller picture on the page in %s', (_, f) => { for (const id of ['circle', 'wide', 'list'] as const) { const b = roomOf(id, f); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.y).toBeGreaterThanOrEqual(0); expect(b.x + b.w).toBeLessThanOrEqual(f.w); expect(b.y + b.h).toBeLessThanOrEqual(f.h); } });
+  it('writes safe pages in every shape', () => {
+    for (const w of WAYS) { const film = made(w.id.slice(4)), b = styled(brand, film); for (const f of FORMATS) for (const s of relist(film.scenes)) { const html = sceneHtml({ ...s, headline: '<script>x</script>', items: s.items.map((x) => (x.startsWith('row: ') ? 'row: <script>x</script>' : x)) }, b, f, src); expect(html).not.toContain('<script'); if (trickOn(s)) expect(html).toMatch(/canvas class="trick"|class="ins"/); } }
+  });
+});

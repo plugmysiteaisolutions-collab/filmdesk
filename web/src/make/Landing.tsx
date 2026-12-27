@@ -6,7 +6,7 @@ import { Make, makeBrand, THEMES } from '../../../src/core/shop.ts';
 import { templateOf } from '../../../src/core/talk.ts';
 import { CutDemo, OPENING, PlayHere, Quiet, RealAd, Watch } from '../Filmed.tsx';
 import { ROW } from '../moments.ts';
-import { DESIGN_ADS, GROUPS, NICHE_ADS } from '../Graphic.tsx';
+import { DESIGN_ADS, GROUPS, NICHE_ADS, WAY_ADS } from '../Graphic.tsx';
 import { useInfo } from './api.ts';
 import { cost } from './Budget.tsx';
 import { openNext, startFrom } from './draft.ts';
@@ -17,8 +17,8 @@ import './landing.css';
 const file = (ad: string) => `/films/light/${ad.startsWith('design-') ? 'design' : 'niche'}/${ad.slice(ad.indexOf('-') + 1)}`;
 const Tile = ({ ad }: { ad: string }) => <Quiet src={`${file(ad)}.mp4`} poster={`${file(ad)}.webp`} />;
 const MOVING = ROW.map((id) => ({ id, still: `${file(id)}.webp`, whole: `${file(id)}.mp4`, clip: `/films/light/row/${id}.mp4` }));
-const BEST = ['for-security', 'design-grid-paper', 'for-food', 'design-yellow-tape', 'for-clinic', 'design-big-numbers', 'for-trades', 'design-orange-serif'];
-const EVERY = [...NICHE_ADS.map((a) => ({ id: a.id, name: a.name, note: a.look!.shows })), ...DESIGN_ADS.map((a) => ({ id: a.id, name: a.name, note: a.use }))];
+const BEST = ['way-list', 'design-grid-paper', 'for-food', 'way-fisheye', 'for-clinic', 'way-pull', 'for-trades', 'design-orange-serif'];
+const EVERY = [...NICHE_ADS.map((a) => ({ id: a.id, name: a.name, note: a.look!.shows })), ...DESIGN_ADS.map((a) => ({ id: a.id, name: a.name, note: a.use })), ...WAY_ADS.map((a) => ({ id: a.id, name: a.name, note: a.use }))], EFFECTS = 'Effects';
 /** A web address has a dot and no spaces. Anything else is a name. */
 export const isSite = (x: string) => /^(https?:\/\/)?[^\s/.]+(\.[^\s/.]+)*\.[a-z]{2,}(\/\S*)?$/i.test(x);
 const words = (n: number) => ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'][n] ?? String(n);
@@ -30,9 +30,9 @@ function Ask({ value, onChange, onGo, id }: { value: string; onChange: (x: strin
 const Wave = () => <div className="wave" aria-hidden="true">{Array.from({ length: 62 }, (_, i) => <i key={i} className={[13, 14, 15, 16].includes(i % 19) ? 'x' : undefined} style={{ height: Math.round(18 + 66 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.53))) }} />)}</div>;
 
 function Pick({ onPick }: { onPick: (ad: string) => void }) {
-  const [group, setGroup] = useState(''), shown = group ? EVERY.filter((a) => a.id.startsWith('design-') && templateOf(a.id.slice(7))?.group === group).slice(0, 8) : BEST.map((id) => EVERY.find((a) => a.id === id)!);
+  const [group, setGroup] = useState(''), shown = group === EFFECTS ? EVERY.filter((a) => a.id.startsWith('way-')) : group ? EVERY.filter((a) => a.id.startsWith('design-') && templateOf(a.id.slice(7))?.group === group).slice(0, 8) : BEST.map((id) => EVERY.find((a) => a.id === id)!);
   return <section id="pick"><h2 className="large">Pick one. <em>Make it yours.</em></h2><p className="lead">{EVERY.length} finished edits, {NICHE_ADS.length} of them made for one kind of business. Each one ends on your brand, and works on your own footage too.</p>
-    <div className="chips" role="group" aria-label="Kind of business">{['', ...GROUPS].map((g) => <button key={g} type="button" aria-pressed={g === group} onClick={() => setGroup(g)}>{g || 'Our picks'}</button>)}</div>
+    <div className="chips" role="group" aria-label="Kind of business">{['', EFFECTS, ...GROUPS].map((g) => <button key={g} type="button" aria-pressed={g === group} onClick={() => setGroup(g)}>{g || 'Our picks'}</button>)}</div>
     <ul className="films" key={group}>{shown.map((a) => <li key={a.id}><PlayHere ad={a.id} name={a.name} note={a.note} href={`/studio#films/real/${a.id}`} onMake={() => onPick(a.id)} /></li>)}</ul>
     <p className="mid"><a className="btn" href="#ads">See all {EVERY.length}</a></p></section>;
 }
@@ -63,8 +63,8 @@ export function FrontPage() {
 
     <section id="prices"><h2>Free to try. <em>Clear after that.</em></h2><ul className="price">
       <li><h3>The studio</h3><strong>$0</strong><small>for 7 days</small><p>Every design, captions, voice and downloads.</p><a className="btn" href="/studio" onClick={keep}>Open the studio</a></li>
-      <li className="on"><h3>Ad from your website</h3><strong>$49</strong><small>once, for one website</small><p>Watch it first. Pay only when you want to keep the finished video.</p><a className="btn main" href="#website" onClick={toField('website')}>Paste my website</a></li>
-      <li><h3>A film we make for you</h3><strong>{cheapest ? cost({ ...cheapest, from: true }) : ''}</strong><small>for each film</small><p>We draw the storyboard for free. You pay after you say yes. The full 3D films start at a higher price.</p><a className="btn" href="#examples">See films and prices</a></li></ul></section>
+      <li className="on"><h3>One ad for your business</h3><strong>$49</strong><small>once, for one website</small><p>A basic ad written from your website, plus two weeks in the studio. Watch it before you pay.</p><a className="btn main" href="#website" onClick={toField('website')}>Paste my website</a></li>
+      <li><h3>We make it for you</h3><strong>{cheapest ? cost({ ...cheapest, from: true }) : ''}</strong><small>priced for each project</small><p>Tell us what you need and we send the storyboard for free, with one price. You pay after you say yes.</p><a className="btn" href="#examples">See films and prices</a></li></ul></section>
 
     <section id="more"><h2 className="small">Also in the studio</h2><ul className="more"><li><a href="#memes"><b>Memes</b><span>Pick a layout, change the words</span></a></li><li><a href="#playbooks"><b>Playbooks</b><span>{words(PLAYBOOKS.length)} plans for what to post, and when</span></a></li><li><a href="#openings"><b>Openings</b><span>Seven first lines borrowed from X</span></a></li><li><a href="/studio#films/clips" onClick={keep}><b>Clips</b><span>One long video into many short ones</span></a></li></ul>
       <nav className="trades" aria-label="Ideas by kind of business"><b>Shot lists and examples for</b>{TRADE_LINKS.map(([to, n]) => <a key={to} href={to}>{n}</a>)}</nav></section>

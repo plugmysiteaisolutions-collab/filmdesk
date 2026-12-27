@@ -46,7 +46,7 @@ const live = {
 const online: typeof live = { ...local,
   create: async (o) => {
     const shop = Shop.parse({}), p = shop.packages.find((x) => x.id === o.package)!, q = quote(shop, p, o.make.formats.length, o.openings), film = makeFilm(o.make), link = `${location.origin}/#build-${await pack({ ...o.make, logo: '', picture: '' })}`;
-    const text = [`${p.name}, ${q.from ? 'from ' : ''}${money(q.total)}. Budget ${money(o.budget)}.`, `Shapes: ${o.make.formats.join(', ')}. Openings: ${o.openings}.`, o.make.logo || o.make.picture ? 'They have a logo or screen picture ready. Ask for it by email.' : '', o.notes ? `Notes: ${o.notes}` : '', `Lines: ${film.scenes.map((s) => s.headline.replaceAll('*', '')).join(' / ')}`].filter(Boolean).join('\n').slice(0, 1900);
+    const text = [`${p.name}, from ${money(q.total)}. Budget ${money(o.budget)}.`, `Shapes: ${o.make.formats.join(', ')}. Openings: ${o.openings}.`, o.make.logo || o.make.picture ? 'They have a logo or screen picture ready. Ask for it by email.' : '', o.notes ? `Notes: ${o.notes}` : '', `Lines: ${film.scenes.map((s) => s.headline.replaceAll('*', '')).join(' / ')}`].filter(Boolean).join('\n').slice(0, 1900);
     const code = await sendLead({ kind: 'order', name: o.contact.name, email: o.contact.email, phone: o.contact.phone, company: o.make.name, text: link.length < 1850 ? `${text}\n\nOpen this film: ${link}` : text }); return { ...(await local.create(o)), code };
   },
   join: async (a) => { await sendLead({ kind: 'plan', name: a.name, email: a.email, company: a.business, text: `Plan: ${a.plan}\n${a.need || 'No note.'}` }); return { ok: true, name: a.name }; },

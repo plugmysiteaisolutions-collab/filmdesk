@@ -47,7 +47,7 @@ export function Quiet({ src, poster, label }: { src: string; poster: string; lab
 export const Loop = ({ id, label }: { id: string; label?: string }) => <Quiet src={clipUrl(id)} poster={stillOf(clipUrl(id))} label={label} />;
 
 /** The finished film for an example, with its sound. The light copy next to it is silent. */
-const whole = (ad: string) => `/films/${ad.startsWith('design-') ? 'design' : 'niche'}/${ad.slice(ad.indexOf('-') + 1)}`;
+const whole = (ad: string) => `/films/${ad.startsWith('design-') ? 'design' : ad.startsWith('way-') ? 'way' : 'niche'}/${ad.slice(ad.indexOf('-') + 1)}`;
 /** Only one film is heard at a time, wherever on the page the others are. */
 const hush = (me: HTMLVideoElement) => document.querySelectorAll('video').forEach((v) => { if (v !== me && !v.muted) v.pause(); });
 /** Plays an example from the start, with sound and controls. It is only shown after a press, so the browser lets it play. */
