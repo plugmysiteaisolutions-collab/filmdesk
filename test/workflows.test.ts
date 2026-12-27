@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { checkFilm } from '../src/core/checks.ts';
-import { insertPart, reword } from '../src/core/scenes.ts';
+import { insertPart, partKeys, reword, scriptOf } from '../src/core/scenes.ts';
 import { Brand, Film } from '../src/core/schema.ts';
 import { shotFor } from '../src/core/filming.ts';
 import { WORKFLOWS, workflowFilm } from '../src/core/workflows.ts';
@@ -40,4 +40,11 @@ test('new words on screen are read out too, unless the voice line is their own',
   const scene = workflowFilm('dish', brand, full('dish')).scenes[0]!;
   expect(reword(scene, 'Say *hello*').voice).toBe('Say hello.');
   expect(reword({ ...scene, voice: 'My own words' }, 'Say hello').voice).toBeUndefined();
+});
+test('a suggestion sees the whole script, and pictures are kept by part', () => {
+  const { scenes } = workflowFilm('dish', brand, full('dish'));
+  const text = scriptOf('Dish', scenes, 1);
+  expect(text.split('\n')).toHaveLength(scenes.length + 1);
+  expect(text).toContain(`[rewrite this] 2. ${scenes[1]!.role}:`);
+  expect(new Set(partKeys(scenes)).size).toBe(scenes.length);
 });
