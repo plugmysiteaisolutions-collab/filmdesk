@@ -79,11 +79,11 @@ const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
 /** The timing only holds while the caption still has the words we heard. */
 const timed = (p: Piece) => (p.said?.length && p.said.length === count(p.text) && p.said.length <= 22 ? [SAID + p.said.map((t) => Math.max(0, t - p.from).toFixed(2)).join(' ')] : []);
 /** The film. `voice` is the stored sound of the pieces, and is empty for a clip without any. */
-export function cutFilm(ask: { clip: string; pieces: Piece[]; style: StyleId; /** The color of the key words. Left out, it is the brand's. */ accent?: string; /** A mood for the music, see `filmScore`. */ mood?: string; title: string; voice: string; end: { text: string; small: string } | null }, brand: Pick<Brand, 'name'>): Film {
-  const scenes = ask.pieces.map((p, i) => ({ id: `cut-${i + 1}`, role: p.cover ? 'Picture over the voice' : `Piece ${i + 1}`, headline: p.text, visual: p.cover && p.wide ? 'demo' : 'footage', assets: [p.cover ?? ask.clip], from: p.cover ? 0 : p.from, seconds: size(p), voice: PAUSE, items: [...(p.cover ? [] : [HOLD]), ...(ask.mood && !i ? [`music: ${ask.mood}`] : []), ...timed(p)], tone: 'light' }));
+export function cutFilm(ask: { clip: string; pieces: Piece[]; style: StyleId; /** The color of the key words. Left out, it is the brand's. */ accent?: string; /** A mood for the music, see `filmScore`. */ mood?: string; title: string; voice: string; /** Cards and layouts for each piece, see `dress`. */ items?: string[][]; /** The design of the last card. */ endItems?: string[]; end: { text: string; small: string } | null }, brand: Pick<Brand, 'name'>): Film {
+  const scenes = ask.pieces.map((p, i) => ({ id: `cut-${i + 1}`, role: p.cover ? 'Picture over the voice' : `Piece ${i + 1}`, headline: p.text, visual: p.cover && p.wide ? 'demo' : 'footage', assets: [p.cover ?? ask.clip], from: p.cover ? 0 : p.from, seconds: size(p), voice: PAUSE, items: [...(p.cover ? [] : [HOLD]), ...(ask.mood && !i ? [`music: ${ask.mood}`] : []), ...timed(p), ...(ask.items?.[i] ?? [])], tone: 'light' }));
   return Film.parse({
     title: (ask.title || `${brand.name}: my video`).slice(0, 120), style: ask.style, ownColors: true, accent: ask.accent ?? '', workflow: 'my-video', narrator: ask.voice && OWN + ask.voice,
     brief: Brief.parse({ structure: 'founder-launch', formats: ['reel'], seconds: Math.max(6, Math.min(180, Math.round(lasts(ask.pieces) + (ask.end ? 3 : 0)))) }),
-    scenes: [...scenes, ...(ask.end ? [{ id: 'cut-end', role: 'Ending', headline: ask.end.text, sub: ask.end.small, voice: PAUSE, visual: 'words', seconds: 3, tone: 'dark' }] : [])],
+    scenes: [...scenes, ...(ask.end ? [{ id: 'cut-end', role: 'Ending', headline: ask.end.text, sub: ask.end.small, voice: PAUSE, visual: 'words', items: ask.endItems ?? [], seconds: 3, tone: 'dark' }] : [])],
   });
 }

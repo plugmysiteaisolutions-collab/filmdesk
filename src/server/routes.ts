@@ -26,6 +26,7 @@ export function studioRoutes(a: Hono<Env>, studio: Studio, sendFile: SendFile, b
   a.post('/site', async (c) => { const { text: _, ...r } = await studio.checkWebsite(c.get('ws'), z.string().max(500).parse((await body(c)).url)); return c.json(r); });
   const link = z.string().max(2000);
   a.post('/site/read', async (c) => c.json(await studio.readForAd(c.get('ws'), z.string().max(500).parse((await body(c)).url))));
+  a.post('/site/ideas', async (c) => c.json(await studio.writeSiteAds(c.get('ws'), await body(c))));
   a.post('/site/picture', async (c) => c.json(await studio.addSitePicture(c.get('ws'), link.parse((await body(c)).url))));
   a.post('/site/ad', async (c) => c.json(studio.makeSiteAd(c.get('ws'), await body(c))));
   const g = studio.growth, d = studio.desk;

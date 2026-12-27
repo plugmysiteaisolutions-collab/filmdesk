@@ -2,8 +2,10 @@ import { CONCEPTS } from './concepts.ts';
 import { Brief, Film, type Brand } from './schema.ts';
 import { MARK } from './cuts.ts';
 import { cardLine, type Graphic } from './graphics.ts';
+import { designed, DESIGNS, faceOfClip } from './designs.ts';
 import { type Look, NICHES } from './niches.ts';
 import type { StyleId } from './styles.ts';
+import { templateOf } from './talk.ts';
 import { PAUSE } from './voice.ts';
 
 /**
@@ -20,11 +22,11 @@ const l = (text: string, small = ''): Line => ({ text, small }), blank = (n: num
 const ask = l('{action}', '{name}'), pov = (...t: string[]) => t.map((x) => l(x, 'POV'));
 const own: Script = { id: 'own', name: 'Your own words', use: 'The film with nothing on it. Write every line yourself.', tale: 'problem-solution', lines: blank(7), end: ask };
 /** One finished edit. `turn` is the shot where the trouble ends: the music holds back until there. */
-export type Ad = { id: string; name: string; use: string; turn: string; shots: Shot[]; scripts: Script[]; /** The voice the script was written for. */ narrator?: string; /** The kind of music, when it is not the usual quiet piano. */ mood?: 'nature' | 'jaunty' | 'crime' | 'calm' | 'trailer' | 'pulse' | 'warm'; /** Set on the edits made for one kind of business. */ look?: Look };
+export type Ad = { id: string; name: string; use: string; turn: string; shots: Shot[]; scripts: Script[]; /** The voice the script was written for. */ narrator?: string; /** The kind of music, when it is not the usual quiet piano. */ mood?: 'nature' | 'jaunty' | 'crime' | 'calm' | 'trailer' | 'pulse' | 'warm'; /** Set on the edits made for one kind of business. */ look?: Look; /** Set on the edits made for one of the designs in `talk.ts`, with the invented business in them. */ design?: string; sample?: string };
 export const END_SECONDS = 3.5;
 
 export const ADS: Ad[] = [
-  ...NICHES, ...CONCEPTS,
+  ...NICHES, ...DESIGNS, ...CONCEPTS,
   { id: 'launch', name: 'Day one', use: 'Startups, apps and founders with something to launch.', turn: 'go', shots: [
     { id: 'solo', file: 'solo.mp4', name: 'One person, one desk', seconds: 3, sound: 'typing' },
     { id: 'board', file: 'board.mp4', name: 'Drawing the plan', seconds: 2.5 },
@@ -106,15 +108,16 @@ export function endLine(s: Script, brand: Pick<Brand, 'name' | 'action'>): Line 
 /** The customer's own screen, shown right after the turn. Startups sell a product people have to see. */
 export type Product = { asset: string; text: string; say?: string };
 /** Builds the film. `clips` gives the stored file for each shot. */
-export function realAd(ask: { ad: string; script: string; lines: Line[]; end: Line; style: StyleId; /** The color of the key words. Left out, it is the brand's. */ accent?: string; clips: Record<string, string>; product?: Product | undefined; /** One line for each shot, then the last card. */ say?: string[]; narrator?: string; /** Shots that show the customer's own picture or video. They lose the sound made for the clip they replace. */ own?: string[] }, brand: Pick<Brand, 'name'>): Film {
-  const ad = adOf(ask.ad), s = scriptOf(ad, ask.script), turn = ad.shots.findIndex((x) => x.id === ad.turn);
+export function realAd(ask: { ad: string; script: string; lines: Line[]; end: Line; style: StyleId; /** The color of the key words. Left out, it is the brand's. */ accent?: string; clips: Record<string, string>; product?: Product | undefined; /** One line for each shot, then the last card. */ say?: string[]; narrator?: string; /** Shots that show the customer's own picture or video. They lose the sound made for the clip they replace. */ own?: string[]; /** A design from `talk.ts` for the cards and the space around the picture. */ design?: string }, brand: Pick<Brand, 'name'>): Film {
+  const ad = adOf(ask.ad), s = scriptOf(ad, ask.script), tpl = templateOf(ask.design ?? ''), turn = ad.shots.findIndex((x) => x.id === ad.turn);
   // A longer last line stays up long enough to read.
   const last = Math.max(END_SECONDS, Math.ceil((`${ask.end.text} ${ask.end.small}`.split(/\s+/).filter(Boolean).length / 2.7) * 2) / 2);
-  const scenes = ad.shots.map((x, i) => ({ id: `real-${x.id}`, role: x.name, headline: ask.lines[i]?.text ?? '', sub: ask.lines[i]?.small ?? '', voice: ask.say?.[i] || PAUSE, visual: 'footage', assets: ask.clips[x.id] ? [ask.clips[x.id]!, ...(ask.lines[i]?.card?.kind === 'photos' ? (ask.lines[i]!.pics ?? []).flatMap((p) => ask.clips[p] ?? []) : [])] : [], items: [...(x.sound && !ask.own?.includes(x.id) ? [`sound: ${x.sound}`] : []), ...(ad.mood && !i ? [`music: ${ad.mood}`] : []), ...(x.music ? [`music: ${x.music}`] : []), ...(ask.lines[i]?.card?.words.some(Boolean) ? [cardLine(ask.lines[i]!.card!)] : [])], seconds: x.seconds, tone: i < turn ? 'dark' : 'light' }));
+  const scenes = ad.shots.map((x, i) => ({ id: `real-${x.id}`, role: x.name, headline: ask.lines[i]?.text ?? '', sub: ask.lines[i]?.small ?? '', voice: ask.say?.[i] || PAUSE, visual: 'footage', assets: ask.clips[x.id] ? [ask.clips[x.id]!, ...(ask.lines[i]?.card?.kind === 'photos' ? (ask.lines[i]!.pics ?? []).flatMap((p) => ask.clips[p] ?? []) : [])] : [], items: [...(x.sound && !ask.own?.includes(x.id) ? [`sound: ${x.sound}`] : []), ...(ad.mood && !i ? [`music: ${ad.mood}`] : []), ...(x.music ? [`music: ${x.music}`] : []), ...(ask.lines[i]?.card?.words.some(Boolean) || (tpl && ask.lines[i]?.card?.kind === 'window') ? [cardLine(ask.lines[i]!.card!)] : [])], seconds: x.seconds, tone: i < turn ? 'dark' : 'light' }));
   const shown = ask.product ? [{ id: 'real-product', role: 'Your product', headline: ask.product.text, voice: ask.product.say || spoken(ask.product.text), visual: 'demo', assets: [ask.product.asset], seconds: 4, tone: 'light' }] : [];
+  const faces = Object.fromEntries(ad.shots.map((x) => [`real-${x.id}`, ask.own?.includes(x.id) ? undefined : faceOfClip(x.file)])), dressed = (all: Parameters<typeof designed>[0]) => (tpl ? designed(all, tpl, faces) : all);
   return Film.parse({
     title: `${brand.name}: ${ad.name}`.slice(0, 120), style: ask.style, accent: ask.accent ?? '', ownColors: true, workflow: 'real-footage', narrator: ask.narrator ?? '',
     brief: Brief.parse({ structure: s.tale, formats: ['reel'], seconds: Math.round(ad.shots.reduce((n, x) => n + x.seconds, last + (ask.product ? 4 : 0))) }),
-    scenes: [...scenes.slice(0, turn + 1), ...shown, ...scenes.slice(turn + 1), { id: 'real-end', role: 'Ending', headline: ask.end.text, sub: ask.end.small.trim(), voice: ask.say?.[ad.shots.length] || PAUSE, visual: 'words', items: [MARK], seconds: last, tone: 'dark' }],
+    scenes: dressed([...scenes.slice(0, turn + 1), ...shown, ...scenes.slice(turn + 1), { id: 'real-end', role: 'Ending', headline: ask.end.text, sub: ask.end.small.trim(), voice: ask.say?.[ad.shots.length] || PAUSE, visual: 'words', items: [MARK], seconds: last, tone: 'dark' }]),
   });
 }

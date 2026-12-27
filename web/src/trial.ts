@@ -5,23 +5,27 @@ import { daysLeft, TRIAL_DAYS, TRIAL_OVER } from '../../src/core/trial.ts';
  * The studio runs in the browser, so this stops ordinary use after the trial, not someone rewriting the program.
  */
 const KEY = 'filmdesk.access';
-type Kept = { started: number; code?: string; until?: number; pass?: string; email?: string; phone?: string; kind?: 'trial' | 'paid'; signin?: string };
+type Kept = { started: number; code?: string; until?: number; pass?: string; email?: string; phone?: string; kind?: 'trial' | 'paid'; signin?: string; /** Someone who bought one website ad can finish it until then, even when the trial is over. */ ad?: number };
 let held: Kept | null = null;
 function read(): Kept { try { const k = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Kept | null; if (k?.started) return (held = k); } catch { /* Storage is off. */ } return held ?? write({ started: Date.now() }); }
 function write(k: Kept) { held = k; try { localStorage.setItem(KEY, JSON.stringify(k)); } catch { /* Kept for this visit only. */ } return k; }
-export function access() {
+type Access = { paid: boolean; until: number; ends: number; left: number; open: boolean; email: string; phone: string; again: boolean };
+const withAd = (a: Access, k: Kept): Access => (k.ad && k.ad > Date.now() && k.ad > a.ends ? { ...a, ends: k.ad, left: Math.ceil((k.ad - Date.now()) / 864e5), open: true, again: false } : a);
+export function access(): Access {
   const k = read(), live = !!k.until && k.until > Date.now();
-  if (!k.signin) { const paid = live, left = daysLeft(k.started); return { paid, until: k.until ?? 0, ends: paid ? k.until! : k.started + TRIAL_DAYS * 864e5, left, open: paid || left > 0, email: '', phone: '', again: false }; }
+  if (!k.signin) { const paid = live, left = daysLeft(k.started); return withAd({ paid, until: k.until ?? 0, ends: paid ? k.until! : k.started + TRIAL_DAYS * 864e5, left, open: paid || left > 0, email: '', phone: '', again: false }, k); }
   const paid = live && k.kind !== 'trial', left = live ? Math.ceil((k.until! - Date.now()) / 864e5) : 0;
   // No pass at all says nothing about the trial: this browser has to sign in again.
-  return { paid, until: k.until ?? 0, ends: k.until ?? 0, left, open: live, email: k.email ?? '', phone: k.phone ?? '', again: !live && !k.pass };
+  return withAd({ paid, until: k.until ?? 0, ends: k.until ?? 0, left, open: live, email: k.email ?? '', phone: k.phone ?? '', again: !live && !k.pass }, k);
 }
 /** What this browser can show the server to prove who it is. */
 export const proof = () => { const k = read(); return { pass: k.pass ?? '', code: k.code ?? '' }; };
+/** Called when a payment for one website ad was used. */
+export const adBought = (days = 14) => { write({ ...read(), ad: Date.now() + days * 864e5 }); dispatchEvent(new Event('access')); };
 /** Stops anything that needs a plan. */
 export function needAccess() { if (!access().open) throw new Error(TRIAL_OVER); }
 
-export type Offer = { price: string; payUrl: string; signin?: string };
+export type Offer = { price: string; payUrl: string; signin?: string; /** One AI website ad. Only our own site sells them. */ ad?: { price: string; url: string } };
 export const offer = (): Promise<Offer> => fetch('/api/plan').then((r) => (r.ok ? (r.json() as Promise<Offer>) : Promise.reject(new Error()))).catch(() => ({ price: '', payUrl: '' }));
 async function check(body: { code: string } | { pass: string }) {
   const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error('We could not reach the site. Check your connection and try again.'); });

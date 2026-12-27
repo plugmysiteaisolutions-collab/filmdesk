@@ -147,3 +147,12 @@ Mostly vendor blogs and directories, so treat it as direction, not proof. The op
 - The color frame shows only the upper half of a clip, so the subject has to be up there.
 - Every price in an example says it is a sample. The businesses are invented.
 - After changing an edit, make its video in `web/public/films/niche` again.
+
+## The talking-video designs on real footage
+
+`src/core/designs.ts` puts any footage ad in any of the designs from `src/core/talk.ts`, and holds one finished edit for each design.
+
+- The words stay on the scene as `card:` lines. A `lay:` line next to them says which design draws them (`cardOn` in `src/core/inserts.ts`), so words and design can change on their own.
+- A new design needs an edit in `EDITS`, or the tests fail. Then make its video in `web/public/films/design`, 450 pixels wide.
+- A new clip needs the height of its face in `FACES`, so a cropped picture keeps it.
+- Businesses, prices and figures in the examples are invented. Do not add results, reviews or scarcity.

@@ -1,3 +1,4 @@
+import { arrivePaid } from './ticket.ts';
 import './zod.ts';
 import { startStudio } from './local/app.ts';
 import { arrive, unlock } from './trial.ts';
@@ -35,6 +36,7 @@ function gate(g: { state: 'signup' | 'over' | 'offline'; payUrl: string }) {
   side.insertAdjacentHTML('beforeend', `<a class="btn ${g.state === 'over' ? 'plain' : 'main door-go'}" href="https://plugmysite.com/filmdesk">Sign in or create account</a>`);
   if (g.state === 'over') add('<label class="field"><span class="lab">Have a code?</span><input name="code" maxlength="60" placeholder="FD-" autocomplete="off"></label><button class="btn plain" type="submit">Use this code</button>', (f, say) => void unlock(value(f, 'code').value).then(() => location.reload(), (x: Error) => say(x.message)));
 }
+arrivePaid();
 void arrive().then((g) => {
   if (g.state !== 'open') return gate(g);
   // Signing in comes back to the start page. Someone who typed their website before that goes on to their ad.

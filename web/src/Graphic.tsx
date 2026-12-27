@@ -1,6 +1,8 @@
 import { type Graphic, type GraphicId, graphicOf, GRAPHICS } from '../../src/core/graphics.ts';
 import { Quiet } from './Filmed.tsx';
 import { ADS } from '../../src/core/realads.ts';
+import { templateOf, TEMPLATES } from '../../src/core/talk.ts';
+import { useState } from 'react';
 import './graphic.css';
 
 /** Picks a moving graphic for one shot and writes its words. */
@@ -10,8 +12,22 @@ export function GraphicWords({ value, onChange, shot, onFocus }: { value: Graphi
     {value && g && g.fields.map((f, i) => <input key={f} className="small" aria-label={`${f}, ${shot}`} placeholder={f} maxLength={Math.max(room, value.words[i]?.length ?? 0)} value={value.words[i] ?? ''} onFocus={onFocus} onChange={(e) => onChange({ ...value, words: g.fields.map((_, n) => (n === i ? e.target.value.replaceAll('|', '/') : value.words[n] ?? '')) })} />)}</div>;
 }
 
-export const NICHE_ADS = ADS.filter((a) => a.look);
+type Wall = { picked?: string; onPick: (ad: string) => void; /** Makes each one a link, for pages outside the studio. */ href?: string };
+function Tiles({ ads, from, picked, onPick, href }: Wall & { ads: { id: string; name: string; note: string }[]; from: string }) {
+  return <ul className="nwall">{ads.map((a) => { const file = `/films/${from}/${a.id.slice(a.id.indexOf('-') + 1)}`, inside = <><Quiet src={`${file}.mp4`} poster={`${file}.jpg`} /><b>{a.name}</b><span>{a.note}</span></>; return <li key={a.id}>{href ? <a href={href} onClick={() => onPick(a.id)}>{inside}</a> : <button type="button" aria-pressed={a.id === picked} onClick={() => onPick(a.id)}>{inside}</button>}</li>; })}</ul>;
+}
+export const NICHE_ADS = ADS.filter((a) => a.look), DESIGN_ADS = ADS.filter((a) => a.design);
 /** A finished example for each kind of business. They play silently while someone can see them. */
-export function NicheWall({ picked, onPick, href }: { picked?: string; onPick: (ad: string) => void; /** Makes each one a link, for pages outside the studio. */ href?: string }) {
-  return <ul className="nwall">{NICHE_ADS.map((a) => { const inside = <><Quiet src={`/films/niche/${a.id.slice(4)}.mp4`} poster={`/films/niche/${a.id.slice(4)}.jpg`} /><b>{a.name}</b><span>{a.look!.shows}</span></>; return <li key={a.id}>{href ? <a href={href} onClick={() => onPick(a.id)}>{inside}</a> : <button type="button" aria-pressed={a.id === picked} onClick={() => onPick(a.id)}>{inside}</button>}</li>; })}</ul>;
+export const NicheWall = (w: Wall) => <Tiles {...w} from="niche" ads={NICHE_ADS.map((a) => ({ id: a.id, name: a.name, note: a.look!.shows }))} />;
+
+const groupOf = (ad?: string) => templateOf(ad?.replace(/^design-/, '') ?? '')?.group, GROUPS = [...new Set(TEMPLATES.map((t) => t.group))];
+/** Every design, each on a finished example, sorted by the kind of business it suits. */
+export function DesignWall({ start, ...w }: Wall & { start?: string | undefined }) {
+  const [group, setGroup] = useState(groupOf(w.picked) ?? (GROUPS.includes(start ?? '') ? start! : GROUPS[0]!));
+  return <><div className="ntabs" role="group" aria-label="Kind of business">{GROUPS.map((g) => <button key={g} type="button" aria-pressed={g === group} onClick={() => setGroup(g)}>{g} <small>{TEMPLATES.filter((t) => t.group === g).length}</small></button>)}</div>
+    <Tiles key={group} {...w} from="design" ads={DESIGN_ADS.filter((a) => templateOf(a.design!)!.group === group).map((a) => ({ id: a.id, name: a.name, note: a.use }))} /></>;
+}
+/** Puts any edit in any design. */
+export function DesignPick({ value, onPick }: { value: string; onPick: (design: string) => void }) {
+  return <label className="field"><span className="lab">Design</span><select value={value} onChange={(e) => onPick(e.target.value)}><option value="">No design, words on the picture</option>{GROUPS.map((g) => <optgroup key={g} label={g}>{TEMPLATES.filter((t) => t.group === g).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>)}</select><span className="dim">{templateOf(value)?.about ?? 'Pick one and every shot gets its cards, paper and lettering. Your words stay.'}</span></label>;
 }

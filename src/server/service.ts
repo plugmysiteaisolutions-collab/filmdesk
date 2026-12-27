@@ -4,7 +4,7 @@ import { story, storyFilm, type Version } from '../core/shop.ts';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { AiError, brandFromSite, explainResults, reviseScene, writeFilm, writePlan } from '../ai/write.ts';
+import { adIdeas, AiError, brandFromSite, explainResults, reviseScene, writeFilm, writePlan } from '../ai/write.ts';
 import { tokenCost } from '../core/cost.ts';
 import { envChoice, languageModel, metered, PROVIDERS, type ModelChoice } from '../ai/provider.ts';
 import { analyse, latest, parseResultsCsv } from '../core/analysis.ts';
@@ -13,8 +13,9 @@ import { draftFilm, draftPlan, formatFor } from '../core/draft.ts';
 import { INDUSTRIES } from '../core/industries.ts';
 import { everySize, FORMATS } from '../core/formats.ts';
 import { Brand, Brief, Film, Post, Result, type Saved } from '../core/schema.ts';
+import { IdeasAsk } from '../core/adideas.ts';
 import { draftFromSite, pictureKey, SiteAdAsk, siteFilm } from '../core/sitead.ts';
-import { checkSite, fetchPicture, readSite, type SiteReport } from '../core/sitecheck.ts';
+import { checkSite, fetchPicture, readSite, studySite, type SiteReport } from '../core/sitecheck.ts';
 import { STRUCTURES, structure } from '../core/structures.ts';
 import { shotFor } from '../core/filming.ts';
 import { workflow } from '../core/workflows.ts';
@@ -108,7 +109,12 @@ export class Studio {
 
   // An ad from a website
   /** Reads the page and drafts the ad from its own words. Nothing is saved until the owner has checked it. */
-  async readForAd(ws: string, url: string) { return draftFromSite(await this.checkWebsite(ws, url)); }
+  async readForAd(ws: string, url: string) {
+    this.limit(ws, 'site', 60, 'You reached the daily limit for website checks.');
+    return draftFromSite(await studySite(url).catch((e) => { throw new UserError(e instanceof Error ? e.message : 'We could not read that site.'); }));
+  }
+  /** Three ads written by AI from what the website says and shows. */
+  async writeSiteAds(ws: string, data: unknown) { return adIdeas(this.ai(ws).ready ? this.model(ws) : null, IdeasAsk.parse(data)); }
   /** Saves one picture from a website. The same picture is only saved once. */
   async addSitePicture(ws: string, url: string) {
     const name = `site-${pictureKey(url)}`, old = this.assets(ws).find((a) => a.name === name); if (old) return old;
@@ -117,7 +123,7 @@ export class Studio {
     return this.addAsset(ws, name, body);
   }
   makeSiteAd(ws: string, data: unknown) {
-    const ask = SiteAdAsk.parse(data), pics = [...ask.shots.map((s) => s.picture), ...(ask.logo ? [ask.logo] : [])]; for (const p of pics) this.asset(ws, p);
+    const ask = SiteAdAsk.parse(data), pics = [...ask.shots.map((s) => s.picture), ask.logo].filter(Boolean); for (const p of pics) this.asset(ws, p);
     const film = siteFilm(ask), old = this.brand(ws);
     if (!old || ask.keep) { this.saveBrand(ws, { ...old, name: ask.name, website: ask.website, ...(ask.colors ? { colors: ask.colors } : {}), ...(ask.logo ? { logo: ask.logo } : {}), ...(ask.end ? { action: ask.end.replaceAll('*', '') } : {}) }); }
     return this.store.put(ws, 'film', randomUUID(), film);

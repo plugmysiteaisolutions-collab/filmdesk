@@ -8,8 +8,18 @@ import { structure, STRUCTURES } from '../core/structures.ts';
 import { Campaign } from '../core/campaign.ts';
 import { SIZES, solution } from '../core/solutions.ts';
 import type { SiteReport } from '../core/sitecheck.ts';
+import { type AdPlan, type IdeasAsk, writeIdeas } from '../core/adideas.ts';
 
 export class AiError extends Error {}
+
+/** Three ads from a website. The answer is checked against the website's own words before anyone sees it. */
+export async function adIdeas(model: LanguageModel | null, data: IdeasAsk): Promise<AdPlan> {
+  if (!model) throw new AiError('Connect an AI model first, under Connect.');
+  try {
+    return await writeIdeas(data, async (instructions, prompt, more = {}) => (await generateText({ model, instructions, maxOutputTokens: 16_000, abortSignal: AbortSignal.timeout(180_000),
+      messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, ...(more.pictures ?? []).map((image) => ({ type: 'image' as const, image }))] }] })).text);
+  } catch (e) { console.error('Writing an ad failed:', (e as Error).name); throw new AiError('The AI did not finish this ad. Try again.'); }
+}
 
 const RULES = `You write marketing for businesses of every size, from a first sale to an enterprise. The owner will read your work, so be concrete and plain.
 - One idea per scene. Headlines read at a glance: at most 9 words, everyday language.
