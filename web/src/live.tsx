@@ -1,7 +1,8 @@
 import { arrivePaid } from './ticket.ts';
 import './zod.ts';
 import { startStudio } from './local/app.ts';
-import { arrive, unlock } from './trial.ts';
+import { arrive, known, unlock } from './trial.ts';
+import { SHELL } from './shell.ts';
 import '@fontsource/outfit/600.css'; import '@fontsource/outfit/800.css'; import '@fontsource/inter/400.css'; import '@fontsource/inter/500.css'; import '@fontsource/inter/700.css'; import '@fontsource/anton/400.css'; import '@fontsource/montserrat/800.css'; import '@fontsource/caveat/700.css';
 import '@fontsource/instrument-serif/400.css'; import '@fontsource/instrument-serif/400-italic.css'; import '@fontsource/jetbrains-mono/700.css'; import '@fontsource/space-grotesk/700.css'; import '@fontsource/sora/800.css'; import '@fontsource/bricolage-grotesque/800.css'; import '@fontsource/space-mono/700.css';
 import '@fontsource-variable/geist';
@@ -43,6 +44,8 @@ function gate(g: { state: 'signup' | 'over' | 'offline'; payUrl: string }) {
   if (g.state === 'over') add('<label class="field"><span class="lab">Have a code?</span><input name="code" maxlength="60" placeholder="FD-" autocomplete="off"></label><button class="btn plain" type="submit">Use this code</button>', (f, say) => void unlock(value(f, 'code').value).then(() => location.reload(), (x: Error) => say(x.message)));
 }
 arrivePaid();
+// The menu's place is held while the studio gets ready, so opening it does not flash an empty page. Someone new goes to the front door instead.
+if (known()) document.getElementById('root')!.innerHTML = SHELL;
 void arrive().then((g) => {
   if (g.state !== 'open') return gate(g);
   // Signing in comes back to the start page. Someone who typed their website before that goes on to their ad, and someone who picked a film goes on to that film.

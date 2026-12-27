@@ -52,7 +52,7 @@ function Maker({ brand, ready }: { brand: Brand; ready: boolean }) {
   /** The voice follows a caption until someone writes the voice line themselves. */
   const follow = (i: number, was: string, now: string) => { if (say[i] === was || say[i] === pick.say?.[i]?.replace('{name}', brand.name)) speak(i, now); };
   const change = (i: number, x: Partial<Line>) => { if (x.text !== undefined) follow(i, lineSaid(lines[i]!), lineSaid({ ...lines[i]!, ...x })); setLines(lines.map((l, n) => (n === i ? { ...l, ...x } : l))); setAt(sceneOf(i)); };
-  const make = () => run('make', async () => {
+  const make = (then?: 'save' | 'share') => run(then ?? 'make', async () => {
     const have = await call<Saved<Asset>[]>('/assets'), clips: Record<string, string> = {};
     for (const s of ad.shots) {
       if (mine[s.id]) { clips[s.id] = mine[s.id]!.id; continue; }
@@ -62,12 +62,14 @@ function Maker({ brand, ready }: { brand: Brand; ready: boolean }) {
     }
     const { film: { id: made, updatedAt: _u, ...was } } = await call<Reviewed>('/films', 'POST', { structure: pick.tale, formats: ['reel'], ai: false });
     await call(`/films/${made}`, 'PUT', { ...was, ...realAd({ ad: adId, design, script: id, lines, end, style, accent: tint, clips, own: Object.keys(mine), product: product && { asset: product.asset.id, text: product.text }, say, narrator }, brand) });
+    // The film's own page makes the video and hands it over.
+    if (then) sessionStorage.setItem('take', then);
     go(`films/${made}`);
   });
   return <Page title={ad.name} lead="Tap any ad in the row and it opens below. Then change the words, pictures, videos and voice.">
     <AdStrip picked={adId} onPick={pickAd} first={DESIGN_FOR[presetFor(brand).id] ?? DESIGN_FOR[presetFor(brand).group]} />
     <div className="editor real">
-      <section className="left"><Pictures.Provider value={clipOf}><Player key={adId} run={stage.run} sound={stage.sound} locked={stage.locked} film={stage.scenes ? { ...film, scenes: stage.scenes } : film} brand={styled(brand, film)} format={format('reel')} assets={[...CLIPS, ...Object.values(mine), ...(product ? [product.asset] : [])]} scene={at} onScene={setAt} /></Pictures.Provider></section>
+      <section className="left"><Pictures.Provider value={clipOf}><Player key={adId} run={stage.run} sound={stage.sound} locked={stage.locked} film={stage.scenes ? { ...film, scenes: stage.scenes } : film} brand={styled(brand, film)} format={format('reel')} assets={[...CLIPS, ...Object.values(mine), ...(product ? [product.asset] : [])]} scene={at} onScene={setAt} /></Pictures.Provider>{ready && <div className="under"><Button kind="main" busy={busy === 'save'} disabled={!!busy} onClick={() => void make('save')}>Download</Button><Button busy={busy === 'share'} disabled={!!busy} onClick={() => void make('share')}>Share</Button></div>}</section>
       <form className="right" onSubmit={(e) => { e.preventDefault(); void make(); }}>
         <Pick label="Script" options={ad.scripts} value={id} onChange={(x) => choose(x)} />
         <p className="dim">{pick.use} {proof}</p>

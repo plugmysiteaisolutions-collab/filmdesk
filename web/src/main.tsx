@@ -15,6 +15,8 @@ import '@fontsource/instrument-serif/400.css'; import '@fontsource/instrument-se
 import './styles.css';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
+import { SHELL } from './shell.ts';
 import { backend, call, go, type Options, studioName, useAction } from './api.ts';
 import { Button, Field, Problem, Waiting } from './ui.tsx';
 import { StageStyles } from './Preview.tsx';
@@ -58,12 +60,22 @@ function LiveNav({ at }: { at: string }) {
     <a className="btn main" href="#help">Have us make it</a><button type="button" className="menu-btn" aria-expanded={open} onClick={() => set(!open)}>{open ? 'Close' : 'More'}</button></nav>;
 }
 
+/** Whether the new page has its content, and the pictures at the top of it. */
+const settled = () => { const m = document.querySelector('main'); return !!m && !m.querySelector('.wait') && [...m.querySelectorAll('img')].every((i) => i.complete || i.getBoundingClientRect().top > innerHeight); };
+/** Going to another page: the old one stays on screen until the new one is ready, for at most half a second, so nobody sees a half-built page. */
+function turnTo(change: () => void) {
+  if (!document.startViewTransition || document.hidden) return change();
+  const t = document.startViewTransition(async () => { change(); for (const end = Date.now() + 500; Date.now() < end && !settled(); ) await new Promise((r) => setTimeout(r, 12)); });
+  // A quick second press ends the first change early. That is fine.
+  t.ready.catch(() => undefined); t.finished.catch(() => undefined);
+}
+
 function App() {
   const [hash, setHash] = useState(location.hash.slice(1) || 'home'), [options, setOptions] = useState<Options>(), [state, setState] = useState<'checking' | 'in' | 'out'>('checking'), [error, setError] = useState(''), [trouble, setTrouble] = useState('');
   useEffect(() => { if (backend.trouble) backend.trouble.tell = setTrouble; }, []);
   const start = () => call<Options>('/options').then((o) => { setOptions(o); setState('in'); }, (e: { status: number; message: string }) => { setState('out'); if (e.status !== 401) setError(e.message); });
-  useEffect(() => { void start(); const h = () => { setHash(location.hash.slice(1) || 'home'); scrollTo(0, 0); }, out = () => setState('out'); addEventListener('hashchange', h); addEventListener('signed-out', out); return () => { removeEventListener('hashchange', h); removeEventListener('signed-out', out); }; }, []);
-  if (state === 'checking') return <Waiting />;
+  useEffect(() => { void start(); const h = () => turnTo(() => { flushSync(() => setHash(location.hash.slice(1) || 'home')); scrollTo(0, 0); }), out = () => setState('out'); addEventListener('hashchange', h); addEventListener('signed-out', out); return () => { removeEventListener('hashchange', h); removeEventListener('signed-out', out); }; }, []);
+  if (state === 'checking') return backend.live ? <div dangerouslySetInnerHTML={{ __html: SHELL }} /> : <Waiting />;
   if (state === 'out' || !options) return <><SignIn onDone={() => void start()} />{error && <Problem>{error}</Problem>}</>;
   const [page = 'home', id = '', sub = ''] = hash.split('/'), spot = page === 'films' && ['stories', 'workflows', 'real', 'mine', 'clips', 'site'].includes(id) ? `${page}/${id}` : page;
   return <><StageStyles /><a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.querySelector<HTMLElement>('main')?.focus(); }}>Skip to content</a>
