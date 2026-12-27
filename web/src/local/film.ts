@@ -2,7 +2,7 @@ import { ALL_FORMATS, AudioBufferSource, BlobSource, BufferTarget, CanvasSink, C
 import { format } from '../../../src/core/formats.ts';
 import { styled } from '../../../src/core/styles.ts';
 import type { Brand, Film } from '../../../src/core/schema.ts';
-import { score } from '../../../src/render/music.ts';
+import { filmScore, score, turnOf } from '../../../src/render/music.ts';
 import { addVoice, fitScenes, type Spoken } from '../../../src/core/voice.ts';
 import { fitText, pose, sceneHtml, STAGE_CSS } from '../../../src/render/stage.ts';
 import { inline, Painter, toBlob } from './raster.ts';
@@ -31,7 +31,7 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
       out = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() }); picture = new CanvasSource(canvas, { codec: video, bitrate: QUALITY_HIGH, keyFrameInterval: 2 }); out.addVideoTrack(picture, { frameRate: FPS });
       const audio = job.music || speaking ? await getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: 48_000 }) : null, sound = audio && new AudioBufferSource({ codec: audio, bitrate: 192_000 }); if (sound) out.addAudioTrack(sound);
       await out.start();
-      if (sound) { report(0, total, 'Writing the sound'); await new Promise((r) => setTimeout(r, 30)); const m = score(scenes, false); if (!job.music) { m.left.fill(0); m.right.fill(0); } if (speaking) addVoice(m.left, m.right, m.rate, scenes, spoken); const made = new AudioBuffer({ length: m.left.length, numberOfChannels: 2, sampleRate: m.rate }); made.copyToChannel(new Float32Array(m.left), 0); made.copyToChannel(new Float32Array(m.right), 1);
+      if (sound) { report(0, total, 'Writing the sound'); await new Promise((r) => setTimeout(r, 30)); const turn = turnOf(job.film.style, scenes), m = turn === undefined ? score(scenes, false) : filmScore(scenes, turn); if (!job.music) { m.left.fill(0); m.right.fill(0); } if (speaking) addVoice(m.left, m.right, m.rate, scenes, spoken); const made = new AudioBuffer({ length: m.left.length, numberOfChannels: 2, sampleRate: m.rate }); made.copyToChannel(new Float32Array(m.left), 0); made.copyToChannel(new Float32Array(m.right), 1);
         const at48 = new OfflineAudioContext(2, Math.ceil(made.duration * 48_000), 48_000), node = at48.createBufferSource(); node.buffer = made; node.connect(at48.destination); node.start(); await sound.add(await at48.startRendering()); sound.close(); }
     }
     for (const [i, s] of scenes.entries()) {

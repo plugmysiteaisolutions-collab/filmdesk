@@ -50,6 +50,9 @@ const STYLE_CSS = `
 .s-typed.t-bold .hl [data-hl]::after{display:none}.s-typed.t-bold .fx-l{background:repeating-radial-gradient(circle at 30% -8%,rgba(17,17,17,.85) 0 7px,transparent 8px 24px) top/100% 24% no-repeat,repeating-radial-gradient(circle at 72% 108%,rgba(17,17,17,.85) 0 7px,transparent 8px 24px) bottom/100% 24% no-repeat}
 .s-loop .fx-l{background:radial-gradient(55% 34% at 50% 60%,rgba(255,255,255,.14),transparent 70%),${lines('rgba(255,255,255,.05)', 180)}}.s-loop .tx{align-items:center;text-align:center}.s-loop .sb{align-self:center}
 .s-loop-chapters .hl [data-hl]{color:#170b12!important;background:#ff8a5c;border-radius:.16em;padding:0 .1em}.s-loop-chapters .hl{line-height:1.2!important}
+.s-film .tx{gap:.5em}.s-film .sb{order:-1;letter-spacing:.14em;font-weight:700;text-shadow:0 2px 18px rgba(0,0,0,.45)}.s-film .hl{text-shadow:0 3px 30px rgba(0,0,0,.4)}.s-film.v-words .tx{align-items:center;text-align:center}.s-film.v-words .sb{order:0;margin-top:1em;letter-spacing:0;font-weight:500;text-shadow:none}.s-film.v-words .hl{text-shadow:none}
+.s-film .mk{align-self:center;height:150px;max-width:60%;object-fit:contain;border-radius:30px;margin-bottom:.6em}
+.s-cinema .hl{letter-spacing:-.015em;line-height:1!important}.s-cinema-clean .hl{letter-spacing:-.025em;line-height:1.12!important}.s-cinema-poster .hl{text-transform:uppercase;letter-spacing:0;line-height:1.02!important}
 .st .demo{position:absolute;border-radius:26px;overflow:hidden;background:#eef0f3;box-shadow:0 30px 80px rgba(0,0,0,.35);border:2px solid rgba(127,127,127,.35)}.st .demo .chrome{display:flex;gap:14px;align-items:center;padding:0 24px;background:#e2e5ea}.st .demo .chrome i{width:16px;height:16px;border-radius:99px;background:#b9bec7}
 .st .demo .view{position:relative;overflow:hidden}.st .demo .shot{position:absolute;left:0;top:0;width:100%;height:100%}.st .demo .shot>*{display:block;width:100%;height:100%;object-fit:contain}
 .st .demo .cursor{position:absolute;left:0;top:0;width:74px;height:74px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}.st .demo .ripple{position:absolute;left:0;top:0;width:120px;height:120px;margin:-60px;border-radius:99px;opacity:0}
@@ -165,9 +168,9 @@ function headline(text: string, mark: string) {
 /** `back` is a rendered 3D frame or footage. Without it, the props are drawn flat. */
 export function sceneHtml(scene: Scene, brand: Brand, f: Pick<Format, 'w' | 'h' | 'safe'>, src: Src, back?: { html: string; shade: boolean; tint?: string }) {
   const pal = palette(brand, scene.tone), z = zones(f), only = scene.visual === 'words', media = scene.visual === 'footage' || scene.visual === 'demo', photo = !back && !media ? scene.photo : '', film = !!photo || (back?.shade ?? scene.visual === 'footage');
-  const x = styleOf(brand.style), captions = x.id === 'captions' && film;
+  const x = styleOf(brand.style), cinema = x.id.startsWith('cinema'), low = film && (cinema || x.id === 'captions');
   const text = film ? '#ffffff' : pal.text, mark = film ? ([brand.colors.accent, blend(brand.colors.accent, '#ffffff', 0.5)].find((x) => contrast(x, '#1a1a1a') >= 6) ?? '#ffffff') : pal.mark;
-  const box = captions ? { x: f.w * f.safe.left, y: f.h * 0.56, w: f.w * (1 - f.safe.left - f.safe.right), h: f.h * (1 - f.safe.bottom - 0.56) } : only ? { x: z.text.x, y: f.h * f.safe.top, w: f.w * (1 - f.safe.left - f.safe.right), h: f.h * (1 - f.safe.top - f.safe.bottom) } : z.text;
+  const box = low ? { x: f.w * f.safe.left, y: f.h * 0.56, w: f.w * (1 - f.safe.left - f.safe.right), h: f.h * (1 - f.safe.bottom - 0.56) } : only ? { x: z.text.x, y: f.h * f.safe.top, w: f.w * (1 - f.safe.left - f.safe.right), h: f.h * (1 - f.safe.top - f.safe.bottom) } : z.text;
   let art = '';
   const demo = scene.visual === 'demo';
   if (demo) {
@@ -183,19 +186,19 @@ export function sceneHtml(scene: Scene, brand: Brand, f: Pick<Format, 'w' | 'h' 
   const own = !back && scene.visual === 'footage' ? (scene.assets[0] ? `<img src="${esc(src(scene.assets[0]))}" alt="">` : `<div style="background:#33383c;color:#fff;display:grid;place-items:center;font-size:40px">Add your photo or video</div>`) : '';
   const behind = photo ? `<img src="${esc(src(photo))}" alt="" style="object-position:${scene.focus ?? 'center'}">` : '';
   // Props sit on top of a photo, so it is dimmed all over. Words alone only need the top kept dark.
-  const veil = photo && !only ? '<div style="background:rgba(0,0,0,.55)"></div>' : photo && only ? '<div style="background:rgba(0,0,0,.5)"></div>' : film && !captions ? `<div style="background:${z.wide ? 'linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.5) 42%,transparent 66%)' : 'linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.5) 34%,transparent 52%)'}"></div>` : '';
+  const veil = photo && !only ? '<div style="background:rgba(0,0,0,.55)"></div>' : photo && only ? '<div style="background:rgba(0,0,0,.5)"></div>' : low && cinema ? (scene.headline || scene.sub ? '<div style="background:linear-gradient(transparent 42%,rgba(0,0,0,.34) 62%,rgba(0,0,0,.58))"></div>' : '') : film && !low ? `<div style="background:${z.wide ? 'linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.5) 42%,transparent 66%)' : 'linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.5) 34%,transparent 52%)'}"></div>` : '';
   const tint = back?.tint && !demo ? `<div style="background:${z.wide ? `linear-gradient(90deg,${back.tint}f2 26%,${back.tint}99 42%,${back.tint}00 50%)` : `linear-gradient(${back.tint}f2 ${(z.text.y + z.text.h * 0.6) / f.h * 100}%,${back.tint}00 ${(z.text.y + z.text.h * 1.35) / f.h * 100}%)`}"></div>` : '';
   const base = Math.min(f.w, f.h) / 1080;
-  return `<div class="st s-${x.id}${x.id.startsWith('loop-') ? ' s-loop' : ''} t-${scene.tone}" data-anim="${x.anim}" style="width:${f.w}px;height:${f.h}px;background:${pal.bg}"><div class="bg" data-push>${demo ? '' : back?.html ?? (behind || own)}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${art}
-<div class="tx" data-fit style="left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;justify-content:${captions ? 'flex-end' : z.wide || only ? 'center' : 'flex-start'};color:${text}"><h2 class="hl" data-size="${(only ? 150 : z.wide ? 104 : 112) * base * (x.id === 'bigtype' ? 1.5 : x.id === 'editorial' ? 1.16 : x.id === 'typed' || x.id === 'assemble' ? 1.3 : 1)}" style="font:${FONT[brand.font]};font-size:${(only ? 150 : 104) * base}px;line-height:1.02">${headline(scene.headline, mark)}</h2>${scene.sub ? `<p class="sb" data-sub style="font-size:${44 * base}px;color:${film ? '#fff' : pal.soft}">${esc(clean(scene.sub))}</p>` : ''}</div></div>`;
+  return `<div class="st s-${x.id}${x.id.startsWith('loop-') ? ' s-loop' : ''}${cinema ? ` s-film v-${scene.visual}` : ''} t-${scene.tone}" data-anim="${x.anim}" style="width:${f.w}px;height:${f.h}px;background:${pal.bg}"><div class="bg" data-push>${demo ? '' : back?.html ?? (behind || own)}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${art}
+<div class="tx" data-fit style="left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;justify-content:${low ? 'flex-end' : z.wide || only ? 'center' : 'flex-start'};color:${text}">${cinema && only && brand.logo ? `<img class="mk" style="height:${150 * base}px" src="${esc(src(brand.logo))}" alt="">` : ''}<h2 class="hl" data-size="${(only ? 150 : z.wide ? 104 : 112) * base * (x.id === 'bigtype' ? 1.5 : x.id === 'editorial' ? 1.16 : x.id === 'typed' || x.id === 'assemble' ? 1.3 : x.id === 'cinema' ? 1.3 : x.id === 'cinema-clean' ? 0.75 : x.id === 'cinema-poster' ? 1.45 : 1)}" style="font:${FONT[brand.font]};font-size:${(only ? 150 : 104) * base}px;line-height:1.02">${headline(scene.headline, mark)}</h2>${scene.sub ? `<p class="sb" data-sub style="font-size:${(cinema && film ? 36 : 44) * base}px;color:${film ? '#fff' : pal.soft}">${esc(clean(scene.sub))}</p>` : ''}</div></div>`;
 }
 
 /** Shrinks the words until they fit the safe area. Runs in the page after the fonts load. */
 export function fitText(root: ParentNode) {
   for (const box of root.querySelectorAll<HTMLElement>('[data-fit]')) {
-    const h = box.querySelector<HTMLElement>('.hl'), sub = box.querySelector<HTMLElement>('.sb'); if (!h) continue;
+    const h = box.querySelector<HTMLElement>('.hl'), sub = box.querySelector<HTMLElement>('.sb'), logo = box.querySelector<HTMLElement>('.mk'); if (!h) continue;
     let px = Number(h.dataset.size); const least = px * 0.42;
-    const over = () => h.offsetHeight + (sub ? sub.offsetHeight + px * 0.35 : 0) > box.clientHeight || h.scrollWidth > box.clientWidth + 1;
+    const over = () => h.offsetHeight + (sub ? sub.offsetHeight + px * 0.35 : 0) + (logo ? logo.offsetHeight * 1.5 : 0) > box.clientHeight || h.scrollWidth > box.clientWidth + 1;
     h.style.fontSize = `${px}px`; while (px > least && over()) h.style.fontSize = `${(px *= 0.95)}px`;
   }
 }
@@ -215,7 +218,7 @@ export function pose(root: ParentNode, t: number, total: number) {
     else if (anim === 'slide') { st.transform = `translateX(${(1 - k) * -105}%)`; st.opacity = String(cl(u * 2)); }
     else st.transform = `translateY(${(1 - k) * 118}%)`;
   });
-  root.querySelectorAll<HTMLElement>('[data-sub]').forEach((s) => { s.style.opacity = String(out((t - 0.55) / 0.5)); });
+  root.querySelectorAll<HTMLElement>('[data-sub]').forEach((s) => { s.style.opacity = String(s.closest('.s-film:not(.v-words)') ? out((t - 0.02) / 0.3) : out((t - 0.55) / 0.5)); });
   // Product demo: the camera moves to each marked spot, the cursor follows and clicks.
   root.querySelectorAll<HTMLElement>('[data-demo]').forEach((d) => {
     const view = d.querySelector<HTMLElement>('.view')!, shot = d.querySelector<HTMLElement>('.shot')!, m = shot.firstElementChild as HTMLImageElement & HTMLVideoElement;

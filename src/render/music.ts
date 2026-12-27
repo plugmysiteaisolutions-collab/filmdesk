@@ -53,3 +53,50 @@ export function score(scenes: Pick<Scene, 'visual' | 'seconds' | 'items'>[], imm
   const fade = Math.min(1.4, T / 4) * SR; let top = 1e-6; for (let i = 0; i < N; i++) { const g = N - i < fade ? ((N - i) / fade) ** 1.5 : 1; L[i] = Math.tanh(L[i]! * 1.15) * g; Rt[i] = Math.tanh(Rt[i]! * 1.15) * g; top = Math.max(top, Math.abs(L[i]!), Math.abs(Rt[i]!)); }
   const k = 28200 / 32767 / top; return { rate: SR, left: L.map((v) => v * k), right: Rt.map((v) => v * k) };
 }
+
+/** For the film titles look: the scene where the trouble ends, which is the first one with a light tone. Other looks get none. */
+export function turnOf(style: string, scenes: Pick<Scene, 'tone'>[]): number | undefined {
+  if (!style.startsWith('cinema')) return undefined;
+  return Math.max(0, scenes.findIndex((s) => s.tone === 'light'));
+}
+/**
+ * Quiet music for real footage. A clock and a low note until scene `turn`, then piano and a slow pulse, and one long chord to end on.
+ * Also made from the timing alone, with no samples.
+ */
+export function filmScore(scenes: Pick<Scene, 'seconds' | 'items'>[], turn: number) {
+  const SR = 44100, TAU = Math.PI * 2, starts = scenes.reduce<number[]>((a, s) => [...a, a.at(-1)! + s.seconds], [0]), T = starts.at(-1)!, N = Math.round(T * SR), L = new Float32Array(N), R = new Float32Array(N);
+  let seed = 11; const noise = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647) * 2 - 1; }, hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
+  const make = (sec: number, f: (t: number) => number) => Float32Array.from({ length: Math.round(sec * SR) }, (_, i) => f(i / SR));
+  const add = (s: Float32Array, at: number, g: number, pan = 0) => { const o = Math.round(at * SR), l = g * Math.sqrt(1 - pan), r = g * Math.sqrt(1 + pan); for (let i = Math.max(0, -o); i < s.length && o + i < N; i++) { L[o + i]! += s[i]! * l; R[o + i]! += s[i]! * r; } };
+  const notes = new Map<number, Float32Array>(), piano = (m: number) => { let n = notes.get(m); if (!n) notes.set(m, (n = make(3.2, (t) => { let v = 0; for (let k = 1; k < 8; k++) v += (Math.sin(TAU * hz(m) * k * t * (1 + 0.0002 * k * k)) * Math.exp(-t * (0.9 + k * 0.75))) / k ** 1.7; return v * Math.min(1, t / 0.006) * Math.min(1, (3.2 - t) / 0.3); }))); return n; };
+  const strings = (chord: number[], sec: number) => make(sec, (t) => { let v = 0; for (const m of chord) for (const d of [0.997, 1.003]) for (let k = 1; k < 4; k++) v += Math.sin(TAU * hz(m) * d * k * t + m + k) / k ** 2; return (v * Math.min(1, t / 0.9) * Math.min(1, (sec - t) / 0.9)) / chord.length; });
+  const drop = starts[turn]!, last = starts[scenes.length - 1]!, beat = 60 / 92;
+  // Before the turn: a held low note that slowly grows, a clock, and one lonely piano note on each cut.
+  if (drop > 0) {
+    add(make(drop + 0.3, (t) => (Math.sin(TAU * hz(33) * t) + 0.5 * Math.sin(TAU * hz(40) * t + Math.sin(t))) * Math.min(1, t / 0.8) * (0.4 + (0.6 * t) / drop) * Math.min(1, (drop + 0.3 - t) / 0.3)), 0, 0.045);
+    const tick = make(0.05, (t) => (noise() * 0.5 + Math.sin(TAU * 2300 * t)) * Math.exp(-t * 130)), tock = make(0.05, (t) => (noise() * 0.5 + Math.sin(TAU * 1700 * t)) * Math.exp(-t * 130));
+    for (let q = 0, i = 0; q < drop - 0.35; q += 0.5, i++) add(i % 2 ? tock : tick, q, 0.09, i % 2 ? 0.2 : -0.2);
+    starts.slice(0, turn).forEach((a, i) => add(piano([57, 60, 59, 64][i % 4]!), a + 0.05, 0.11));
+  }
+  // After it: warm chords, a rising pattern and a soft pulse, until the last card.
+  const chords = [[53, 57, 60, 64], [48, 55, 60, 64], [55, 59, 62, 67], [57, 60, 64, 67]];
+  const thump = make(0.35, (t) => Math.sin(TAU * (44 * t + 4 * (1 - Math.exp(-t * 26)))) * Math.exp(-t * 10));
+  for (let b = 0; drop + b * beat * 4 < last - 0.2; b++) {
+    const at = drop + b * beat * 4, c = chords[b % 4]!, long = Math.min(beat * 4 + 0.9, T - at); add(strings(c, long), at, 0.13); add(piano(c[0]! - 12), at, 0.24);
+    [0, 2, 1, 3, 2, 3, 1, 2].forEach((n, i) => { const u = at + (i * beat) / 2; if (u < last - 0.1) add(piano(c[n]! + 12), u, 0.13, i % 2 ? 0.35 : -0.35); });
+    for (let i = 0; i < 4; i++) if (at + i * beat < last - 0.1) add(thump, at + i * beat, i % 2 ? 0.16 : 0.3);
+  }
+  // What the pictures would sound like. A shot names its sound in its first item, and loses it when the clip is swapped.
+  const drip = make(0.22, (t) => Math.sin(TAU * (620 * t + 900 * t * t * 9)) * Math.exp(-t * 26) * Math.min(1, t / 0.002)), ring = make(1.5, (t) => (Math.sin(TAU * 440 * t) + Math.sin(TAU * 480 * t)) * Math.min(1, t / 0.02, (1.5 - t) / 0.02)), touch = make(0.05, (t) => noise() * Math.exp(-t * 150)), chime = make(1.4, (t) => (Math.sin(TAU * hz(84) * t) + 0.4 * Math.sin(TAU * hz(91) * t)) * Math.exp(-t * 4.5) * Math.min(1, t / 0.004));
+  let water = 0; const pour = make(1.7, (t) => { water += 0.12 * (noise() - water); return water * (0.7 + 0.3 * Math.sin(TAU * (5 + t) * t)) * Math.min(1, t / 0.25, (1.7 - t) / 0.4); });
+  scenes.forEach((s, i) => {
+    const a = starts[i]!, sound = s.items[0];
+    if (sound === 'sound: drip') for (const at of [0.15, 1.05, 1.95]) if (at < s.seconds) add(drip, a + at, 0.3);
+    if (sound === 'sound: ringing') add(ring, a + 0.3, 0.035);
+    if (sound === 'sound: booked') { add(touch, a + 0.5, 0.2); add(touch, a + 0.95, 0.2); add(chime, a + 1.35, 0.13); }
+    if (sound === 'sound: pouring') add(pour, a + 0.1, 0.35);
+  });
+  const home = [48, 55, 60, 64, 67, 72]; add(strings(home, T - last), last, 0.2); home.forEach((m, i) => add(piano(m), last + i * 0.05, 0.2, (i % 3 - 1) * 0.3));
+  let top = 1e-6; const fade = Math.min(1.2, T / 4) * SR; for (let i = 0; i < N; i++) { const g = Math.min(1, (N - i) / fade); L[i]! *= g; R[i]! *= g; top = Math.max(top, Math.abs(L[i]!), Math.abs(R[i]!)); }
+  const k = 0.84 / top; return { rate: SR, left: L.map((v) => v * k), right: R.map((v) => v * k) };
+}

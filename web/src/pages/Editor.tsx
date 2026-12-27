@@ -35,7 +35,7 @@ export function EditorPage({ id, options }: { id: string; options: Options }) {
 
   const { film } = r, i = Math.min(at, film.scenes.length - 1), s = film.scenes[i]!, format = options.formats.find((f) => f.id === (fmt || film.brief.formats[0]))!, look = styled(brand, film), chosen = styleOf(film.style);
   const edit = (x: Partial<Film>) => { const next = { ...(latest.current ?? film), ...x }; latest.current = next; setR((old) => ({ ...(old ?? r), film: next })); pending.current = bare(next); setSaved('saving'); clearTimeout(timer.current); timer.current = window.setTimeout(() => void flush().catch(() => {}), 500); };
-  const patch: Patch = (sceneId, change) => edit({ scenes: (latest.current ?? film).scenes.map((y) => (y.id === sceneId ? { ...y, ...change(y) } : y)) });
+  const patch: Patch = (sceneId, change) => edit({ scenes: (latest.current ?? film).scenes.map((y) => { if (y.id !== sceneId) return y; const c = change(y); return { ...y, ...(c.assets && y.visual === 'footage' ? { items: [] } : {}), ...c }; }) });
   const scene = (x: Partial<Scene>) => patch(s.id, () => x);
   const lib = { data: assets.data, set: assets.set };
   const move = (to: number) => { const list = [...film.scenes]; list.splice(to, 0, ...list.splice(i, 1)); edit({ scenes: list }); setAt(to); };
