@@ -23,7 +23,7 @@ function gate(g: { state: 'signup' | 'over' | 'offline'; payUrl: string }) {
   // The front door: a film playing on one side, one way in on the other.
   const box = document.querySelector('.only')!, stage = document.createElement('aside'), side = document.createElement('div');
   side.className = 'door-form'; side.append(...box.childNodes); box.classList.add('door'); box.append(side, stage);
-  side.insertAdjacentHTML('afterbegin', '<a class="door-name" href="/"><i></i>Filmdesk <span>× PlugMySite</span></a>');
+  side.insertAdjacentHTML('afterbegin', '<a class="door-name" href="/"><i></i>GetFilmdesk <span>× PlugMySite</span></a>');
   stage.setAttribute('aria-hidden', 'true');
   stage.innerHTML = '<div class="door-phone"><video src="/demo/juniper/clip.mp4" poster="/demo/juniper/1.jpg" muted autoplay loop playsinline></video></div><ul><li>Pick your line of work</li><li>Change the words, watch the film change</li><li>Download it and post it</li></ul>';
   const add = (html: string, onsubmit: (f: HTMLFormElement, say: (m: string) => void) => void) => {

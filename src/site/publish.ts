@@ -66,7 +66,7 @@ export async function publish(data: unknown, env: Env = process.env, send: typeo
     if (action === 'connect') {
       const made = await call('/uploadposts/users', json('POST', { username: profile }));
       if (!made.ok && made.status !== 409) return made.body.error_code === 'PROFILE_LIMIT_REACHED' ? no(503, 'We cannot add more accounts just now. Please write to us.') : failed;
-      const link = await call('/uploadposts/users/generate-jwt', json('POST', { username: profile, platforms: PLACES, connect_title: 'Connect your accounts to Filmdesk' }));
+      const link = await call('/uploadposts/users/generate-jwt', json('POST', { username: profile, platforms: PLACES, connect_title: 'Connect your accounts to GetFilmdesk' }));
       const url = String(link.body.access_url ?? '');
       return link.ok && url.startsWith('https://app.upload-post.com/') ? { status: 200, body: { url } } : failed;
     }

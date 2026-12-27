@@ -106,7 +106,7 @@ export async function research(data: unknown, env: Env = process.env, send: type
     catch (e) { console.error('Directing failed:', (e as Error).name); return (e as Error).message === 'unset' ? no(503, 'AI scenes are not switched on yet.') : no(502, 'The AI did not answer.'); }
   }
   if (a.action === 'lab') {
-    if (!admin) return no(403, 'The lab is for the Filmdesk team.');
+    if (!admin) return no(403, 'The lab is for the GetFilmdesk team.');
     if (!a.prompt) return no(400, 'Type what to try.');
     try { return { status: 200, body: { text: (await write(`You help a small video studio try out new ideas. ${RULES}`, a.prompt)).slice(0, 4000) } }; }
     catch (e) { return (e as Error).message === 'unset' ? no(503, 'Add an AI key to switch this on.') : no(502, 'The AI did not answer. Try again.'); }

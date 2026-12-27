@@ -38,7 +38,7 @@ export type Options = { personal: boolean; structures: Structure[]; templates: T
 export type Backend = { live: boolean; fetch: (path: string, init: RequestInit) => Promise<Response>; file: (path: string) => string; trouble?: { tell: (text: string) => void }; backup?: () => Promise<Blob>; restore?: (f: File) => Promise<void> };
 export let backend: Backend = { live: false, fetch: (path, init) => fetch(`/api${path}`, init), file: (path) => `/api${path}` };
 export const useBackend = (b: Backend) => { backend = b; };
-export const studioName = () => (backend.live ? 'Filmdesk Studio' : 'Plug Studio');
+export const studioName = () => (backend.live ? 'GetFilmdesk Studio' : 'Plug Studio');
 /** The address of a picture, video or text file. */
 export const file = (path: string) => backend.file(path);
 

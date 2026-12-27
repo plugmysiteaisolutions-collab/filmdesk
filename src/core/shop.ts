@@ -250,7 +250,7 @@ export const PLANS: Plan[] = [
   { id: 'custom', name: 'Custom', price: 900, quote: true, credits: 16, about: 'For agencies and larger teams. Tell us what you need and we price it.' },
 ];
 export const Shop = z.object({
-  on: z.boolean().default(false), name: line(40).min(1, 'Name the site').default('Filmdesk'), email: z.union([z.literal(''), z.email()]).default(''), /** Where customers pay, such as a Stripe or Square payment link. */ payUrl: z.union([z.literal(''), z.url({ protocol: /^https$/, error: 'Use a payment link that starts with https://' })]).default(''),
+  on: z.boolean().default(false), name: line(40).min(1, 'Name the site').default('GetFilmdesk'), email: z.union([z.literal(''), z.email()]).default(''), /** Where customers pay, such as a Stripe or Square payment link. */ payUrl: z.union([z.literal(''), z.url({ protocol: /^https$/, error: 'Use a payment link that starts with https://' })]).default(''),
   /** Added for each shape beyond what the package includes. */ extraShape: z.number().min(0).max(1e5).default(90), extraOpening: z.number().min(0).max(1e5).default(120),
   costs: Costs.default(() => Costs.parse({})), plans: z.array(Plan).max(5).default(() => PLANS),
   packages: z.array(Package).min(1, 'Keep at least one package').max(6).default(() => PACKAGES),
