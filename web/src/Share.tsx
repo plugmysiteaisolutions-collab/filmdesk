@@ -1,7 +1,7 @@
 import { upload } from '@vercel/blob/client';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { backend, useAction } from './api.ts';
-import { Button, Dialog, Field, PickMany, Problem } from './ui.tsx';
+import { Button, copy, Dialog, Field, PickMany, Problem } from './ui.tsx';
 import { proof } from './trial.ts';
 
 const NAMES: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', facebook: 'Facebook', linkedin: 'LinkedIn', x: 'X', threads: 'Threads' };
@@ -21,6 +21,35 @@ export function PostIt({ get, name, caption = '' }: { get: () => Promise<Blob>; 
   const [file, setFile] = useState<File>(), { busy, error, run } = useAction();
   return <><Button busy={!!busy} onClick={() => void run('open', async () => { const b = await get(); setFile(new File([b], name, { type: b.type || (name.endsWith('.png') ? 'image/png' : 'video/mp4') })); })}>Post it</Button><Problem>{error}</Problem>
     {file && <Dialog title="Post it" onClose={() => setFile(undefined)}><Send file={file} first={caption} /></Dialog>}</>;
+}
+
+/** The end of making a film: the video, then everything people do next with it, in one place, so a finished film never ends on a list row. */
+export function Ready({ get, name, src, save, poster, caption = '', title, fresh, more }: { get: () => Promise<Blob>; name: string; src: string; save: string; poster?: string; caption?: string; title: string; fresh?: boolean; more?: ReactNode }) {
+  const [file, setFile] = useState<File>(), [open, setOpen] = useState(false), [said, say] = useState(''), { busy, error, run } = useAction(), head = useRef<HTMLHeadingElement>(null);
+  // The file is fetched as the panel appears, because phones only open the share sheet straight from a tap.
+  useEffect(() => { let on = true; get().then((b) => { if (on) setFile(new File([b], name, { type: b.type || 'video/mp4' })); }, () => {}); return () => { on = false; }; }, [get, name]);
+  useEffect(() => { if (fresh) { head.current?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); head.current?.focus({ preventScroll: true }); } }, [fresh]);
+  const sheet = !!file && !!navigator.canShare?.({ files: [file] });
+  return <article className="ready" aria-labelledby="ready-h">
+    <video controls playsInline preload="metadata" poster={poster} src={src} />
+    <div className="ready-side">
+      <p className="ready-kick">Ready</p>
+      <h3 id="ready-h" ref={head} tabIndex={-1}>Your film is ready</h3>
+      <p className="dim">{title}. Share it, save it, or post it from here.</p>
+      <div className="acts">
+        {sheet && <Button kind="main" busy={busy === 'share'} onClick={() => void run('share', async () => { if (caption) await navigator.clipboard.writeText(caption).catch(() => {}); await navigator.share({ files: [file!], text: caption }).catch((e: Error) => { if (e.name !== 'AbortError') throw new Error('Sharing did not work here. Use Download instead.'); }); })}>Share</Button>}
+        <a className={`btn ${sheet ? 'plain' : 'main'}`} href={save} download={name} onClick={() => say('Downloading. It is saved where your downloads go.')}>Download</a>
+        <Button disabled={!file} onClick={() => setOpen(true)}>Post it</Button>
+      </div>
+      <div className="acts">
+        {caption && <Button kind="quiet" onClick={(e) => void copy(caption, e.currentTarget)}>Copy caption</Button>}
+        {more}
+      </div>
+      {said && <p className="note" role="status">{said}</p>}<Problem>{error}</Problem>
+      <p className="ready-apps"><span className="dim">Open an app to post it:</span> {Object.entries(PAGES).map(([n, url]) => <a key={n} href={url} target="_blank" rel="noreferrer">{n}</a>)}</p>
+    </div>
+    {open && file && <Dialog title="Post it" onClose={() => setOpen(false)}><Send file={file} first={caption} /></Dialog>}
+  </article>;
 }
 
 function Send({ file, first }: { file: File; first: string }) {
