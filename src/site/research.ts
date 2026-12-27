@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { STORIES } from '../core/shop.ts';
 import { envChoice, languageModel } from '../ai/provider.ts';
 import { codeEnds, readPass } from './access.ts';
+import { MomentsAsk, pickMoments } from './moments.ts';
 
 /**
  * On-demand research: what is being watched and said about a topic, then ideas written from it. Paid plans and the
@@ -10,8 +11,8 @@ import { codeEnds, readPass } from './access.ts';
  * Nothing is fetched until MONID_API_KEY is set.
  */
 export const RUN = 'https://api.monid.ai/v1/run';
-const Ask = z.object({ pass: z.string().max(700).default(''), code: z.string().max(60).default(''), action: z.enum(['status', 'search', 'lab']),
-  business: z.string().trim().max(200).default(''), audience: z.string().trim().max(160).default(''), want: z.string().trim().max(300).default(''), prompt: z.string().trim().max(1500).default('') });
+const Ask = z.object({ pass: z.string().max(700).default(''), code: z.string().max(60).default(''), action: z.enum(['status', 'search', 'lab', 'moments']),
+  business: z.string().trim().max(200).default(''), audience: z.string().trim().max(160).default(''), want: z.string().trim().max(300).default(''), prompt: z.string().trim().max(1500).default(''), talk: z.unknown().optional() });
 const Search = z.object({ platform: z.enum(['tiktok', 'youtube', 'reddit']), query: z.string().trim().min(2).max(100), why: z.string().trim().max(160).default('') });
 export type Search = z.infer<typeof Search>;
 export type Item = { title: string; url: string; author: string; views: number | null; likes: number | null; comments: number | null };
@@ -73,7 +74,12 @@ export async function research(data: unknown, env: Env = process.env, send: type
   const admin = !!pass && (env.FILMDESK_ADMINS ?? '').toLowerCase().split(',').map((x) => x.trim()).includes(pass.email.toLowerCase());
   const paid = admin || pass?.kind === 'paid' || !!codeEnds(a.code, secret);
   if (a.action === 'status') return { status: 200, body: { paid, admin, ...(admin ? { switched: { research: !!env.MONID_API_KEY, ai: !!envChoice(env), video: !!env.STUDIO_SIGNIN_URL && !!env.ACCESS_SECRET } } : {}) } };
-  if (!paid) return no(402, 'Research is part of the paid plan.');
+  if (!paid) return no(402, a.action === 'moments' ? 'AI picks are part of the paid plan.' : 'Research is part of the paid plan.');
+  if (a.action === 'moments') {
+    const talk = MomentsAsk.safeParse(a.talk); if (!talk.success) return no(400, 'That talk is too short or too long for AI picks.');
+    try { return { status: 200, body: { picks: await pickMoments(talk.data, write) } }; }
+    catch (e) { console.error('Picking failed:', (e as Error).name); return (e as Error).message === 'unset' ? no(503, 'AI picks are not switched on yet.') : no(502, 'The AI did not answer.'); }
+  }
   if (a.action === 'lab') {
     if (!admin) return no(403, 'The lab is for the Filmdesk team.');
     if (!a.prompt) return no(400, 'Type what to try.');

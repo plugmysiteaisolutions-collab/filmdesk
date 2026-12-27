@@ -114,7 +114,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
   if (at.pathname === '/api/research' && req.method === 'POST') {
     if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.research.over(who)) return say(no(429, 'Please wait a minute and try again.'));
-    let data: unknown; try { data = JSON.parse(await read(req)); } catch { return say(no(400, 'That request could not be read.')); } return say(await research(data));
+    let data: unknown; try { data = JSON.parse(await read(req, 220_000)); } catch { return say(no(400, 'That request could not be read.')); } return say(await research(data));
   }
   if (at.pathname === '/api/video' && req.method === 'POST') {
     if (!/^application\/json/.test(req.headers['content-type'] ?? '')) return say(no(415, 'Send JSON.')); if (slow.video.over(who)) return say(no(429, 'Please wait a minute and try again.'));

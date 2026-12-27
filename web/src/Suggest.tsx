@@ -9,7 +9,7 @@ type Got = { lines?: string[]; left?: number; error?: string; upgrade?: boolean 
 const CHOICE = 'filmdesk.ai';
 const chosen = () => { try { return localStorage.getItem(CHOICE) === '1'; } catch { return false; } };
 /** Whether they asked for AI, and whether their plan has it. */
-function useAi() {
+export function useAi() {
   const [, again] = useState(0);
   useEffect(() => { const f = () => again((n) => n + 1); addEventListener('access', f); addEventListener('ai-choice', f); return () => { removeEventListener('access', f); removeEventListener('ai-choice', f); }; }, []);
   const a = access(), paid = a.paid && !!(proof().pass);
