@@ -93,7 +93,9 @@ export function filmScore(scenes: Pick<Scene, 'seconds' | 'items'>[], turn: numb
   if (drop > 0) {
     add(make(drop + 0.3, (t) => (Math.sin(TAU * hz(33) * t) + 0.5 * Math.sin(TAU * hz(40) * t + Math.sin(t))) * Math.min(1, t / 0.8) * (0.4 + (0.6 * t) / drop) * Math.min(1, (drop + 0.3 - t) / 0.3)), 0, 0.045);
     const tick = make(0.05, (t) => (noise() * 0.5 + Math.sin(TAU * 2300 * t)) * Math.exp(-t * 130)), tock = make(0.05, (t) => (noise() * 0.5 + Math.sin(TAU * 1700 * t)) * Math.exp(-t * 130));
-    for (let q = 0, i = 0; q < drop - 0.35; q += 0.5, i++) add(i % 2 ? tock : tick, q, 0.09, i % 2 ? 0.2 : -0.2);
+    for (let q = 0, i = 0; q < drop - 0.35; q += 0.5, i++) add(i % 2 ? tock : tick, q, mood === 'crime' ? 0.2 : 0.09, i % 2 ? 0.2 : -0.2);
+    // A phone speaker can't play the low note, so the crime story also gets a walking bass and dark strings it can.
+    if (mood === 'crime') for (let b = 0; b * 4 < drop - 0.5; b++) { const c = [[57, 60, 64], [53, 57, 60], [50, 57, 62], [52, 56, 62]][b % 4]!, at = b * 4; add(strings(c, Math.min(4.6, drop + 0.2 - at)), at, 0.12); [0, 7, 12, 7].forEach((n, i) => { if (at + i < drop - 0.4) add(pluck(c[0]! - 12 + n), at + i, 0.3); }); }
     starts.slice(0, turn).forEach((a, i) => { add(piano([57, 60, 59, 64][i % 4]!), a + 0.05, 0.11); if (mood === 'trailer') { add(hit, a, 0.5); add(brass, a, 0.12); } else if (mood === 'crime' && !i) add(hit, a + 0.1, 0.5); });
   }
   // After it: warm chords, a rising pattern and a soft pulse, until the last card.
@@ -116,7 +118,7 @@ export function filmScore(scenes: Pick<Scene, 'seconds' | 'items'>[], turn: numb
   scenes.forEach((s, i) => {
     const a = starts[i]!, sound = s.items.find((x) => x.startsWith('sound: '));
     if (sound === 'sound: drip') for (const at of [0.15, 1.05, 1.95]) if (at < s.seconds) add(drip, a + at, 0.3);
-    if (sound === 'sound: ringing') add(ring, a + 0.3, 0.035);
+    if (sound === 'sound: ringing') add(ring, a + 0.05, 0.15);
     if (sound === 'sound: booked') { add(touch, a + 0.5, 0.2); add(touch, a + 0.95, 0.2); add(chime, a + 1.35, 0.13); }
     if (sound === 'sound: pouring') add(pour, a + 0.1, 0.35);
     if (sound === 'sound: sizzle') add(sizzle, a + 0.1, 0.16);
