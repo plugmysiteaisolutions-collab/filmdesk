@@ -266,7 +266,7 @@ export const PACKAGES: Package[] = [
 /** What a customer gets. Pass the shapes and openings they ordered when they differ from the package. */
 export function includes(p: Package, shapes = p.shapes, openings = p.openings): string[] {
   const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
-  return [p.full ? 'About 40 seconds, the full story' : 'About 20 seconds', p.look === 'immersive' ? '3D with a moving camera' : 'Animated design, no 3D', p.quality === '4k' ? '4K' : 'Full HD', n(shapes, 'shape', 'shapes'), n(openings, 'opening', 'openings to test'), n(p.rounds, 'round of changes', 'rounds of changes'), 'Original music, no license fees', ...p.extras];
+  return [p.full ? 'About 40 seconds, the full story' : 'About 20 seconds', p.look === 'immersive' ? '3D with a moving camera' : 'Animated design, no 3D', p.quality === '4k' ? '4K' : 'Full HD', n(shapes, 'size to post', 'sizes to post'), n(openings, 'first line', 'first lines to test'), n(p.rounds, 'round of changes', 'rounds of changes'), 'Original music, no license fees', ...p.extras];
 }
 /** The most complete package a budget covers, and the next one up. */
 export function forBudget(shop: Pick<Shop, 'packages'>, budget: number) {

@@ -1,9 +1,9 @@
 import { useId, useRef, useState } from 'react';
 import { forBudget, includes, type Package } from '../../../src/core/shop.ts';
-import { LIVE, money, SHOWING, site, useInfo } from './api.ts';
+import { money, SHOWING, site, useInfo } from './api.ts';
 
-/** On our own site every film is priced for its project, so a package shows where its price starts. */
-export const cost = (p: Pick<Package, 'price' | 'from'>) => `${p.from || LIVE ? 'From ' : ''}${money(p.price)}`;
+/** Only work we have to quote says From. Everything else is the price you pay. */
+export const cost = (p: Pick<Package, 'price' | 'from'>) => `${p.from ? 'From ' : ''}${money(p.price)}`;
 /** The slider moves in even steps between the prices, so a small budget is as easy to set as a large one. */
 export function BudgetSlider({ value, onChange }: { value: number; onChange: (n: number) => void }) {
   const info = useInfo(), id = useId(), { pick, covered, short, next } = forBudget(info, value), top = Math.max(...info.packages.map((p) => p.price)) * 1.3, low = 50, k = Math.log(top / low), at = Math.round((Math.log(Math.max(low, value) / low) / k) * 100);
