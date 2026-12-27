@@ -41,7 +41,7 @@ export function FrontPage() {
       <form onSubmit={open}><label>Company name<input value={name} maxLength={60} autoComplete="organization" placeholder="Northwind" onChange={(e) => setName(e.target.value)} /></label><button className="btn main big">Make my ad</button></form><p className="fine">Free for 7 days. Your films stay in your browser.</p></div>
       <div className="screen"><RealAd brand={brand} /></div></section>
 
-    <section className="strip watch" id="watch"><header><h2>Seven ads we made. <em>Press play.</em></h2><p>We made these for PlugMySite, the company behind Filmdesk, with stock clips, a script and a made voice. Turn your sound on.</p></header>
+    <section className="strip watch" id="watch"><header><h2>Ten ads we made. <em>Press play.</em></h2><p>We made these for PlugMySite, the company behind Filmdesk, with stock clips and a script. Most have a made voice. Turn your sound on.</p></header>
       <Films onMake={(ad) => { keep(); sessionStorage.setItem('ad', ad); }} /></section>
 
     <section className="strip" id="ads"><header><h2>Real footage. <em>Your words.</em></h2><p>Each one is a finished edit with sound and a script. Change what it says, swap any shot for your own picture or video, and add your voice.</p></header>
