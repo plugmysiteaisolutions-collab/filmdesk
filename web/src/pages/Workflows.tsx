@@ -26,7 +26,7 @@ function Choose() {
 }
 
 /** Just enough to put their name on the film, asked here so nobody has to leave. */
-function Business({ onDone }: { onDone: () => void }) {
+export function Business({ onDone }: { onDone: () => void }) {
   const [b, set] = useState({ name: '', what: '', action: '' }), { busy, error, run } = useAction();
   return <form className="flow tight" onSubmit={(e) => { e.preventDefault(); void run('go', async () => { await call('/brand', 'PUT', Shape.parse(b)); onDone(); }); }}>
     <p className="note">First, whose film is this? You can change colors and logo later.</p>

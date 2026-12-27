@@ -93,6 +93,7 @@ export function studioRoutes(a: Hono<Env>, studio: Studio, sendFile: SendFile, b
   a.get('/ai', (c) => c.json(studio.ai(c.get('ws'))));
   a.put('/ai', async (c) => c.json(studio.saveAi(c.get('ws'), await body(c))));
   a.delete('/ai', (c) => c.json(studio.removeAi(c.get('ws'))));
+  a.post('/reviews/make', async (c) => c.json(studio.makeReviewPosts(c.get('ws'), await body(c))));
   a.get('/cards', (c) => c.json(studio.cards(c.get('ws'))));
   a.post('/cards', async (c) => c.json(studio.saveCard(c.get('ws'), await body(c))));
   a.put('/cards/:id', async (c) => c.json(studio.saveCard(c.get('ws'), await body(c), c.req.param('id'))));

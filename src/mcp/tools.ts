@@ -1,3 +1,4 @@
+import { ReviewsAsk } from '../core/reviews.ts';
 import { PLACES, replyNotes, searches, Spot } from '../core/reach.ts';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
@@ -63,6 +64,7 @@ export function mcpServer(studio: Studio, ws: string) {
   tool('plan_posts', 'Suggest a posting plan. Nothing is added until you call save_post.', PlanAsk.shape, { open: true }, (a) => studio.plan(ws, a));
   tool('list_posts', 'The content calendar, with tracked links and clicks.', {}, { read: true }, () => studio.posts(ws));
   tool('save_post', 'Add a post to the calendar, or replace one by id. A destination gets a tracked link. This does not publish anything.', { id: id.optional(), post: Post }, { destroys: true }, (a) => studio.savePost(ws, a.post, a.id));
+  tool('make_review_posts', 'Turn real customer reviews into a video, a picture and planned posts each. Use only reviews the owner gave you, word for word: `line` must be an exact part of `text`. Ask the owner before setting mayUse. Nothing is published.', ReviewsAsk.shape, {}, (a) => studio.makeReviewPosts(ws, a));
   tool('list_reach', 'Get seen: what to look for, searches to open, and saved posts with their replies.', {}, { read: true }, () => { const r = studio.reach(ws); return { ...r, searches: searches(r.finder), rules: PLACES }; });
   tool('save_reach_post', 'Save someone else\'s public post with a reply written for it, or replace one by id. Returns notes on what would get the reply removed. This never posts the reply. The owner does that.', { id: id.optional(), post: Spot }, { destroys: true }, (a) => { const saved = studio.saveSpot(ws, a.post, a.id); return { saved, notes: replyNotes(saved, studio.reach(ws).spots.filter((s) => s.id !== saved.id)) }; });
   tool('add_result', 'Record how a post is doing. Numbers are running totals on that date.', Result.shape, { destroys: true }, (a) => studio.addResult(ws, a));

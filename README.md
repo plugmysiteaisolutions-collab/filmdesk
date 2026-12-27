@@ -27,7 +27,7 @@ It works with Claude, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Grok, Groq,
 | **Calendar** | A posting plan for 18 trades, with busy seasons. Each post can have a short link that counts clicks. |
 | **Results** | Record numbers or import a CSV. It compares you with your own past posts, and says so when there is too little data. |
 | **Company** | Reads a website to suggest your details, and checks 11 marketing basics on it. |
-| **Connect** | An MCP server with 38 tools, so Claude or another assistant can run the studio. |
+| **Connect** | An MCP server with 40 tools, so Claude or another assistant can run the studio. |
 
 ## Start
 
