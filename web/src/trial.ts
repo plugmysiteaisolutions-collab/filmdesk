@@ -9,8 +9,8 @@ type Kept = { started: number; code?: string; until?: number; pass?: string; ema
 let held: Kept | null = null;
 function read(): Kept { try { const k = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Kept | null; if (k?.started) return (held = k); } catch { /* Storage is off. */ } return held ?? write({ started: Date.now() }); }
 function write(k: Kept) { held = k; try { localStorage.setItem(KEY, JSON.stringify(k)); } catch { /* Kept for this visit only. */ } return k; }
-type Access = { paid: boolean; until: number; ends: number; left: number; open: boolean; email: string; phone: string; again: boolean };
-const withAd = (a: Access, k: Kept): Access => (k.ad && k.ad > Date.now() && k.ad > a.ends ? { ...a, ends: k.ad, left: Math.ceil((k.ad - Date.now()) / 864e5), open: true, again: false } : a);
+type Access = { paid: boolean; until: number; ends: number; left: number; open: boolean; email: string; phone: string; again: boolean; /** A website ad was bought and its two weeks are not over. */ ad?: boolean };
+const withAd = (a: Access, k: Kept): Access => { if (!k.ad || k.ad <= Date.now()) return a; return k.ad > a.ends ? { ...a, ends: k.ad, left: Math.ceil((k.ad - Date.now()) / 864e5), open: true, again: false, ad: true } : { ...a, ad: true }; };
 export function access(): Access {
   const k = read(), live = !!k.until && k.until > Date.now();
   if (!k.signin) { const paid = live, left = daysLeft(k.started); return withAd({ paid, until: k.until ?? 0, ends: paid ? k.until! : k.started + TRIAL_DAYS * 864e5, left, open: paid || left > 0, email: '', phone: '', again: false }, k); }

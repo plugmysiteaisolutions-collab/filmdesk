@@ -1,7 +1,7 @@
 import { CARD, readCard, withCard } from '../../../src/core/graphics.ts';
 import { isTrick, trickOf, withTrick } from '../../../src/core/tricks.ts';
 import { GraphicWords, TrickPick } from '../Graphic.tsx';
-import { onPhone, TakeIt } from '../Share.tsx';
+import { fileOf, keep, onPhone, Send, TakeIt, useMark } from '../Share.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { STYLES, style as styleOf, styled, tighten } from '../../../src/core/styles.ts';
 import { type ApiError, backend, type Asset, type Brand, call, type Film, go, type Home, type Options, type RenderRow, type Reviewed, type Saved, secs, file, useAction, useData } from '../api.ts';
@@ -14,7 +14,7 @@ import { type Patch, SceneMedia } from '../Media.tsx';
 import { copy } from '../ui.tsx';
 import { everySize, sizeOf, SIZES } from '../../../src/core/formats.ts';
 import { reword } from '../../../src/core/scenes.ts';
-import { Button, Field, Page, Pick, Problem, Waiting } from '../ui.tsx';
+import { Button, Dialog, Field, Page, Pick, Problem, Waiting } from '../ui.tsx';
 
 type Scene = Film['scenes'][number];
 const bare = ({ id: _i, version: _v, updatedAt: _u, ...film }: Saved<Film>) => film;
@@ -95,12 +95,13 @@ function Lines({ label, value, onChange }: { label: string; value: string[]; onC
   return <Field label={label}><textarea rows={Math.min(8, Math.max(2, value.length + 1))} value={text} onChange={(e) => { set(e.target.value); onChange(e.target.value.split('\n').map((x) => x.trim().slice(0, 160)).filter(Boolean).slice(0, 18)); }} /></Field>;
 }
 
+type Want = 'save' | 'share';
 /** Always in reach while editing, and out of the way once the finished video is on screen. */
 function GetBar() {
   const [near, setNear] = useState(false);
   useEffect(() => { const at = document.getElementById('make-video'); if (!at) return; const seen = new IntersectionObserver(([e]) => setNear(!!e && (e.isIntersecting || e.boundingClientRect.top < 0))); seen.observe(at); return () => seen.disconnect(); }, []);
-  const show = () => { const done = document.querySelector<HTMLElement>('.takeit'), at = done ?? document.getElementById('make-video'); at?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: done ? 'center' : 'start' }); (done?.querySelector('button') ?? at)?.focus({ preventScroll: true }); };
-  return near ? null : <div className="getbar"><span>Happy with it?</span><Button kind="main" onClick={show}>Download or post</Button></div>;
+  const take = (what: Want) => { const at = document.getElementById('make-video'); at?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); at?.focus({ preventScroll: true }); dispatchEvent(new CustomEvent<Want>('take', { detail: what })); };
+  return near ? null : <div className="getbar"><span>Happy with it?</span><div className="acts"><Button kind="main" onClick={() => take('save')}>Download</Button><Button onClick={() => take('share')}>Share</Button></div></div>;
 }
 
 const QUALITY = [{ id: 'storyboard' as const, name: 'Storyboard pictures' }, { id: 'draft' as const, name: 'Draft video, 720p' }, { id: 'final' as const, name: 'Final video, 1080p' }, { id: '4k' as const, name: 'Final video, 4K' }];
@@ -109,16 +110,36 @@ function Make({ id, film, brand, assets, formats, format, has3d, before, blocked
   const { data, load } = useData<RenderRow[]>(`/renders?film=${id}`), [look, setLook] = useState<RenderRow['look']>('motion'), [quality, setQ] = useState<(typeof QUALITY)[number]['id']>(() => (backend.live && onPhone() ? 'final' : '4k')), [music, setMusic] = useState(true), [size, setSize] = useState<'one' | 'every'>('one'), every = size === 'every' && quality !== 'storyboard', voice = film.narrator, clips = film.scenes.some((s) => s.visual === 'footage' && s.assets.length), [sound, setSound] = useState(!film.narrator && film.scenes.every((s) => s.visual === 'footage')), { busy, error, run } = useAction(), live = data?.some((r) => r.status === 'running' || r.status === 'waiting');
   useEffect(() => { if (has3d) setLook('3d'); }, [has3d]);
   useEffect(() => { if (!live) return; const t = setInterval(() => void load(), 2000); return () => clearInterval(t); }, [live, load]);
+  const marked = useMark(film), hand = useAction(), [want, setWant] = useState<{ ids: string[]; what: Want }>(), [send, setSend] = useState<File>();
+  const ready = (r: RenderRow) => ({ name: `${fileName(film.title)}-${sizeOf(r.format).file}.mp4`, caption: captionFor(film.caption, r.voice, film), get: () => fetch(file(`/renders/${r.id}/film.mp4`)).then((x) => x.blob()) });
+  /** One press: hands over the finished video when nothing changed since, and otherwise makes it first. */
+  const take = (what: Want) => void run(what, async () => {
+    await before(); const ask = { filmId: id, format, look, quality: quality === 'storyboard' ? 'final' as const : quality, music, sound: clips && sound, voice: voice ?? '' }, all = every && what === 'save';
+    const [rows, now, own] = await Promise.all([call<RenderRow[]>(`/renders?film=${id}`), call<{ film: Saved<Film> }>(`/films/${id}`), call<Saved<Brand> | null>('/brand')]);
+    const good = (r: RenderRow, f: string) => r.format === f && r.look === look && r.quality === ask.quality && r.music === music && r.sound === ask.sound && r.voice === ask.voice && r.created >= now.film.updatedAt && r.created >= (own?.updatedAt ?? '') && ['done', 'running', 'waiting'].includes(r.status) && !(r.marked && marked === false);
+    const ids: string[] = []; try { for (const f of all ? everySize(format) : [format]) ids.push((rows.find((r) => good(r, f)) ?? (await call<RenderRow>('/renders', 'POST', { ...ask, format: f }))).id); } finally { if (ids.length) setWant({ ids, what }); await load(); }
+  });
+  const latest = useRef(take); latest.current = take;
+  // Download or Share was pressed in the list of films.
+  useEffect(() => { const w = sessionStorage.getItem('take'); if (w !== 'save' && w !== 'share') return; sessionStorage.removeItem('take'); document.getElementById('make-video')?.scrollIntoView({ block: 'start' }); latest.current(w); }, []);
+  useEffect(() => { const on = (e: Event) => latest.current((e as CustomEvent<Want>).detail); addEventListener('take', on); return () => removeEventListener('take', on); }, []);
+  useEffect(() => {
+    if (!want || !data) return; const mine = data.filter((r) => want.ids.includes(r.id)), over = mine.filter((r) => r.status !== 'running' && r.status !== 'waiting'); if (!over.length) return;
+    const left = want.ids.filter((x) => !over.some((r) => r.id === x)); setWant(left.length ? { ...want, ids: left } : undefined);
+    void hand.run('hand', async () => { for (const r of over) if (r.files.includes('film.mp4')) { const f = await fileOf(ready(r)); if (want.what === 'save') keep(f); else setSend(f); } });
+  }, [want, data]);
   const slow = look === '3d' && (quality === 'final' || quality === '4k');
-  return <section className="make" id="make-video" tabIndex={-1}><h2>Download or post your video</h2><p>Make the finished video first. Then download it, or post it to Instagram, TikTok, YouTube, Facebook, X, LinkedIn or Threads.</p><div className="opts"><Pick label="Look" options={[...(has3d ? [{ id: 'immersive' as const, name: 'Immersive 3D' }, { id: '3d' as const, name: '3D scenes' }] : []), { id: 'motion' as const, name: 'Motion design' }]} value={look} onChange={setLook} /><Pick label="Quality" options={QUALITY} value={quality} onChange={setQ} />{quality !== 'storyboard' && <Pick label="Sizes" options={[{ id: 'one' as const, name: `This one, ${sizeOf(format).name.toLowerCase()}` }, { id: 'every' as const, name: 'Every size' }]} value={size} onChange={setSize} />}<label className="check"><input type="checkbox" checked={music} onChange={(e) => setMusic(e.target.checked)} />Add music and sound effects</label>{clips && <label className="check"><input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} />Keep the sound from my clips</label>}</div>
+  return <section className="make" id="make-video" tabIndex={-1}><h2>Download or post your video</h2><p>Press Download or Share. The finished video is made first, then it is yours to save, or to post on Instagram, TikTok, YouTube, Facebook, X, LinkedIn or Threads.</p>{marked && <p className="note">On the free trial, your video says “Made with GetFilmdesk” in small letters. <a href="#account">Get it without the mark</a></p>}<div className="opts"><Pick label="Look" options={[...(has3d ? [{ id: 'immersive' as const, name: 'Immersive 3D' }, { id: '3d' as const, name: '3D scenes' }] : []), { id: 'motion' as const, name: 'Motion design' }]} value={look} onChange={setLook} /><Pick label="Quality" options={QUALITY} value={quality} onChange={setQ} />{quality !== 'storyboard' && <Pick label="Sizes" options={[{ id: 'one' as const, name: `This one, ${sizeOf(format).name.toLowerCase()}` }, { id: 'every' as const, name: 'Every size' }]} value={size} onChange={setSize} />}<label className="check"><input type="checkbox" checked={music} onChange={(e) => setMusic(e.target.checked)} />Add music and sound effects</label>{clips && <label className="check"><input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} />Keep the sound from my clips</label>}</div>
     {clips && sound && <p className="note">{music ? 'The music drops low while a clip with sound plays. ' : ''}{voice && !voice.startsWith('own:') ? 'Over your clips, the voice says only the voice lines you wrote, so it does not talk over them. ' : ''}Listen for songs playing in the background: a business needs a license for those.</p>}
     {every && <div className="sizes">{everySize(format).map((f, n) => <figure key={f}><Frame scene={film.scenes[Math.min(at, film.scenes.length - 1)]!} brand={brand} format={formats.find((x) => x.id === f)!} assets={assets} label={`This scene, ${SIZES[n]!.name}`} /><figcaption><b>{SIZES[n]!.name}</b>{SIZES[n]!.where}</figcaption></figure>)}</div>}
     <VoicePicker film={film} at={at} value={voice} onChange={pickVoice} stage={stage} ownSound={clips && sound} />
     {slow && <p className="note">3D finals take a while, from several minutes to over an hour on a computer without a graphics card. Check a storyboard or draft first.</p>}{blocked > 0 && <p className="note fix">{blocked} {blocked === 1 ? 'thing needs' : 'things need'} fixing before you publish this film.</p>}
     {voice && !voice.startsWith('own:') && <p className="note">The voice reads each scene's voice line, or the words on screen when there is none. A scene gets longer if its line needs it. The file says the voice is AI, and posting from here adds that to your caption. Keep it there, and switch on the AI label where the app has one: California requires a clear notice in ads from January 1, 2027.</p>}
-    {backend.live && <p className="note">This is made on your own {onPhone() ? 'phone' : 'computer'}, so nothing is uploaded. Keep this page open until it is ready.</p>}<Problem>{error}</Problem><div className="acts"><Button kind="main" busy={!!busy} onClick={() => void run('go', async () => { await before(); try { await call(every ? '/renders/every' : '/renders', 'POST', { filmId: id, format, look, quality, music, sound: clips && sound, voice }); } finally { await load(); } })}>{quality === 'storyboard' ? 'Make storyboard' : every ? `Make ${SIZES.length} videos` : 'Make video'}</Button>{backend.live && <a className="btn plain" href={`#help/film-${id}`}>Have us make it in 3D</a>}</div>
+    {backend.live && <p className="note">This is made on your own {onPhone() ? 'phone' : 'computer'}, so nothing is uploaded. Keep this page open until it is ready.</p>}<Problem>{error || hand.error}</Problem><div className="acts">{quality !== 'storyboard' ? <><Button kind="main" busy={busy === 'save'} disabled={!!busy || !!want} onClick={() => take('save')}>{every ? `Download ${SIZES.length} videos` : 'Download'}</Button><Button busy={busy === 'share'} disabled={!!busy || !!want} onClick={() => take('share')}>Share</Button></> : <Button kind="main" busy={!!busy} onClick={() => void run('go', async () => { await before(); try { await call('/renders', 'POST', { filmId: id, format, look, quality, music, sound: clips && sound, voice }); } finally { await load(); } })}>Make storyboard</Button>}{backend.live && <a className="btn plain" href={`#help/film-${id}`}>Have us make it in 3D</a>}</div>
+    {want && <p className="note" role="status">{want.what === 'save' ? 'Making your video. It downloads by itself when it is ready.' : 'Making your video. Then you pick where to share it.'}</p>}
+    {send && <Dialog title="Share" onClose={() => setSend(undefined)}><Send file={send} first={captionFor(film.caption, voice, film)} /></Dialog>}
     <ul className="renders">{data?.map((r) => <li key={r.id}><div className="rhead"><b>{QUALITY.find((q) => q.id === r.quality)!.name}, {{ immersive: 'immersive', '3d': '3D', motion: 'motion' }[r.look]}, {sizeOf(r.format).name.toLowerCase()}</b><span className="dim">{r.status === 'done' ? new Date(r.created).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : r.note}</span>{(r.status === 'running' || r.status === 'waiting') && <Button onClick={() => void run('stop', async () => { await call(`/renders/${r.id}/stop`, 'POST', {}); await load(); })}>Stop</Button>}</div>
       {r.status === 'running' && <progress max={r.total} value={r.done} aria-label={`Making ${film.title}`} />}
       {r.files.includes('film.mp4') ? <video controls preload="metadata" poster={file(`/renders/${r.id}/cover.jpg`)} src={file(`/renders/${r.id}/film.mp4`)} playsInline /> : r.files.length > 0 && <div className="board">{r.files.map((f, n) => <a key={f} href={file(`/renders/${r.id}/${f}`)} target="_blank" rel="noreferrer"><img src={file(`/renders/${r.id}/${f}`)} alt={`Scene ${n + 1}`} loading="lazy" /></a>)}</div>}
-      {r.files.includes('film.mp4') && <TakeIt name={`${fileName(film.title)}-${sizeOf(r.format).file}.mp4`} caption={captionFor(film.caption, r.voice, film)} get={() => fetch(file(`/renders/${r.id}/film.mp4`)).then((x) => x.blob())} />}</li>)}</ul></section>;
+      {r.files.includes('film.mp4') && <TakeIt {...ready(r)} made={r} onAgain={() => void load()} />}</li>)}</ul></section>;
 }
