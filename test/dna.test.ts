@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { captioned, cutFilm, sentenced, type Word } from '../src/core/cuts.ts';
 import { check, direct, DirectAsk } from '../src/core/direct.ts';
-import { beatOf, beats, lettered, rolesOf, starred, struck, suits } from '../src/core/dna.ts';
+import { beatOf, beats, lettered, momentOf, rolesOf, starred, struck, suits, zoomAt } from '../src/core/dna.ts';
 import { TALKS } from '../src/core/dna-talks.ts';
 import { format } from '../src/core/formats.ts';
 import { insertOf } from '../src/core/inserts.ts';
 import { Brand } from '../src/core/schema.ts';
 import { styled } from '../src/core/styles.ts';
 import { cuesFrom, dress, sentencesOf, templateOf, tokens } from '../src/core/talk.ts';
+import { addMoments } from '../src/render/music.ts';
 import { sceneHtml } from '../src/render/stage.ts';
 import HEARD from './heard.json' with { type: 'json' };
 
@@ -54,3 +55,17 @@ describe('the director and the captions', () => {
 });
 
 it('suggests designs from what is said, each with a reason', () => { const fits = suits(cut(GYM.text), 'Gym and personal training'); expect(fits.length).toBeGreaterThan(0); expect(templateOf(fits[0]!.id)!.group).toBe('Health and fitness'); for (const f of fits) expect(f.why).not.toBe(''); });
+
+describe('the word that matters', () => {
+  const said = (items: string[], headline: string, seconds = 2) => ({ items: ['hold', ...items], headline, seconds });
+  it('is found from when it was said', () => {
+    expect(momentOf(said(['said: 0.10 0.40 0.90 1.20', 'beat: number'], 'We saved *12* hours'))).toMatchObject({ role: 'number', at: 0.9 });
+    expect(momentOf(said(['said: 0.10 0.40 0.90 1.20', 'beat: question'], 'Do you *know* why?'))!.at).toBe(0.1);
+    expect(momentOf(said(['beat: point'], 'Keep it *short*'))!.at).toBe(0.1); expect(momentOf(said([], 'Just talking'))).toBeNull();
+  });
+  it('brings the picture closer there, and never before', () => { const m = momentOf(said(['said: 0.10 0.40 0.90 1.20', 'beat: number'], 'We saved *12* hours')); expect(zoomAt(m, 0.8)).toBe(1); expect(zoomAt(m, 1.5)).toBeCloseTo(1.13); expect(zoomAt(null, 1)).toBe(1); });
+  it('is heard at the right second, without clipping, and only there', () => {
+    const L = new Float32Array(48_000 * 4).fill(0.9), R = L.slice(), quiet = new Float32Array(48_000 * 4), s = [said([], 'Just talking'), said(['said: 0.10 0.40 0.90 1.20', 'beat: number'], 'We saved *12* hours')];
+    addMoments(L, R, 48_000, s); expect(L.reduce((n, v) => Math.max(n, Math.abs(v)), 0)).toBeLessThanOrEqual(0.951); addMoments(quiet, quiet.slice(), 48_000, s); const first = quiet.findIndex((v) => Math.abs(v) > 0.001) / 48_000; expect(first).toBeGreaterThan(2.89); expect(first).toBeLessThan(2.95);
+  });
+});

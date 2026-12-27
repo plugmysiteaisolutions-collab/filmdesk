@@ -4,9 +4,10 @@ import { HOLD } from '../../../src/core/cuts.ts';
 import { format, seat } from '../../../src/core/formats.ts';
 import { styled } from '../../../src/core/styles.ts';
 import type { Brand, Film, Scene } from '../../../src/core/schema.ts';
-import { filmScore, score, turnOf } from '../../../src/render/music.ts';
+import { addMoments, filmScore, score, turnOf } from '../../../src/render/music.ts';
 import { addClips, addVoice, AI_VOICE, fitRecording, fitScenes, isMade, OWN, phrases, type Talk, talkOf } from '../../../src/core/voice.ts';
-import { layOf } from '../../../src/core/inserts.ts';
+import { momentOf, zoomAt } from '../../../src/core/dna.ts';
+import { insertOf, layOf } from '../../../src/core/inserts.ts';
 import { cropOf, stageOf } from '../../../src/render/inserts.ts';
 import { fitText, pose, sceneHtml, STAGE_CSS } from '../../../src/render/stage.ts';
 import { inline, Painter, toBlob } from './raster.ts';
@@ -52,7 +53,7 @@ export async function clipSounds(scenes: Scene[], file: (id: string) => Promise<
 }
 /** Music, effects, the clips' own sound and the voice together, as the finished film has them. */
 export function soundtrack(style: string, scenes: Scene[], talk: Talk[], music: boolean, clips: Talk[] = []) {
-  const turn = turnOf(style, scenes), m = turn === undefined ? score(scenes, false) : filmScore(scenes, turn); if (!music) { m.left.fill(0); m.right.fill(0); } addClips(m.left, m.right, m.rate, clips); addVoice(m.left, m.right, m.rate, talk);
+  const turn = turnOf(style, scenes), m = turn === undefined ? score(scenes, false) : filmScore(scenes, turn); if (!music) { m.left.fill(0); m.right.fill(0); } addClips(m.left, m.right, m.rate, clips); addVoice(m.left, m.right, m.rate, talk); if (music) addMoments(m.left, m.right, m.rate, scenes);
   const made = new AudioBuffer({ length: m.left.length, numberOfChannels: 2, sampleRate: m.rate }); made.copyToChannel(new Float32Array(m.left), 0); made.copyToChannel(new Float32Array(m.right), 1); return made;
 }
 
@@ -100,11 +101,13 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
       // A tall clip in a shorter window is cropped around the face.
       const long = clip && stage?.paper ? (spot.w * clip.track.displayHeight) / clip.track.displayWidth : 0, tall = long > spot.h + 1, down = tall ? cropOf(s.items, stage!.picture, clip!.track.displayHeight / clip!.track.displayWidth) : 0;
       const shots = clip && new CanvasSink(clip.track, s.visual === 'demo' ? { width: job.quality === '4k' ? 2560 : 1280, poolSize: 2 } : tall ? { width: spot.w, poolSize: 2 } : { width: at ? even(at.width) : spot.w, height: spot.h, fit: 'cover', poolSize: 2 }).canvasesAtTimestamps(Array.from({ length: n }, (_, q) => ((s.from ?? 0) + q / FPS) % clip.length));
+      // The picture comes closer on the word that matters, towards the face.
+      const moment = s.items[0] === HOLD && !stage?.paper && !insertOf(s.items) ? momentOf(s) : null;
       for (let q = 0; q < n; q++) {
         stop.throwIfAborted(); const t = still ? Math.max(3, s.seconds) : q / FPS, shot = shots ? (await shots.next()).value : null;
         if (screen && shot) { screen.src = (shot.canvas as HTMLCanvasElement).toDataURL('image/jpeg', 0.9); await screen.decode().catch(() => {}); }
         pose(page, t, still ? t : s.seconds);
-        if (shot && !screen) { const z = near * (s.items[0] === HOLD ? 1 : 1 + 0.05 * (q / n)), X = spot.x + (spot.w - spot.w * z) / 2, Y = spot.y + (spot.h - spot.h * z) / 2; if (at && soft) { soft(c, shot.canvas); c.drawImage(shot.canvas, X + at.x * z, Y, at.width * z, H * z); } else if (tall) { const h = shot.canvas.height, part = (spot.h / long) * h; c.drawImage(shot.canvas, 0, (h - part) * down, shot.canvas.width, part, X, Y, spot.w * z, spot.h * z); } else c.drawImage(shot.canvas, X, Y, spot.w * z, spot.h * z); }
+        if (shot && !screen) { const nearer = moment ? zoomAt(moment, t) : 1, z = near * nearer * (s.items[0] === HOLD ? 1 : 1 + 0.05 * (q / n)), X = spot.x + (spot.w - spot.w * z) / 2, Y = spot.y + (spot.h - (spot.h * z) / nearer) / 2 - (spot.h * z * (1 - 1 / nearer)) * 0.36; if (at && soft) { soft(c, shot.canvas); c.drawImage(shot.canvas, X + at.x * z, Y, at.width * z, H * z); } else if (tall) { const h = shot.canvas.height, part = (spot.h / long) * h; c.drawImage(shot.canvas, 0, (h - part) * down, shot.canvas.width, part, X, Y, spot.w * z, spot.h * z); } else c.drawImage(shot.canvas, X, Y, spot.w * z, spot.h * z); }
         // A fast move drawn once looks like a slide show. Drawn six times within the frame and mixed, it blurs as a camera does.
         const deep = !still && job.quality !== 'draft' && depthOf(s.items) && rushes(t, s.seconds) ? 6 : 1;
         for (let m = 0; m < deep; m++) { if (m) pose(page, Math.min(s.seconds - 0.002, t + (m * 0.5) / FPS / deep), s.seconds); c.globalAlpha = 1 / (m + 1); await painter.paint(c); } c.globalAlpha = 1;

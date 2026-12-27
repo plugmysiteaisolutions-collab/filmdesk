@@ -1,7 +1,7 @@
-import { beatOf, struck } from '../core/dna.ts';
+import { beatOf, momentOf, struck, zoomAt } from '../core/dna.ts';
 import { insertOf } from '../core/inserts.ts';
 import { BEAT_CSS, BEAT_SIZE, poseBeats } from './beats.ts';
-import { DEPTH_CSS, depthHtml, poseDepth } from './depth.ts';
+import { DEPTH_CSS, depthHtml, fitDepth, poseDepth } from './depth.ts';
 import { readCard } from '../core/graphics.ts';
 import { GRAPHIC_CSS, graphicHtml, poseGraphics } from './graphics.ts';
 import { HOLD, MARK, SAID } from '../core/cuts.ts';
@@ -199,7 +199,8 @@ export function sceneHtml(scene: Scene, brand: Brand, f: Pick<Format, 'w' | 'h' 
   const beat = low && scene.visual === 'footage' && scene.headline && !insertOf(scene.items) ? beatOf(scene.items) : null;
   const base = Math.min(f.w, f.h) / 1080, card = scene.visual === 'footage' && !cards ? readCard(scene.items) : null;
   if (card) { const top = f.h * Math.max(f.safe.top, 0.1); art += graphicHtml(card, { esc, font: FONT[brand.font], accent: mark, frame: contrast(brand.colors.primary, '#ffffff') >= 7 ? brand.colors.primary : blend(brand.colors.primary, '#000000', 0.6), pic: src, pics: scene.assets.slice(1), f, base, zone: z.wide ? { x: f.w * 0.52, y: top, w: f.w * 0.42, h: f.h * 0.8 } : { x: f.w * 0.06, y: scene.headline ? top : f.h * 0.34, w: f.w * 0.88, h: scene.headline ? f.h * 0.54 - top : f.h * (0.66 - Math.max(0, f.safe.bottom - 0.2)) } }); }
-  return `<div class="st s-${x.id}${x.id.startsWith('loop-') ? ' s-loop' : ''}${cinema ? ` s-film v-${scene.visual}` : ''}${caps && low ? ' on-clip' : ''}${carded ? ' s-card' : ''}${beat ? ` bt bt-${beat.role}` : ''}${card?.kind === 'window' && !z.wide ? ' on-color' : ''} t-${scene.tone}" data-anim="${x.anim}"${scene.visual === 'footage' && !cards?.paper ? ' data-clip' : ''} style="width:${f.w}px;height:${f.h}px;background:${pal.bg}${caps || beat ? `;--a:${mark}` : ''}"><div class="bg${cards ? ' face' : ''}"${cards ? ` style="--face:${(cropOf(scene.items, cards.picture) * 100).toFixed(1)}%;inset:auto;left:${cards.picture.x}px;top:${cards.picture.y}px;width:${cards.picture.w}px;height:${cards.picture.h}px${cards.zoom > 1 ? `;scale:${cards.zoom}` : ''}"` : ''}${scene.items[0] === HOLD && media ? '' : ' data-push'}>${demo ? '' : back?.html ?? (behind || own)}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${cards?.html ?? ''}${art}
+  const moment = scene.visual === 'footage' && scene.items[0] === HOLD && !cards?.paper && !insertOf(scene.items) ? momentOf(scene) : null;
+  return `<div class="st s-${x.id}${x.id.startsWith('loop-') ? ' s-loop' : ''}${cinema ? ` s-film v-${scene.visual}` : ''}${caps && low ? ' on-clip' : ''}${carded ? ' s-card' : ''}${beat ? ` bt bt-${beat.role}` : ''}${card?.kind === 'window' && !z.wide ? ' on-color' : ''} t-${scene.tone}" data-anim="${x.anim}"${scene.visual === 'footage' && !cards?.paper ? ' data-clip' : ''} style="width:${f.w}px;height:${f.h}px;background:${pal.bg}${caps || beat ? `;--a:${mark}` : ''}"><div class="bg${cards ? ' face' : ''}"${cards ? ` style="--face:${(cropOf(scene.items, cards.picture) * 100).toFixed(1)}%;inset:auto;left:${cards.picture.x}px;top:${cards.picture.y}px;width:${cards.picture.w}px;height:${cards.picture.h}px${cards.zoom > 1 ? `;scale:${cards.zoom}` : ''}"` : ''}${moment ? ` data-near="${moment.at},${moment.nearer}"` : scene.items[0] === HOLD && media ? '' : ' data-push'}>${demo ? '' : back?.html ?? (behind || own)}</div>${veil || tint ? `<div class="bg">${veil}${tint}</div>` : ''}${x.id !== 'studio' && !film ? '<div class="fx-l"></div>' : ''}${cards?.html ?? ''}${art}
 <div class="tx" data-fit style="${cards && !cards.words ? 'display:none;' : ''}left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;justify-content:${low ? 'flex-end' : z.wide || only ? 'center' : 'flex-start'};color:${text}">${(cinema || carded) && only && brand.logo ? `<img class="mk" style="height:${150 * base}px" src="${esc(src(brand.logo))}" alt="">` : ''}${beat?.role === 'steps' && beat.n ? `<b class="bn" style="font-size:${64 * base}px">${beat.n}</b>` : ''}<h2 class="hl" data-size="${(only ? 150 : z.wide ? 104 : 112) * base * (x.id === 'bigtype' ? 1.5 : x.id === 'editorial' ? 1.16 : x.id === 'typed' || x.id === 'assemble' ? 1.3 : x.id === 'cinema' ? 1.3 : x.id === 'cinema-clean' ? 0.75 : x.id === 'cinema-poster' ? 1.45 : caps && low ? (CLIP_SIZE[x.id] ?? 1) * (card?.kind === 'window' ? 1.25 : 1) * (beat ? BEAT_SIZE[beat.role] : 1) : beat ? BEAT_SIZE[beat.role] : 1)}" style="font:${FONT[brand.font]};font-size:${(only ? 150 : 104) * base}px;line-height:1.02">${headline(scene.headline, mark, scene.items.find((i) => i.startsWith(SAID))?.slice(SAID.length).split(' '), beat?.role === 'contrast' ? struck(scene.headline) : null)}</h2>${scene.sub ? `<p class="sb" data-sub style="font-size:${(cinema && film ? 36 : 44) * base}px;${only && scene.role === 'Review' ? `margin-top:${44 * base}px;` : ''}color:${film ? '#fff' : pal.soft}">${esc(clean(scene.sub))}</p>` : ''}</div></div>`;
 }
 
@@ -217,7 +218,7 @@ function place(st: HTMLElement) {
 }
 /** Shrinks the words until they fit the safe area. Runs in the page after the fonts load. */
 export function fitText(root: ParentNode) {
-  root.querySelectorAll<HTMLElement>('[data-clip]').forEach(place);
+  root.querySelectorAll<HTMLElement>('[data-clip]').forEach(place); fitDepth(root);
   for (const box of root.querySelectorAll<HTMLElement>('[data-fit]')) {
     const h = box.querySelector<HTMLElement>('.hl'), sub = box.querySelector<HTMLElement>('.sb'), logo = box.querySelector<HTMLElement>('.mk'), count = box.querySelector<HTMLElement>('.bn'); if (!h) continue;
     let px = Number(h.dataset.size); const least = px * 0.42;
@@ -280,6 +281,7 @@ export function pose(root: ParentNode, t: number, total: number) {
   poseGraphics(root, t, total);
   poseInserts(root, t, total);
   poseBeats(root, t);
+  root.querySelectorAll<HTMLElement>('[data-near]').forEach((b) => { const [at, nearer] = b.dataset.near!.split(',').map(Number); b.style.transformOrigin = '50% 36%'; b.style.transform = `scale(${zoomAt({ at: at!, nearer: nearer! }, t)})`; });
   // Nothing sits still: the line keeps growing and the texture keeps drifting.
   const along = cl(t / total);
   root.querySelectorAll<HTMLElement>('.hl').forEach((h) => { const mid = getComputedStyle(h).textAlign === 'center'; h.style.transform = `scale(${1 + (mid ? 0.07 : 0.03) * along})`; h.style.transformOrigin = mid ? '50% 50%' : '0 50%'; });
