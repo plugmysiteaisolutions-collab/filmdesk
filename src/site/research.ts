@@ -4,6 +4,8 @@ import { STORIES } from '../core/shop.ts';
 import { envChoice, languageModel } from '../ai/provider.ts';
 import { IdeasAsk, writeIdeas, type Write } from '../core/adideas.ts';
 import { codeEnds, readPass } from './access.ts';
+import { direct, DirectAsk } from '../core/direct.ts';
+import { templateOf } from '../core/talk.ts';
 import { MomentsAsk, pickMoments } from './moments.ts';
 import { blobNotes, type Notes, paidFor, sale, take } from './ticket.ts';
 
@@ -13,7 +15,7 @@ import { blobNotes, type Notes, paidFor, sale, take } from './ticket.ts';
  * Nothing is fetched until MONID_API_KEY is set.
  */
 export const RUN = 'https://api.monid.ai/v1/run';
-const Ask = z.object({ pass: z.string().max(700).default(''), code: z.string().max(60).default(''), action: z.enum(['status', 'search', 'lab', 'moments', 'ad']),
+const Ask = z.object({ pass: z.string().max(700).default(''), code: z.string().max(60).default(''), action: z.enum(['status', 'search', 'lab', 'moments', 'ad', 'direct']),
   business: z.string().trim().max(200).default(''), audience: z.string().trim().max(160).default(''), want: z.string().trim().max(300).default(''), prompt: z.string().trim().max(1500).default(''), talk: z.unknown().optional(), ad: z.unknown().optional(), ticket: z.string().trim().max(260).default('') });
 const Search = z.object({ platform: z.enum(['tiktok', 'youtube', 'reddit']), query: z.string().trim().min(2).max(100), why: z.string().trim().max(160).default('') });
 export type Search = z.infer<typeof Search>;
@@ -91,11 +93,17 @@ export async function research(data: unknown, env: Env = process.env, send: type
     try { return { status: 200, body: { ...(await writeIdeas(ask.data, write)), ...(ticket ? { left: ticket.left } : {}) } }; }
     catch (e) { console.error('Writing an ad failed:', (e as Error).name, (e as Error).message.slice(0, 120)); await ticket?.back().catch(() => console.error('A try could not be given back.')); return no(502, 'The AI did not finish this one. Your try was not used. Please try again.'); }
   }
-  if (!paid) return no(402, a.action === 'moments' ? 'AI picks are part of the paid plan.' : 'Research is part of the paid plan.');
+  if (!paid) return no(402, a.action === 'moments' ? 'AI picks are part of the paid plan.' : a.action === 'direct' ? 'AI scenes are part of the paid plan.' : 'Research is part of the paid plan.');
   if (a.action === 'moments') {
     const talk = MomentsAsk.safeParse(a.talk); if (!talk.success) return no(400, 'That talk is too short or too long for AI picks.');
     try { return { status: 200, body: { picks: await pickMoments(talk.data, write) } }; }
     catch (e) { console.error('Picking failed:', (e as Error).name); return (e as Error).message === 'unset' ? no(503, 'AI picks are not switched on yet.') : no(502, 'The AI did not answer.'); }
+  }
+  if (a.action === 'direct') {
+    const ask = DirectAsk.safeParse(a.talk), tpl = ask.success && templateOf(ask.data.template); if (!ask.success || !tpl) return no(400, 'That clip is too long for AI scenes.');
+    // Two short goes fit in one request.
+    try { return { status: 200, body: await direct(ask.data, tpl, (system, prompt) => write(system, prompt, { tokens: 4000, seconds: 26 })) }; }
+    catch (e) { console.error('Directing failed:', (e as Error).name); return (e as Error).message === 'unset' ? no(503, 'AI scenes are not switched on yet.') : no(502, 'The AI did not answer.'); }
   }
   if (a.action === 'lab') {
     if (!admin) return no(403, 'The lab is for the Filmdesk team.');

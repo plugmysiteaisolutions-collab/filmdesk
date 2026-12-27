@@ -12,7 +12,7 @@ export const KINDS = ['hook', 'stat', 'list', 'ask', 'versus', 'word', 'shot', '
 export type Kind = (typeof KINDS)[number];
 /** For a list, each part is its words, or `seconds~words` when it should wait for the voice. */
 export type Insert = { kind: Kind; parts: string[] };
-const LAY = 'lay: ', GFX = 'gfx: ', SINCE = 'since: ';
+const LAY = 'lay: ', GFX = 'gfx: ', SINCE = 'since: ', FACE = 'face: ';
 const plain = (t: string) => t.replace(/[|~]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export const layItem = (lay: Lay, skin: SkinId, zoom = 1) => `${LAY}${lay} ${skin}${zoom > 1 ? ` ${zoom}` : ''}`;
@@ -26,4 +26,7 @@ export function layOf(items: string[]): { lay: Lay; skin: SkinId; zoom: number }
   const [lay, skin, z] = l.slice(LAY.length).split(' '); return { lay: has(LAYS, lay) ? lay : 'full', skin: has(SKINS, skin) ? skin : 'brand', zoom: Math.max(1, Math.min(2, Number(z) || 1)) };
 }
 export function insertOf(items: string[]): Insert | null { const [kind, ...parts] = items.find((i) => i.startsWith(GFX))?.slice(GFX.length).split('|') ?? []; return has(KINDS, kind) ? { kind, parts } : null; }
+/** The middle of the face, from 0 at the top of the picture to 1. A cropped picture then keeps the face instead of its own middle. */
+export const faceItem = (y: number) => `${FACE}${y.toFixed(2)}`;
+export const faceOf = (items: string[]) => { const y = Number(items.find((i) => i.startsWith(FACE))?.slice(FACE.length)); return y > 0 && y < 1 ? y : null; };
 export const sinceOf = (items: string[]) => Number(items.find((i) => i.startsWith(SINCE))?.slice(SINCE.length)) || 0;

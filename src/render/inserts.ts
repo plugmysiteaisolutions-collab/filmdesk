@@ -1,4 +1,4 @@
-import { type Insert, insertOf, layOf, sinceOf, type SkinId } from '../core/inserts.ts';
+import { faceOf, type Insert, insertOf, layOf, sinceOf, type SkinId } from '../core/inserts.ts';
 import type { Format } from '../core/formats.ts';
 import type { Brand, Scene } from '../core/schema.ts';
 import { blend, contrast, FONT, palette, WIDTH } from './look.ts';
@@ -57,6 +57,8 @@ export function stageOf(scene: Scene, f: Pick<Format, 'w' | 'h' | 'safe'>): { pi
   if (lay === 'corner') return { picture: { x: w * 0.56, y: h * 0.6, w: w * 0.38, h: h * 0.25, r: 44 }, card: { x: L, y: T, w: R - L, h: h * 0.44 }, words: false, paper: true };
   return { picture: { x: edge, y: mid, w: w - edge * 2, h: h * 0.47, r: 52 }, card: { x: L, y: T, w: R - L, h: mid - T - edge }, words, paper: true };
 }
+/** How far down a tall picture is cropped, from 0 at its top to 1 at its bottom, so the face sits a little above the middle of the window. */
+export function cropOf(items: string[], box: Box, ratio = 16 / 9) { const y = faceOf(items), spare = box.w * ratio - box.h; return y === null || spare <= 1 ? 0.5 : Math.max(0, Math.min(1, (y * box.w * ratio - box.h * 0.48) / spare)); }
 /** Paper with a window cut in it, so whatever plays behind shows through. */
 const cut = (f: Pick<Format, 'w' | 'h'>, b: Box) => { const r = b.r ?? 0, { x, y, w, h } = b; return `clip-path:path(evenodd,'M0 0H${f.w}V${f.h}H0Z M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z')`; };
 

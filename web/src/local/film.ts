@@ -6,7 +6,7 @@ import type { Brand, Film, Scene } from '../../../src/core/schema.ts';
 import { filmScore, score, turnOf } from '../../../src/render/music.ts';
 import { addClips, addVoice, AI_VOICE, fitRecording, fitScenes, isMade, OWN, phrases, type Talk, talkOf } from '../../../src/core/voice.ts';
 import { layOf } from '../../../src/core/inserts.ts';
-import { stageOf } from '../../../src/render/inserts.ts';
+import { cropOf, stageOf } from '../../../src/render/inserts.ts';
 import { fitText, pose, sceneHtml, STAGE_CSS } from '../../../src/render/stage.ts';
 import { inline, Painter, toBlob } from './raster.ts';
 
@@ -96,12 +96,14 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
       const screen = s.visual === 'demo' ? page.querySelector<HTMLImageElement>('.shot img') : null;
       // A designed scene has a hole in its page for the clip, often smaller than the frame.
       const stage = clip && !screen ? stageOf(s, f) : null, spot = stage?.paper ? { x: stage.picture.x * k, y: stage.picture.y * k, w: even(stage.picture.w * k), h: even(stage.picture.h * k) } : { x: 0, y: 0, w: W, h: H }, near = layOf(s.items)?.zoom ?? 1;
-      const shots = clip && new CanvasSink(clip.track, s.visual === 'demo' ? { width: job.quality === '4k' ? 2560 : 1280, poolSize: 2 } : { width: at ? even(at.width) : spot.w, height: spot.h, fit: 'cover', poolSize: 2 }).canvasesAtTimestamps(Array.from({ length: n }, (_, q) => ((s.from ?? 0) + q / FPS) % clip.length));
+      // A tall clip in a shorter window is cropped around the face.
+      const long = clip && stage?.paper ? (spot.w * clip.track.displayHeight) / clip.track.displayWidth : 0, tall = long > spot.h + 1, down = tall ? cropOf(s.items, stage!.picture, clip!.track.displayHeight / clip!.track.displayWidth) : 0;
+      const shots = clip && new CanvasSink(clip.track, s.visual === 'demo' ? { width: job.quality === '4k' ? 2560 : 1280, poolSize: 2 } : tall ? { width: spot.w, poolSize: 2 } : { width: at ? even(at.width) : spot.w, height: spot.h, fit: 'cover', poolSize: 2 }).canvasesAtTimestamps(Array.from({ length: n }, (_, q) => ((s.from ?? 0) + q / FPS) % clip.length));
       for (let q = 0; q < n; q++) {
         stop.throwIfAborted(); const t = still ? Math.max(3, s.seconds) : q / FPS, shot = shots ? (await shots.next()).value : null;
         if (screen && shot) { screen.src = (shot.canvas as HTMLCanvasElement).toDataURL('image/jpeg', 0.9); await screen.decode().catch(() => {}); }
         pose(page, t, still ? t : s.seconds);
-        if (shot && !screen) { const z = near * (s.items[0] === HOLD ? 1 : 1 + 0.05 * (q / n)), X = spot.x + (spot.w - spot.w * z) / 2, Y = spot.y + (spot.h - spot.h * z) / 2; if (at && soft) { soft(c, shot.canvas); c.drawImage(shot.canvas, X + at.x * z, Y, at.width * z, H * z); } else c.drawImage(shot.canvas, X, Y, spot.w * z, spot.h * z); }
+        if (shot && !screen) { const z = near * (s.items[0] === HOLD ? 1 : 1 + 0.05 * (q / n)), X = spot.x + (spot.w - spot.w * z) / 2, Y = spot.y + (spot.h - spot.h * z) / 2; if (at && soft) { soft(c, shot.canvas); c.drawImage(shot.canvas, X + at.x * z, Y, at.width * z, H * z); } else if (tall) { const h = shot.canvas.height, part = (spot.h / long) * h; c.drawImage(shot.canvas, 0, (h - part) * down, shot.canvas.width, part, X, Y, spot.w * z, spot.h * z); } else c.drawImage(shot.canvas, X, Y, spot.w * z, spot.h * z); }
         await painter.paint(c);
         if (still) { const name = `scene-${String(i + 1).padStart(2, '0')}.jpg`; save(name, await toBlob(canvas, 'image/jpeg', 0.9)); names.push(name); }
         else { await picture!.add(done / FPS, 1 / FPS); if (!i && q === Math.min(n - 1, 40)) save('cover.jpg', await toBlob(canvas, 'image/jpeg', 0.9)); }
