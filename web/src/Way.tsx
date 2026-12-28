@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { backend } from './api.ts';
 
-const LISTS: Record<string, string> = { cards: 'Posts and memes', films: 'Films', playbooks: 'Playbooks', automations: 'Automations', autopilot: 'Autopilot', campaigns: 'Campaigns', clients: 'Clients', orders: 'Film orders' };
+const LISTS: Record<string, string> = { cards: 'Posts and memes', films: 'Films', playbooks: 'Playbooks', automations: 'Automations', autopilot: 'Autopilot', ads: 'Ad campaigns', campaigns: 'Campaigns', clients: 'Clients', orders: 'Film orders' };
 /** The films/… addresses that are places in the menu and not somebody's film. */
 const PLACES = ['stories', 'workflows', 'real', 'mine', 'clips', 'site'];
 /** The page one step up from this one, or nothing on the start page. */

@@ -102,11 +102,14 @@ const spoken = (text: string) => { const t = text.replaceAll('*', '').trim(); re
 /** What the voice says over each shot and the last card. A shot without words stays quiet. */
 export const sayFor = (s: Script, lines: Line[], end: Line, brand: Pick<Brand, 'name'>): string[] => [...lines.map((x, i) => s.say?.[i]?.replace('{name}', brand.name) ?? spoken(x.text)), lastSaid(end)];
 export const lineSaid = (x: Line) => spoken(x.text);
-export const lastSaid = (end: Line) => [end.text, /[/@]/.test(end.small) ? '' : end.small].map(spoken).filter((x) => x !== PAUSE).join(' ') || PAUSE;
-/** The end line as this business would say it. */
-export function endLine(s: Script, brand: Pick<Brand, 'name' | 'action'>): Line {
+export const lastSaid = (end: Line) => [end.text, end.small.replace(/,\s*\S+\.\S+$/, '')].map((x, i) => (i && /[/@]/.test(x) ? '' : x)).map(spoken).filter((x) => x !== PAUSE).join(' ') || PAUSE;
+/** The address people can type after the ad, without the parts nobody types. */
+const hostOf = (site: string) => { try { return new URL(site).hostname.replace(/^www\./, ''); } catch { return ''; } };
+/** The end line as this business would say it, with where to find them. */
+export function endLine(s: Script, brand: Pick<Brand, 'name' | 'action'> & Partial<Pick<Brand, 'website'>>): Line {
   const fill = (t: string) => t.replace('{action}', brand.action || 'Book *yours today.*').replace('{name}', brand.name);
-  return { text: fill(s.end.text).slice(0, 140), small: `${fill(s.end.small)}`.slice(0, 120) };
+  const site = s.end.small === '{name}' ? hostOf(brand.website ?? '') : '';
+  return { text: fill(s.end.text).slice(0, 140), small: `${fill(s.end.small)}${site && `, ${site}`}`.slice(0, 120) };
 }
 /** The customer's own screen, shown right after the turn. Startups sell a product people have to see. */
 export type Product = { asset: string; text: string; say?: string };
