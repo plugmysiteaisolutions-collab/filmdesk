@@ -22,6 +22,7 @@ import { Button, Field, Page, Pick, Problem, Waiting } from '../ui.tsx';
 import { wav } from '../wav.ts';
 
 const VIDEO = 'video/mp4,video/quicktime,video/webm', TITLE = 'Long video into clips', reel = format('reel');
+const PACE = [{ id: '30' as const, name: '30 frames a second' }, { id: '60' as const, name: '60 frames a second' }];
 const LANGUAGES = [['english', 'English'], ['spanish', 'Spanish'], ['french', 'French'], ['german', 'German'], ['portuguese', 'Portuguese'], ['italian', 'Italian']] as const;
 const clock = (t: number) => { const s = Math.round(t); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const wait = (s: number) => (s < 75 ? 'about a minute' : `about ${Math.round(s / 60)} minutes`);
@@ -90,13 +91,13 @@ function Choose({ heard, brand, k, setK, naming, ready, again, done }: { naming:
   }, [todo?.key, busy]); // eslint-disable-line react-hooks/exhaustive-deps
   const chosen = parts.filter((m) => m.keep), waiting = (kind === 'follow' || !!k.template || !!k.rhythm) && chosen.some((m) => !found[at(m).key]);
   const first = parts.find((m) => found[at(m).key]?.still), fits = useMemo<Fit[]>(() => suits(parts.filter((m) => m.keep).flatMap((m) => s.slice(m.first, m.last + 1)).map((y) => ({ from: y.from, to: y.to, text: y.text })), `${brand.what} ${brand.industry}`), [parts, s, brand]);
-  const [size, sizes] = useSize(), make = () => run('make', async () => {
+  const [size, sizes] = useSize(), [pace, setPace] = useState<'30' | '60'>('30'), fps = pace === '60' ? 60 as const : 30 as const, make = () => run('make', async () => {
     await ready();
     const stop = (quit.current = new AbortController()).signal, { clipSound, cutOut } = await import('../local/long.ts'), out: Made[] = [];
     try {
       for (const [i, m] of chosen.entries()) {
         const { from: a, to: b, key } = at(m), told = (t: string) => setNote(`Clip ${i + 1} of ${chosen.length}: ${t}`); told('cutting it out');
-        const blob = await cutOut(long, a, b, framing(key), (p) => told(`cutting it out, ${Math.round(p * 100)}%`), stop, size === '4k'), sound = await clipSound(long.file, a, b, stop), heardHere = wordsBetween(words, a, b), first = captioned(heardHere, b - a); stop.throwIfAborted(); if (!first.length) continue;
+        const blob = await cutOut(long, a, b, framing(key), (p) => told(`cutting it out, ${Math.round(p * 100)}%`), stop, size === '4k', fps), sound = await clipSound(long.file, a, b, stop), heardHere = wordsBetween(words, a, b), first = captioned(heardHere, b - a); stop.throwIfAborted(); if (!first.length) continue;
         // The agent settles the cards on the first cut. A rhythm tries many cuts of the same words, and the cards are checked again for each.
         const design = k.template || (k.rhythm ? fits[0]?.id ?? 'pop-windows' : ''), faces = kind === 'whole' ? undefined : found[key]?.faces; told(design ? 'designing the scenes' : 'adding the captions');
         const plan = design && ai.paid && useIt ? await agent(first, design, brand, told, stop) : null, settled = design === AUTO ? plan?.template ?? fitting(first, brand) : design; if (k.rhythm) told('matching the rhythm');
@@ -105,7 +106,7 @@ function Choose({ heard, brand, k, setK, naming, ready, again, done }: { naming:
         const worn = best && k.free ? wear(k, templateOf(best.plan.template)!) : k.template === AUTO ? wear(k, templateOf(best?.plan.template ?? settled)!) : best ? { ...k, template: best.plan.template } : k;
         const name = m.title.replace(/[^\w]+/g, '-').toLowerCase().slice(0, 40) || 'clip', clip = await add(`${name}.mp4`, blob), voice = await add('voiceover.wav', wav(joined(sound, pieces))), film = filmOf(worn, brand, { clip: clip.id, pieces, title: m.title, voice: voice.id, cards: plan?.cards, faces, items: best?.items });
         const { film: { id, updatedAt: _u, ...was } } = await call<Reviewed>('/films', 'POST', { structure: 'founder-launch', formats: ['reel'], ai: false }), caption = [m.title.replace(/…$/, ''), brand.website].filter(Boolean).join('\n\n');
-        await call(`/films/${id}`, 'PUT', { ...was, ...film, caption }); const job = { filmId: id, format: 'reel', look: 'motion', quality: size, music: !!worn.music, voice: film.narrator }; await call('/renders', 'POST', job); out.push({ title: m.title, name, caption, job, ...(best ? { best: changed(best) } : {}) });
+        await call(`/films/${id}`, 'PUT', { ...was, ...film, caption }); const job = { filmId: id, format: 'reel', look: 'motion', quality: size, fps, music: !!worn.music, voice: film.narrator }; await call('/renders', 'POST', job); out.push({ title: m.title, name, caption, job, ...(best ? { best: changed(best) } : {}) });
       }
       if (!out.length) throw new Error('There were no words in those parts.'); done(out);
     } catch (e) { if (stop.aborted) { if (out.length) done(out); return; } throw e; } finally { setNote(''); }
@@ -126,7 +127,7 @@ function Choose({ heard, brand, k, setK, naming, ready, again, done }: { naming:
           <details><summary>Read or trim it</summary><Script lines={s.slice(m.first, m.last + 1).map((y) => y.text)} /><div className="acts"><Button kind="quiet" disabled={!m.first} onClick={() => move({ first: m.first - 1 })}>Start earlier</Button><Button kind="quiet" disabled={m.first >= m.last} onClick={() => move({ first: m.first + 1 })}>Start later</Button><Button kind="quiet" disabled={m.first >= m.last} onClick={() => move({ last: m.last - 1 })}>End earlier</Button><Button kind="quiet" disabled={m.last >= s.length - 1 || b - a > 110} onClick={() => move({ last: m.last + 1 })}>End later</Button></div></details></div></li>; })}</ol>
       {k.template && ai.paid && <label className="check"><input type="checkbox" checked={useIt} onChange={(e) => setUse(e.target.checked)} />Let AI choose the scenes. Only the words are sent, not the video.</label>}
       {note && <p className="note" role="status">{note}. Keep this page open.</p>}<Problem>{error}</Problem>
-      {sizes}{naming && <div className="inline">{naming}</div>}
+      {sizes}<Pick label="Smoothness" options={PACE} value={pace} onChange={setPace} />{naming && <div className="inline">{naming}</div>}
       <div className="acts"><Button kind="main" busy={!!busy} disabled={!chosen.length || waiting} onClick={() => { setPlay(undefined); void make(); }}>{waiting ? 'Looking for the person' : `Make ${chosen.length} ${chosen.length === 1 ? 'clip' : 'clips'}`}</Button>{busy && <Button onClick={() => quit.current?.abort()}>Stop</Button>}{!parts.some((m) => m.keep) && <span className="dim">Tick at least one part.</span>}<Button kind="quiet" disabled={!!busy || parts.length >= 12} onClick={() => { const last = parts.at(-1)!, n = Math.min(s.length - 1, last.last + 1); setParts([...parts, { first: n, last: n, title: titleOf(s[n]!.text), why: ['Added by you'], keep: true, id: Math.max(...parts.map((p) => p.id)) + 1 }]); }}>Add another part</Button></div></div></Page>;
 }
 

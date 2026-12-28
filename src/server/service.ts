@@ -38,7 +38,7 @@ export type Keep = Omit<Store, 'db'>;
 export class UserError extends Error { constructor(message: string, readonly status: 400 | 402 | 404 | 409 | 429 = 400) { super(message); } }
 
 export type Asset = { name: string; type: string; ext: string; size: number };
-export const RenderAsk = z.object({ filmId: z.string(), format: z.string(), look: z.enum(LOOKS).default('3d'), quality: z.enum(['storyboard', 'draft', 'final', '4k']).default('draft'), music: z.boolean().default(true), sound: z.boolean().default(false), voice: VoicePick.default('') });
+export const RenderAsk = z.object({ filmId: z.string(), format: z.string(), look: z.enum(LOOKS).default('3d'), quality: z.enum(['storyboard', 'draft', 'final', '4k']).default('draft'), music: z.boolean().default(true), sound: z.boolean().default(false), voice: VoicePick.default(''), /** Frames a second. Only the maker in the browser uses it. */ fps: z.union([z.literal(24), z.literal(30), z.literal(60)]).optional() });
 export type RenderAsk = z.infer<typeof RenderAsk>;
 export const EveryAsk = RenderAsk.extend({ /** The format on screen. The others are added to it. */ format: z.string().default('') });
 export type Render = RenderAsk & { title: string; status: 'waiting' | 'running' | 'done' | 'failed' | 'stopped'; done: number; total: number; note: string; left?: number; tries?: number; /** Made on the free trial, so it carries our mark. */ marked?: boolean; files: string[]; created: string; film: Film; brand: Brand };
