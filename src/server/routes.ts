@@ -38,6 +38,11 @@ export function studioRoutes(a: Hono<Env>, studio: Studio, sendFile: SendFile, b
   a.put('/clients/:id/plan', async (c) => c.json(g.savePlan(c.get('ws'), c.req.param('id'), await body(c))));
   a.post('/clients/:id/plan/:do', (c) => { const run = { draft: g.draftPlan, share: g.sharePlan, unshare: g.unsharePlan, reopen: g.reopenPlan }[c.req.param('do')]; if (!run) throw new UserError('There is nothing here.', 404); return c.json(run.call(g, c.get('ws'), c.req.param('id'))); });
   a.put('/check', async (c) => c.json(g.setCheck(c.get('ws'), z.boolean().parse((await body(c)).on))));
+  a.get('/pitches', (c) => c.json(g.pitches(c.get('ws'))));
+  a.post('/pitches', async (c) => c.json(g.createPitch(c.get('ws'), await body(c))));
+  a.get('/pitches/:id', (c) => c.json(g.pitch(c.get('ws'), c.req.param('id'))));
+  a.put('/pitches/:id', async (c) => c.json(g.savePitch(c.get('ws'), c.req.param('id'), await body(c))));
+  a.delete('/pitches/:id', (c) => { g.removePitch(c.get('ws'), c.req.param('id')); return c.json({ ok: true }); });
   a.get('/campaigns', (c) => c.json(g.campaigns(c.get('ws'))));
   a.post('/campaigns', async (c) => { const { ai, ...ask } = await body(c); return c.json(await g.createCampaign(c.get('ws'), ask, ai !== false)); });
   a.get('/campaigns/:id', (c) => c.json(g.campaign(c.get('ws'), c.req.param('id'))));

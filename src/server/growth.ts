@@ -4,6 +4,7 @@ import { writeCampaign } from '../ai/write.ts';
 import { Campaign, CampaignAsk, draftCampaign } from '../core/campaign.ts';
 import { adFilm } from '../core/ad.ts';
 import { assess, Client, type Deal, draftGrowthPlan, GrowthPlan, pipeline, planTotals, type PlanState } from '../core/growth.ts';
+import { draftPitch, Pitch, PitchAsk } from '../core/pitch.ts';
 import { Post, type Saved } from '../core/schema.ts';
 import { solution } from '../core/solutions.ts';
 import { type Studio, UserError } from './service.ts';
@@ -61,6 +62,13 @@ export class Growth {
     const c = Client.pick({ name: true, contact: true, email: true, phone: true, website: true, industry: true, size: true, answers: true }).extend({ email: z.email('Add an email so we can reply') }).parse(data);
     this.store.put(s.workspace, 'client', randomUUID(), Client.parse({ ...c, source: 'Growth check', nextStep: 'Reply with a first idea', nextDate: today() })); return assess(c);
   }
+
+  // One offer as a set of ads to test against each other
+  pitches(ws: string) { return this.store.list<Pitch>(ws, 'pitch'); }
+  pitch(ws: string, id: string) { return this.must(this.store.get<Pitch>(ws, 'pitch', id), 'ad campaign'); }
+  createPitch(ws: string, data: unknown) { return this.store.put(ws, 'pitch', randomUUID(), draftPitch(this.brand(ws), PitchAsk.parse(data))); }
+  savePitch(ws: string, id: string, data: unknown) { this.pitch(ws, id); return this.store.put(ws, 'pitch', id, Pitch.parse(data)); }
+  removePitch(ws: string, id: string) { this.pitch(ws, id); this.store.remove(ws, 'pitch', id); }
 
   // Campaigns
   campaigns(ws: string) { return this.store.list<Campaign>(ws, 'campaign'); }

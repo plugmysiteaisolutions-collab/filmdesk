@@ -1,3 +1,4 @@
+import { judge, PitchAsk } from '../core/pitch.ts';
 import { ReviewsAsk } from '../core/reviews.ts';
 import { PLACES, replyNotes, searches, Spot } from '../core/reach.ts';
 import { described, NoteAsk, NOTES } from '../core/rhythm.ts';
@@ -40,6 +41,8 @@ export function mcpServer(studio: Studio, ws: string) {
   tool('save_growth_plan', 'Replace a client\'s growth plan with your own version. Only use prices the owner gave you or that list_solutions shows.', { client_id: id, plan: GrowthPlan.omit({ clientId: true }) }, { destroys: true }, (a) => g.savePlan(ws, a.client_id, a.plan));
   tool('create_campaign', 'Write a full campaign for one kind of customer: page, emails, posts, ads and call notes. Sends nothing.', CampaignAsk.shape, { open: true }, (a) => g.createCampaign(ws, a));
   tool('get_campaigns', 'All campaigns with their full text.', {}, { read: true }, () => g.campaigns(ws));
+  tool('create_ad_set', 'Turn one offer into three to five ads that open differently and ask for the same thing: video captions, picture, ad text and tracked link. Only use facts the owner gave you. Sends nothing.', PitchAsk.shape, {}, (a) => g.createPitch(ws, a));
+  tool('get_ad_sets', 'Every ad set with its words and the numbers the owner typed in.', {}, { read: true }, () => g.pitches(ws).map((x) => ({ ...x, verdict: judge(x).say })));
   const p = studio.autopilot;
   tool('start_run', 'Take one idea all the way: message, script, checks, storyboard, video, captions and calendar. Stops after the storyboard for the owner unless review is false. Follow it with get_run. Publishes nothing.', RunAsk.shape, { open: true }, (a) => p.start(ws, a));
   tool('list_blueprints', 'Saved films that can be made again. Pass an id as blueprint in start_run to follow one word for word.', {}, { read: true }, () => p.blueprints(ws).map((b) => ({ id: b.id, name: b.name, about: b.about, scenes: b.film.scenes.map((s) => `${s.role}: ${s.headline}`), ask: b.ask })));
