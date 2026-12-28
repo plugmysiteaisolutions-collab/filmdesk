@@ -64,4 +64,31 @@ export const WAYS: Ad[] = [
   way('app', 'Frames', 'Your clip inside an editing program, with a timeline that fills up. For anyone who makes things on a screen.', clean, 0, [
     ['garden', 'A garden', 3, 'Your clip goes *in*'], ['home', 'At home', 2.8, 'A *finished ad* comes out'],
   ]),
+  way('nine', 'Editing', 'Nine windows that change on the beat and join into one picture. For a trip, a launch or a week.', { style: 'captions-bold', accent: '#ffd23f' }, 0, [
+    ['sunrise', 'Morning', 3.4, 'A year *outside*'], ['forest', 'In the woods', 1.3, 'More *trees*', '', null], ['garden', 'A garden', 1.3, 'More *green*', '', null], ['dogfield', 'Off the leash', 1.3, 'More *mud*', '', null], ['savanna', 'The plains', 1.3, 'More *sky*', '', null], ['hammock', 'A nap', 3, 'And one *good nap*'],
+  ], 'warm'),
+  way('strips', 'Editing', 'Upright strips slide in, one for each part of your story. For a menu, a team or a few places.', { style: 'captions-bold', accent: '#ffd23f' }, 0, [
+    ['dinner', 'Dinner', 3, 'Four *evenings*'], ['wine', 'A glass', 1.6, 'One *table*', '', null], ['stove', 'On the stove', 1.6, 'One *kitchen*', '', null], ['cheer', 'A real laugh', 1.8, 'Come *hungry*', '', null],
+  ], 'warm'),
+  way('wedges', 'Editing', 'Slanted panels cut in from both sides. Fast and loud, for sport, cars and launches.', { style: 'captions-bold', accent: '#ff7a4d' }, 1, [
+    ['dogfield', 'Off the leash', 2.6, 'Ready'], ['go', 'Pressing go', 2.6, '*Set*'], ['cheer', 'A real laugh', 2.8, '*Go!*'], ['skyline', 'The city', 2.3, 'The whole city *heard it*', '', null],
+  ]),
+  way('washes', 'Editing', 'Pink, orange, brown, and then the real colors. For music, fashion and a night out.', { style: 'captions-bold', accent: '#ffd1e0' }, 0, [
+    ['signal', 'Good news', 2.8, 'Friday *night*'], ['cheer', 'A real laugh', 2.8, 'Nobody *sits down*'],
+  ]),
+  way('dive', 'Editing', 'Each photo holds the next one, and the camera flies in. For a story told in photos.', clean, 1, [
+    ['window', 'One light on', 2, 'You started *here*'], ['latenight', 'Working late', 2, 'Then *here*'], ['team', 'The team', 2, 'Then all of *this*'], ['cheer', 'A real laugh', 2.2, 'And now *you*'],
+  ], 'warm'),
+  way('year', 'Lists', 'Your best pictures pop up around the year, and it rolls over to the new one. Also for an age, a street number or a count.', { style: 'captions-bold', accent: '#ffd23f' }, 0, [
+    ['sunrise', 'Morning', 4.4, '2027'], ['garden', 'A garden', 1.3, 'More *green*', '', null], ['dinner', 'Dinner', 1.3, 'More *dinners*', '', null], ['hammock', 'A nap', 1.3, 'More *naps*', '', null], ['dogfield', 'Off the leash', 1.4, 'More *mud*', '', null],
+  ], 'warm'),
+  way('signal', 'Frames', 'The bars go down, shot by shot, until nobody can reach you. For travel, stays and days off.', { style: 'captions-clean', accent: '#ffb45c' }, 3, [
+    ['skyline', 'The city', 1.9, 'Monday'], ['book', 'On the road', 1.9, 'Friday, *on the way*'], ['forest', 'In the woods', 1.9, 'Saturday'], ['hammock', 'A nap', 2.4, 'Sorry, *can’t hear you*'],
+  ], 'nature'),
+  way('cutout', 'Camera', 'Flat paper colors that open into the real shot. For a quote, a poster or an opening.', { style: 'cinema', accent: '#ffe0a8' }, 0, [
+    ['solo', 'One person, one desk', 3, 'It began *with one person*'], ['sunrise', 'Morning', 3, 'and one *early morning*'],
+  ], 'warm'),
+  way('trail', 'Camera', 'A line of light is drawn over your picture. For evenings, parks and anything with a little magic.', { style: 'cinema', accent: '#ffc27a' }, 1, [
+    ['window', 'One light on', 2.8, 'Somewhere *a light is on*'], ['skyline', 'The city', 2.8, 'and the city *is yours*'],
+  ], 'warm'),
 ];

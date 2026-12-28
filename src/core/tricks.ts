@@ -23,6 +23,15 @@ export const TRICKS = [
   { id: 'count', name: 'Counted cards', use: 'One full picture for each thing, with its number in the corner, like 3/8.', place: 0.74 },
   { id: 'wall', name: 'Video wall', use: 'The camera pulls back from this shot to a curved wall of all the pictures before it.', place: 0.52 },
   { id: 'app', name: 'Editing screen', use: 'Your picture plays in an editing program while its timeline fills up.', place: 0.83 },
+  { id: 'nine', name: 'Nine windows', use: 'Nine small windows change on the beat, then join into this one picture.', place: 0.5 },
+  { id: 'strips', name: 'Four strips', use: 'Upright strips slide in one by one, each with another picture of your film.', place: 0.5 },
+  { id: 'wedges', name: 'Slanted panels', use: 'Slanted panels cut in from both sides, then one full picture.', place: 0.74 },
+  { id: 'washes', name: 'Color washes', use: 'The shot turns pink, orange and brown on the beat, then its own colors come back.' },
+  { id: 'dive', name: 'Into the photo', use: 'The next picture lies in this one as a small print, and the camera flies into it.', place: 0.83 },
+  { id: 'year', name: 'Counting number', use: 'Your pictures pop up around a big number, and its last digit rolls to the next. Write the new number, like 2027.' },
+  { id: 'signal', name: 'Losing signal', use: 'Phone signal bars that go down with each shot, until there are none.', place: 0.62 },
+  { id: 'cutout', name: 'Paper cut-out', use: 'Two flat colors, like cut paper, that open into the real shot.', place: 0.74 },
+  { id: 'trail', name: 'Line of light', use: 'A glowing line is drawn across the picture.', place: 0.76 },
 ] as const;
 export type TrickId = (typeof TRICKS)[number]['id'];
 export const trickNamed = (id: string) => TRICKS.find((t) => t.id === id);
@@ -30,6 +39,10 @@ export const trickItem = (id: TrickId) => `${TRICK}${id}`;
 export const trickOf = (items: string[]): TrickId | null => trickNamed(items.find((x) => x.startsWith(TRICK))?.slice(TRICK.length) ?? '')?.id ?? null;
 /** Puts a trick on a shot. It takes the place of a layout, because both decide where the picture goes. */
 export const withTrick = (items: string[], id: TrickId | null) => [...items.filter((x) => !x.startsWith(TRICK) && !(id && (x.startsWith('lay: ') || x.startsWith('gfx: ')))), ...(id ? [trickItem(id)] : [])];
+/** These lie still, also when they come from a clip, so that each picture fits the print it turns into. */
+export const lies = (t: TrickId | null): t is 'pull' | 'dive' => t === 'pull' || t === 'dive';
+/** These show other pictures of the film beside their own. */
+export const crowd = (t: TrickId | null) => t === 'wall' || t === 'nine' || t === 'strips' || t === 'wedges' || t === 'year';
 export const isTrick = (x: string) => x.startsWith(TRICK);
 /** The trick a scene really shows. A layout with its own picture window, or a moment laid over the clip, wins. */
 export const trickOn = (s: { visual: string; items: string[] }): TrickId | null => (s.visual === 'footage' && !layOf(s.items) && !insertOf(s.items) ? trickOf(s.items) : null);
@@ -51,17 +64,24 @@ function nested<S extends Listed>(scenes: S[]): S[] {
 }
 /** As many pictures as a video wall shows besides its own. More would not fit on one scene. */
 export const WALL_MOST = 8;
-/** A video wall shows every other picture of the film before it, each one once. */
-function walled<S extends Listed>(scenes: S[]): S[] {
+/** Other pictures of the film, each one once: those before this shot, nearest first, and then those after it. A wall only looks back. */
+function crowded<S extends Listed>(scenes: S[]): S[] {
   return scenes.map((s, i) => {
-    if (trickOf(s.items) !== 'wall') return s; const seen = new Map<string, S>(); for (const x of scenes.slice(0, i).reverse()) if (x.assets?.[0] && x.assets[0] !== s.assets?.[0] && !seen.has(x.assets[0])) seen.set(x.assets[0], x);
+    const id = trickOf(s.items); if (!crowd(id)) return s; const seen = new Map<string, S>(), back = scenes.slice(0, i).reverse(); for (const x of id === 'wall' ? back : [...back, ...scenes.slice(i + 1)]) if (x.assets?.[0] && x.assets[0] !== s.assets?.[0] && !seen.has(x.assets[0])) seen.set(x.assets[0], x);
     return { ...s, items: [...s.items.filter((x) => !x.startsWith(INNER)), ...[...seen.values()].slice(0, WALL_MOST).map((x) => `${INNER}${faceOf(x.items) ?? 0.38}|${x.assets![0]}`)] };
   });
 }
-/** Counted cards that follow each other share one count. */
+/** Shots that fly into the next picture know the two that follow, and how many there were. */
+function diving<S extends Listed>(scenes: S[]): S[] {
+  let n = -1; const on = (i: number) => trickOf(scenes[i]?.items ?? []) === 'dive'; return scenes.map((s, i) => {
+    if (!on(i) || !s.assets?.[0]) { n = -1; return s; } n++; const next: S[] = []; for (let k = i; next.length < 2 && on(k) && scenes[k + 1]?.assets?.[0]; k++) next.push(scenes[k + 1]!); const same = next[0]?.assets![0] === s.assets[0];
+    return { ...s, items: [...s.items.filter((x) => !x.startsWith(INNER)), `${INNER}${n}${same ? ' still' : ''}`, ...(same ? [] : next).map((x) => `${INNER}${faceOf(x.items) ?? 0.38}|${x.assets![0]}`)] };
+  });
+}
+/** Counted cards that follow each other share one count, and so do shots that lose signal. */
 function counted<S extends Listed>(scenes: S[]): S[] {
-  const on = (i: number) => !!scenes[i] && trickOf(scenes[i]!.items) === 'count'; let n = 0; return scenes.map((s, i) => {
-    if (!on(i)) { n = 0; return s; } n++; let of = n; while (on(i + of - n + 1)) of++;
+  const id = (i: number) => trickOf(scenes[i]?.items ?? []), on = (i: number) => id(i) === 'count' || id(i) === 'signal'; let n = 0; return scenes.map((s, i) => {
+    if (!on(i)) { n = 0; return s; } if (i && id(i - 1) !== id(i)) n = 0; n++; let of = n; while (id(i + of - n + 1) === id(i)) of++;
     return { ...s, items: [...s.items.filter((x) => !x.startsWith(NTH)), `${NTH}${n}/${of}`] };
   });
 }
@@ -72,7 +92,7 @@ export function innerOf(items: string[]): { n: number; /** The camera is already
 }
 /** Shots of a counted list that follow each other share one list. Their headlines are its names, and the small text of the first one is its title. */
 export function relist<S extends Listed>(all: S[]): S[] {
-  const has = (id: TrickId) => all.some((s) => trickOf(s.items) === id); let scenes = has('pull') ? nested(all) : all; if (has('count')) scenes = counted(scenes); if (has('wall')) scenes = walled(scenes);
+  const has = (id: TrickId) => all.some((s) => trickOf(s.items) === id); let scenes = has('pull') ? nested(all) : all; if (has('dive')) scenes = diving(scenes); if (has('count') || has('signal')) scenes = counted(scenes); if (scenes.some((s) => crowd(trickOf(s.items)))) scenes = crowded(scenes);
   if (!scenes.some((s) => trickOf(s.items) === 'list')) return scenes;
   let from = 0; return scenes.map((s, i) => {
     if (trickOf(s.items) !== 'list') return s; if (!i || trickOf(scenes[i - 1]!.items) !== 'list' || i - from >= LIST_MOST) from = i;
@@ -83,4 +103,8 @@ export function relist<S extends Listed>(all: S[]): S[] {
 export function rowsOf(s: Listed): { title: string; total: number; names: string[] } {
   const m = /^rows: (\d+) ?(.*)$/.exec(s.items.find((x) => x.startsWith(ROWS)) ?? ''), names = s.items.filter((x) => x.startsWith(ROW)).map((x) => x.slice(ROW.length));
   return m ? { total: Number(m[1]), title: m[2]!, names } : { total: 1, title: s.sub ?? '', names: [s.headline.replaceAll('*', '')] };
+}
+/** The number that counts up, what it counts from and the words after it. The caption leaves these words to the picture. */
+export function yearOf(s: Pick<Listed, 'headline' | 'sub'>): { from: string; to: string; under: string } | null {
+  const m = /^\s*(\d{1,6})\s*(.{0,60})$/.exec(s.headline.replaceAll('*', '')); if (!m || Number(m[1]) < 1) return null; return { from: String(Number(m[1]) - 1).padStart(m[1]!.length, ' '), to: m[1]!, under: (m[2] || s.sub || '').trim() };
 }

@@ -1,9 +1,9 @@
-import { rowsOf, type TrickId } from '../core/tricks.ts';
+import { crowd, rowsOf, type TrickId } from '../core/tricks.ts';
 import { type Format } from '../core/formats.ts';
 import type { Scene } from '../core/schema.ts';
 
 /** The picture of one moment, whole. */
-export type Pic = { el: CanvasImageSource; w: number; h: number; /** The middle of the face, 0 at the top. */ face?: number; /** The pictures before this one, nearest first, and which one this is. */ before?: Pic[]; n?: number; /** The camera is already here. */ still?: boolean; /** Which one of how many, on counted cards. */ of?: number };
+export type Pic = { el: CanvasImageSource; w: number; h: number; /** The middle of the face, 0 at the top. */ face?: number; /** The pictures before this one, nearest first, and which one this is. */ before?: Pic[]; n?: number; /** The camera is already here. */ still?: boolean; /** Which one of how many, on counted cards. */ of?: number; /** A number that counts up. */ year?: { from: string; to: string; under: string } | null };
 type Media = HTMLImageElement & HTMLVideoElement;
 type C = CanvasRenderingContext2D;
 type Box = { x: number; y: number; w: number; h: number; r?: number };
@@ -155,16 +155,88 @@ function app(c: C, p: Pic, W: number, H: number, t: number, total: number) {
   cuts.forEach((row, r) => row.forEach(([a, z], i) => { const q: Box = { x: x0 + a * tw + 2 * u, y: y0 + r * th + 5 * u, w: (z - a) * tw - 4 * u, h: th - 10 * u, r: 8 * u }; if (r === 0) { inside(c, q, () => { const n = Math.max(1, Math.round(q.w / (q.h * 1.5))); for (let j = 0; j < n; j++) put(c, p, { x: q.x + (q.w / n) * j, y: q.y, w: q.w / n, h: q.h }, 1.1 + i * 0.25, 0.3 + i * 0.13); }); round(c, q); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2 * u; c.stroke(); } else { fill(c, q, r === 1 ? '#6d5efc' : '#12705a'); if (r === 2) { c.fillStyle = '#7ff0cb'; for (let j = 0; j < 90; j++) { const s = q.h * (0.15 + 0.6 * Math.abs(Math.sin(j * 1.7) * Math.cos(j * 0.43))); c.fillRect(q.x + (q.w * (j + 0.3)) / 90, q.y + (q.h - s) / 2, q.w / 200, s); } } else fill(c, { x: q.x + 16 * u, y: q.y + q.h * 0.42, w: q.w * 0.6, h: q.h * 0.16, r: 4 * u }, 'rgba(255,255,255,.75)'); } })); c.restore();
   const hx = x0 + tw * along; c.fillStyle = '#ff5136'; c.fillRect(hx - 2.5 * u, y0 - 14 * u, 5 * u, th * 3 + 14 * u); c.beginPath(); c.arc(hx, y0 - 16 * u, 10 * u, 0, TAU); c.fill(); c.globalAlpha = 1;
 }
-const DRAW: Partial<Record<TrickId, (c: C, p: Pic, W: number, H: number, t: number, total: number) => void>> = { fisheye, mirror, swing, flash, glitch, echo, pull, screens, posts, sketch, grow, count, wall, app };
+/** Another picture of the film, or this one from closer by when there are not enough. */
+const other = (p: Pic, i: number): { pic: Pic; near: number; fx: number } => { const all = [p, ...(p.before ?? [])], pic = all[i % all.length]!, round = Math.floor(i / all.length); return { pic, near: 1.04 + round * 0.35, fx: round ? [0.25, 0.75, 0.5][round % 3]! : 0.5 }; };
+function nine(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const join = Math.min(1.7, total * 0.55), e = ease((t - join) / 0.55), line = Math.min(W, H) * 0.007 * (1 - e), beat = 0.3, now = Math.floor(t / beat); c.fillStyle = '#0b0c0f'; c.fillRect(0, 0, W, H); if (t > 0.45) { c.fillStyle = '#f4f1ea'; c.fillRect(0, 0, W, H); }
+  for (let i = 0; i < 9; i++) {
+    const q = i % 3, r = Math.floor(i / 3), b: Box = { x: (q * W) / 3 + (q ? line / 2 : 0), y: (r * H) / 3 + (r ? line / 2 : 0), w: W / 3 - (q === 1 ? line : line / 2), h: H / 3 - (r === 1 ? line : line / 2) };
+    // Three windows change on each beat, and never the same three twice.
+    const turn = Math.floor((now + ((i * 2) % 3)) / 3), o = other(p, i + r + 1 + turn * 3), born = cl((t - ((i * 4) % 9) * 0.05) / 0.12); if (born <= 0) continue;
+    c.save(); c.beginPath(); c.rect(b.x, b.y, b.w, b.h); c.clip(); if (e < 1) { c.globalAlpha = born; put(c, o.pic, b, o.near + 0.06 * ((t % (beat * 3)) / (beat * 3)), o.fx); } if (e > 0) { c.globalAlpha = e; put(c, p, { x: 0, y: 0, w: W, h: H }, 1.06 - 0.04 * cl((t - join) / Math.max(0.1, total - join))); } c.restore();
+  }
+}
+function strips(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const n = W > H ? 6 : 4, gap = Math.min(W, H) * 0.006, w = (W - gap * (n - 1)) / n, each = Math.min(0.26, (total * 0.5) / n); c.fillStyle = '#08090b'; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < n; i++) { const e = 1 - (1 - cl((t - i * each) / 0.38)) ** 4; if (e <= 0) continue; const o = other(p, i), b: Box = { x: i * (w + gap), y: (i % 2 ? 1 : -1) * H * (1 - e), w, h: H }; c.save(); c.beginPath(); c.rect(b.x, b.y, b.w, b.h); c.clip(); put(c, o.pic, b, o.near + 0.1 * (t / total), o.fx); c.restore(); }
+  const g = c.createLinearGradient(0, 0, 0, H); for (const [at, a] of [[0, 0.1], [0.35, 0.12], [0.5, 0.42], [0.65, 0.12], [1, 0.25]] as const) g.addColorStop(at, `rgba(0,0,0,${a})`); wash(c, W, H, 'source-over', g);
+}
+function wedges(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const all: Box = { x: 0, y: 0, w: W, h: H }, open = Math.min(1.5, total * 0.6), lean = H * 0.16, n = 4, part = (H + lean * 2) / n, done = ease((t - open) / 0.4); put(c, p, all, 1.12 - 0.08 * (t / total)); if (done >= 1) return;
+  for (let i = 0; i < n; i++) {
+    const e = 1 - (1 - cl((t - i * 0.09) / 0.36)) ** 4, side = i % 2 ? 1 : -1, off = side * W * 1.1 * (1 - e + done), y0 = -lean + i * part, o = other(p, i + 1); if (Math.abs(off) >= W * 1.09) continue;
+    // Each panel leans the same way, and its picture drifts against it.
+    c.save(); c.beginPath(); c.moveTo(off, y0 + lean); c.lineTo(W + off, y0 - lean); c.lineTo(W + off, y0 + part - lean); c.lineTo(off, y0 + part + lean); c.closePath(); c.clip(); const b: Box = { x: off - W * 0.06, y: y0 - lean, w: W * 1.12, h: part + lean * 2 }; put(c, o.pic, b, o.near + 0.12 * (t / total), cl(o.fx + side * 0.12 * (t / total)));
+    c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = Math.min(W, H) * 0.012; c.stroke(); c.restore();
+  }
+}
+function washes(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  // Half a second for each color. That is slow enough for people who are sensitive to flashing.
+  const colors = ['#ff4f9a', '#ff8a1f', '#a8743f'] as const, own = Math.min(1.8, total * 0.62), step = own / 3, i = Math.floor(t / step), all: Box = { x: 0, y: 0, w: W, h: H }; put(c, p, all, t < own ? [1.02, 1.22, 1.1][i % 3]! : 1.12 - 0.06 * ((t - own) / Math.max(0.1, total - own))); if (t >= own) return;
+  wash(c, W, H, 'saturation', '#808080'); wash(c, W, H, 'multiply', colors[i % 3]!); wash(c, W, H, 'screen', '#2a0a24', 0.7); const y = H * (p.face ?? 0.38); wash(c, W, H, 'soft-light', shade(c, W / 2, y, 0, Math.max(W, H) * 0.5, [0, 'rgba(255,255,255,.95)'], [1, 'rgba(255,255,255,0)']));
+}
+function dive(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const n = p.n ?? 0, all = [p, ...(p.before ?? [])], moves = all.length > 1 && !p.still, move = Math.min(0.6, total * 0.5), e = moves ? cl((t - (total - move)) / move) ** 3 : 0, z0 = 1 / PRINT, near = z0 ** e, spot = spotAt(n), fx = (W / 2 - spot.x * W * z0) / (1 - z0), fy = (H / 2 - spot.y * H * z0) / (1 - z0);
+  const page = (i: number) => { const pic = all[i]!; put(c, pic, { x: 0, y: 0, w: W, h: H }); const inner = all[i + 1]; if (!inner) return; const s = spotAt(n + i), w = W * PRINT, h = H * PRINT, edge = W * 0.012, k = i ? 1 : 1 - (1 - cl((t - 0.15) / 0.3)) ** 3; if (k <= 0) return;
+    c.save(); c.translate(s.x * W, s.y * H); c.rotate(s.turn); c.scale(1.25 - 0.25 * k, 1.25 - 0.25 * k); c.globalAlpha *= k; c.save(); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = W * 0.03 * near; c.shadowOffsetY = W * 0.01 * near; c.fillStyle = '#fff'; c.fillRect(-w / 2 - edge, -h / 2 - edge, w + edge * 2, h + edge * 2); c.restore();
+    c.beginPath(); c.rect(-w / 2, -h / 2, w, h); c.clip(); c.translate(-w / 2, -h / 2); c.scale(PRINT, PRINT); page(i + 1); c.restore(); };
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.translate(W / 2, H / 2); c.rotate(-spot.turn * e); c.translate(-W / 2, -H / 2); c.translate(fx, fy); c.scale(near, near); c.translate(-fx, -fy); page(0);
+}
+function year(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const u = Math.min(W, H) / 1080, flat = W > H; put(c, p, { x: 0, y: 0, w: W, h: H }, 1.02 + 0.06 * (t / total)); wash(c, W, H, 'source-over', 'rgba(6,7,10,.34)');
+  const roll = Math.min(total * 0.62, 2.2), spots = flat ? [[0.14, 0.24], [0.86, 0.26], [0.14, 0.76], [0.86, 0.76], [0.36, 0.17], [0.64, 0.83]] : [[0.24, 0.2], [0.75, 0.25], [0.22, 0.75], [0.77, 0.72], [0.5, 0.13], [0.5, 0.84]], count = Math.min(6, Math.max(4, p.before?.length ?? 0)), step = (roll - 0.25) / count;
+  for (let i = 0; i < count; i++) {
+    const at = 0.15 + i * step, k = cl((t - at) / 0.2); if (k <= 0) continue; const pop = 1 + 0.16 * Math.sin(Math.PI * k) * (1 - k * 0.4), o = other(p, p.before?.length ? i + 1 : i), [sx, sy] = spots[i]!, w = 300 * u, h = 380 * u, b: Box = { x: -w / 2, y: -h / 2, w, h, r: 16 * u };
+    c.save(); c.translate(sx! * W, sy! * H - (t - at) * 9 * u); c.rotate((i % 2 ? 1 : -1) * (0.03 + (i % 3) * 0.02)); c.scale(k * pop, k * pop); c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 40 * u; c.shadowOffsetY = 16 * u; fill(c, b, '#fff'); c.restore(); inside(c, b, () => put(c, o.pic, b, o.near, o.fx)); round(c, b); c.strokeStyle = '#fff'; c.lineWidth = 9 * u; c.stroke(); c.restore();
+  }
+  const y = p.year; if (!y) return; const px = Math.min(400 * u, (W * 0.8) / (y.to.length * 0.52)), mid = H * 0.5; c.font = `400 ${px}px Anton,Impact,sans-serif`; c.textBaseline = 'middle'; c.textAlign = 'center'; const each = Math.max(...[...'0123456789'].map((d) => c.measureText(d).width)) * 1.02, x0 = W / 2 - (each * (y.to.length - 1)) / 2, e = ease((t - roll) / 0.5);
+  c.save(); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 50 * u; c.fillStyle = '#fff';
+  // Only the digits that differ roll, as on an old counter.
+  [...y.to].forEach((d, i) => { const was = y.from[i] ?? '', x = x0 + i * each; c.save(); c.beginPath(); c.rect(x - each, mid - px * 0.56, each * 2, px * 1.12); if (was !== d) c.clip(); if (was === d) c.fillText(d, x, mid); else { if (e < 1) c.fillText(was, x, mid - e * px * 1.15); if (e > 0) c.fillText(d, x, mid + (1 - e) * px * 1.15); } c.restore(); }); c.restore();
+  if (y.under) { const a = cl((t - roll - 0.3) / 0.3); c.globalAlpha = a; c.fillStyle = '#fff'; let s = 46 * u; c.font = `600 ${s}px Inter,sans-serif`; const w = c.measureText(y.under.toUpperCase()).width * 1.02; if (w > W * 0.82) { s *= (W * 0.82) / w; c.font = `600 ${s}px Inter,sans-serif`; } c.save(); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 24 * u; c.fillText(y.under.toUpperCase(), W / 2, mid + px * 0.72); c.restore(); c.globalAlpha = 1; }
+}
+function signal(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const u = Math.min(W, H) / 1080, n = p.n || 1, of = Math.max(n, p.of ?? 1), left = (k: number) => (of === 1 ? 4 - Math.min(4, Math.floor((t / total) * 5)) : Math.round(4 * (1 - (k - 1) / (of - 1)))), was = n === 1 ? 4 : left(n - 1), now = left(n), bars = t < 0.45 && of > 1 ? was : now; put(c, p, { x: 0, y: 0, w: W, h: H }, 1.02 + 0.06 * (t / total));
+  const g = c.createLinearGradient(0, 0, 0, H); for (const [at, a] of [[0, 0.35], [0.3, 0.15], [0.5, 0.35], [0.7, 0.3], [1, 0.45]] as const) g.addColorStop(at, `rgba(0,0,0,${a})`); wash(c, W, H, 'source-over', g);
+  const bw = 34 * u, gap = 15 * u, x0 = W / 2 - (bw * 4 + gap * 3) / 2, base = H * 0.47; for (let i = 0; i < 4; i++) { const h = (44 + i * 34) * u, on = i < bars; fill(c, { x: x0 + i * (bw + gap), y: base - h, w: bw, h, r: 8 * u }, on ? '#fff' : 'rgba(255,255,255,.28)'); }
+  if (!bars) { const k = ease((t - 0.45) / 0.25); c.strokeStyle = '#fff'; c.lineWidth = 12 * u; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0 - 14 * u, base - 156 * u); c.lineTo(x0 - 14 * u + (bw * 4 + gap * 3 + 28 * u) * k, base - 156 * u + 166 * u * k); c.stroke(); }
+}
+function cutout(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const all: Box = { x: 0, y: 0, w: W, h: H }, flat = Math.min(1.5, total * 0.55), e = ease((t - flat) / 0.55), near = 1.04 + 0.08 * (t / total); put(c, p, all, near); if (e >= 1) return;
+  // Gray, then so much contrast that only two tones are left, then a color for each of them.
+  c.save(); c.globalAlpha = 1; const paint = () => { put(c, p, all, near); wash(c, W, H, 'saturation', '#808080'); wash(c, W, H, 'color-burn', '#a4a4a4'); wash(c, W, H, 'color-dodge', '#c4c4c4'); wash(c, W, H, 'color-burn', '#8c8c8c'); wash(c, W, H, 'color-dodge', '#bcbcbc'); wash(c, W, H, 'multiply', '#f2e6cf'); wash(c, W, H, 'lighten', '#6d1016'); };
+  // The paper opens from the middle, along two crossing lines.
+  c.beginPath(); c.rect(0, 0, W, H); if (e > 0) { const r = Math.hypot(W, H) * 0.62 * e, x = W / 2, y = H * 0.42; c.moveTo(x, y - r); c.lineTo(x - r * 0.8, y); c.lineTo(x, y + r); c.lineTo(x + r * 0.8, y); c.closePath(); } c.clip('evenodd'); paint(); c.restore();
+}
+function trail(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  put(c, p, { x: 0, y: 0, w: W, h: H }, 1.03 + 0.05 * (t / total)); wash(c, W, H, 'source-over', 'rgba(4,6,16,.22)'); const u = Math.min(W, H) / 1080, head = ease(t / Math.min(1.7, total * 0.7)), tail = ease((t - Math.min(1.5, total * 0.55)) / Math.max(0.5, total * 0.4)), N = 90;
+  const at = (k: number) => ({ x: W * (-0.1 + 1.2 * k) + W * 0.17 * Math.sin(k * TAU * 1.5), y: H * (0.62 - 0.34 * k) + H * 0.15 * Math.cos(k * TAU * 1.5 + 0.5) }); if (head <= 0 || tail >= 1) return; c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = c.lineJoin = 'round';
+  const path = () => { c.beginPath(); for (let i = 0; i <= N; i++) { const q = at(tail + (head - tail) * (i / N)); if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); } }; for (const [w, a] of [[64, 0.07], [38, 0.12], [20, 0.25]] as const) { path(); c.lineWidth = w * u; c.strokeStyle = `rgba(255,150,60,${a})`; c.stroke(); } path(); c.lineWidth = 8 * u; c.strokeStyle = '#fff3d6'; c.stroke();
+  if (head < 1) { const q = at(head); c.fillStyle = shade(c, q.x, q.y, 0, 90 * u, [0, 'rgba(255,240,200,.95)'], [0.25, 'rgba(255,180,90,.5)'], [1, 'rgba(255,140,40,0)']); c.fillRect(q.x - 90 * u, q.y - 90 * u, 180 * u, 180 * u); } c.restore();
+}
+const DRAW: Partial<Record<TrickId, (c: C, p: Pic, W: number, H: number, t: number, total: number) => void>> = { fisheye, mirror, swing, flash, glitch, echo, pull, screens, posts, sketch, grow, count, wall, app, nine, strips, wedges, washes, dive, year, signal, cutout, trail };
 /** Draws one moment of a trick over the whole canvas. */
 export function drawTrick(c: C, id: TrickId, p: Pic, W: number, H: number, t: number, total: number) { if (p.w && p.h) { c.save(); c.imageSmoothingQuality = 'high'; DRAW[id]?.(c, p, W, H, Math.min(t, total), total); c.restore(); } }
 
+/** Lettering that is drawn on the canvas. A page only loads a font once something asks for it. */
+export const TYPE = ['400 40px Anton', '800 40px Inter', '600 40px Inter'];
 /** Tricks inside a page. They read the clip or photo that lies under their canvas. `data-full` on the page asks for every pixel. */
 export function poseTricks(root: ParentNode, t: number, total: number) {
   root.querySelectorAll<HTMLCanvasElement>('canvas.trick').forEach((k) => {
     const prints = [...k.parentElement!.querySelectorAll<Media>('.print')], seen = (m?: Media | null, face = 0.38): Pic | null => { const w = m?.videoWidth || m?.naturalWidth || 0, h = m?.videoHeight || m?.naturalHeight || 0; return !m || !w || !h || ('readyState' in m && m.readyState < 2) ? null : { el: m, w, h, face }; };
-    const faces = (k.dataset.face ?? '').split(',').map(Number), pic = prints.length && k.dataset.trick !== 'wall' ? seen(prints[0], faces[0]) : seen(k.parentElement!.querySelector<Media>('img:not([data-soft],.print),video:not([data-soft])'), faces[0]); if (!pic) return; if (k.dataset.trick === 'wall') pic.before = prints.map((m, i) => seen(m, faces[i + 1])).filter((x): x is Pic => !!x); else if (k.dataset.trick === 'count') { pic.n = Number(k.dataset.n); pic.of = Number(k.dataset.of); } else if (prints.length) Object.assign(pic, { n: Number(k.dataset.n), still: k.dataset.still === 'true', before: prints.slice(1).map((m, i) => seen(m, faces[i + 1])).filter(Boolean) });
+    const faces = (k.dataset.face ?? '').split(',').map(Number), id = k.dataset.trick as TrickId, pic = prints.length && !crowd(id) ? seen(prints[0], faces[0]) : seen(k.parentElement!.querySelector<Media>('img:not([data-soft],.print),video:not([data-soft])'), faces[0]); if (!pic) return; if (k.dataset.year) pic.year = JSON.parse(k.dataset.year) as Pic['year']; if (crowd(id)) pic.before = prints.map((m, i) => seen(m, faces[i + 1])).filter((x): x is Pic => !!x); else if (k.dataset.of) { pic.n = Number(k.dataset.n); pic.of = Number(k.dataset.of); } else if (prints.length) Object.assign(pic, { n: Number(k.dataset.n), still: k.dataset.still === 'true', before: prints.slice(1).map((m, i) => seen(m, faces[i + 1])).filter(Boolean) });
     const big = document.documentElement.dataset.full ? devicePixelRatio : 0.5, W = Math.round(k.offsetWidth * big), H = Math.round(k.offsetHeight * big); if (!W || !H) return; if (k.width !== W || k.height !== H) { k.width = W; k.height = H; }
+    if ((id === 'count' || k.dataset.year) && !k.dataset.type && !TYPE.every((x) => document.fonts.check(x, '0'))) { k.dataset.type = 'asked'; void Promise.all(TYPE.map((x) => document.fonts.load(x, '0'))).then(() => { if (k.isConnected) poseTricks(root, t, total); }).catch(() => {}); }
     drawTrick(k.getContext('2d')!, k.dataset.trick as TrickId, pic, W, H, t, total);
   });
 }
