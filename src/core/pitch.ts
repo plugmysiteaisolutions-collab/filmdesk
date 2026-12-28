@@ -86,7 +86,9 @@ export function rowsOfPitch(ad: Pick<PitchAd, 'id' | 'lines'>, base: string): Ro
   const own = adOf(base).shots.map((s) => s.file).filter(Boolean), files = [...new Set([...ANGLES[ad.id].open.map((f) => `${f}.mp4`), ...own, 'signal.mp4', 'team.mp4', 'home.mp4', 'cheer.mp4', 'tap.mp4'])], trick = ANGLES[ad.id].trick;
   return ad.lines.map((text, pos) => { const shot = LIBRARY.find((s) => s.file === files[pos])!, said: Line = { text, small: '', ...(trick && !pos ? { trick } : {}) }; return { key: `p${pos}-${shot.id}`, shot, seconds: Math.min(4, Math.max(2.5, Math.ceil((0.6 + text.split(/\s+/).length / 3.2) * 2) / 2)), line: said, say: lineSaid(said), pos }; });
 }
-export const baseFor = (b: Pick<Brand, 'name' | 'what' | 'industry'>) => { const id = presetFor(b).id; return ADS.find((a) => a.look?.niche === id)?.id ?? 'for-software'; };
+/** Trades without filmed clips of their own use the closest ones. */
+const NEAR: Record<string, string> = { dental: 'for-clinic', beauty: 'for-clinic', fitness: 'for-clinic', construction: 'for-trades', cleaning: 'for-trades', auto: 'for-trades', retail: 'for-shop', accounting: 'for-advice', professional: 'for-advice', education: 'for-coach' };
+export const baseFor = (b: Pick<Brand, 'name' | 'what' | 'industry'>) => { const id = presetFor(b).id; return ADS.find((a) => a.look?.niche === id)?.id ?? NEAR[id] ?? 'for-software'; };
 /** The video of one ad, before its clips are stored. */
 export function pitchFilm(ad: PitchAd, brand: Brand, clips: Record<string, string>): Film {
   const base = baseFor(brand), rows = rowsOfPitch(ad, base), a = ANGLES[ad.id];

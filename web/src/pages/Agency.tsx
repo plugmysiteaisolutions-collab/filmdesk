@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { format } from '../../../src/core/formats.ts';
 import { inkOn } from '../../../src/core/landing.ts';
 import { pack, unpack } from '../../../src/core/pack.ts';
-import { ANGLES, type Pitch, pitchFilm } from '../../../src/core/pitch.ts';
+import { ANGLES, baseFor, type Pitch, pitchFilm } from '../../../src/core/pitch.ts';
 import { answerMail, Answer, Asked, type Review } from '../../../src/core/review.ts';
 import { Brand as Business, Film as FilmShape } from '../../../src/core/schema.ts';
 import { styled } from '../../../src/core/styles.ts';
@@ -32,7 +32,7 @@ export function AgencyPage() {
   const form = <form className="flow" onSubmit={(e) => { e.preventDefault(); void add(); }}><Field label="Client's business name"><input required maxLength={80} value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} /></Field><div className="grid"><Field label="Their website" hint="Optional"><input maxLength={300} placeholder="theirbusiness.com" value={f.website} onChange={(e) => set({ ...f, website: e.target.value })} /></Field><Field label="Their email" hint="Optional. For sending work to approve."><input type="email" maxLength={120} value={f.email} onChange={(e) => set({ ...f, email: e.target.value })} /></Field></div><Problem>{act.error}</Problem><Button type="submit" kind="main" busy={act.busy === 'add'}>Add this client</Button></form>;
   return <Page title={data.clients.length ? 'Your *clients*' : 'A studio for *every client*'} lead="Each client gets their own logo, colors, films and campaigns, kept apart. Send work for approval, and hand over a report with your name on it." action={data.clients.length ? <Button kind="main" onClick={() => setAdding(true)}>Add a client</Button> : undefined}>
     {data.clients.length ? <ul className="clientcards">{data.clients.map((c) => <li key={c.id}><a href={`#clients/${c.id}`}><Badge c={c} /><b>{c.name}</b></a><p>{c.films} {c.films === 1 ? 'film' : 'films'}, {c.campaigns} {c.campaigns === 1 ? 'campaign' : 'campaigns'}</p>{c.change ? <span className="tag fix">{c.change} to change</span> : c.waiting ? <span className="tag">{c.waiting} waiting for an answer</span> : null}<Button onClick={() => openStudio(c.id)}>{c.id === clientHere ? 'Go to their studio' : 'Open their studio'}</Button></li>)}</ul> : <First name={f.name}>{form}</First>}
-    <EveryClient clients={data.clients} typed={f.name} />
+    <EveryClient clients={data.clients} />
     <Yours key={data.agency.email + data.agency.name} data={data} done={load} />
     {adding && <Dialog title="Add a client" onClose={() => setAdding(false)}>{form}</Dialog>}
   </Page>;
@@ -42,12 +42,12 @@ function First({ name, children }: { name: string; children: React.ReactNode }) 
   const brand = useMemo(() => Business.parse({ name: name.trim() || 'Your client' }), [name]);
   return <section className="firstclient"><div>{children}</div><ol><li><b>Their studio</b><span>Everything you make opens with {name.trim() || 'their name'} and their colors.</span></li><li><b>Their approval</b><span>They open one link, watch, and press approve or say what to change. No account.</span></li><li><b>Their report</b><span>What was made, what was approved and what the ads brought, under your name.</span></li></ol><div className="phone"><RealAd brand={brand} ad="for-shop" script="ready" style="captions-bold" /></div></section>;
 }
-const SHOW = [['for-shop', 'Online shop'], ['for-trades', 'Home repair'], ['for-clinic', 'Clinic'], ['for-software', 'Software']] as const;
-/** The same ad with each client's name in it, side by side. */
-function EveryClient({ clients, typed }: { clients: Row[]; typed: string }) {
-  const [ad, setAd] = useState<string>(SHOW[0][0]), names = clients.length ? clients.slice(0, 4) : [typed.trim() || 'Your client', 'Another client', 'And one more'].map((name, i) => ({ id: String(i), name, colors: Business.parse({ name }).colors }));
-  return <section><div className="sechead"><h2>One ad, every client</h2><div className="chips" role="group" aria-label="Which ad">{SHOW.map(([id, n]) => <button key={id} type="button" className={`btn ${ad === id ? 'main' : 'plain'}`} aria-pressed={ad === id} onClick={() => setAd(id)}>{n}</button>)}</div></div>
-    <ul className="everyone">{names.map((c) => <li key={c.id}><RealAd brand={Business.parse({ name: c.name, colors: c.colors })} ad={ad} script="ready" style="captions-bold" /><b>{c.name}</b>{clients.length > 0 && <Button onClick={() => openStudio(c.id, 'films/real', { ad })}>Make it for them</Button>}</li>)}</ul></section>;
+const SHOW = [['A café', 'for-food', '#f2b84b'], ['A plumber', 'for-trades', '#4aa3ff'], ['A clinic', 'for-clinic', '#5fd6a8'], ['A travel company', 'for-travel', '#ff6b57']] as const;
+/** An ad that fits each client, in their colors, ready to be made in their studio. */
+function EveryClient({ clients }: { clients: Row[] }) {
+  const list = clients.length ? clients.slice(0, 8).map((c) => ({ ...c, ad: baseFor(Business.parse({ name: c.name })) })) : SHOW.map(([name, ad, accent]) => ({ id: name, name, ad, colors: { ...Business.parse({ name }).colors, accent } }));
+  return <section><h2>{clients.length ? 'An ad ready for each of them' : 'Every client starts with an ad that fits'}</h2>
+    <ul className="everyone">{list.map((c) => <li key={c.id}><RealAd brand={Business.parse({ name: c.name, colors: c.colors })} ad={c.ad} script="ready" style="captions-bold" /><b>{c.name}</b>{clients.length > 0 && <Button onClick={() => openStudio(c.id, 'films/real', { ad: c.ad })}>Make it for them</Button>}</li>)}</ul></section>;
 }
 function Yours({ data, done }: { data: Overview; done: () => Promise<void> }) {
   const [a, set] = useState({ name: data.agency.name, email: data.agency.email || access().email }), [ok, setOk] = useState(false), act = useAction();
