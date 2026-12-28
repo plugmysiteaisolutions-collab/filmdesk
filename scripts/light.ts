@@ -17,7 +17,7 @@ for (const s of SETS) for (const f of readdirSync(join(web, s.from)).filter((x) 
 }
 for (const f of readdirSync(join(web, 'films')).filter((x) => x.endsWith('.jpg') && !x.startsWith('._'))) jobs.push(() => still(join(web, 'films', f), join(web, 'films/light', f.replace(/jpg$/, 'webp')), 540));
 // The row that glides across the front page: eight seconds of each film, beginning at its still.
-for (const id of ROW) { const name = id.slice(id.indexOf('-') + 1), from = join(web, 'films', id.startsWith('design-') ? 'design' : 'niche', `${name}.mp4`), to = join(web, 'films/light/row', `${id}.mp4`); mkdirSync(dirname(to), { recursive: true });
+for (const id of ROW) { const name = id.slice(id.indexOf('-') + 1), from = join(web, 'films', id.startsWith('design-') ? 'design' : id.startsWith('way-') ? 'way' : 'niche', `${name}.mp4`), to = join(web, 'films/light/row', `${id}.mp4`); mkdirSync(dirname(to), { recursive: true });
   jobs.push(async () => { if (old(from, to)) await run(['-ss', String(momentOf(name)), '-t', '8', '-i', from, '-an', '-map_metadata', '-1', '-vf', 'fps=24,scale=360:-2', '-c:v', 'libx264', '-preset', 'slow', '-crf', '29', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', to]); }); }
 await Promise.all([0, 1, 2].map(async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await j(); }));
 console.log('Light copies are ready.');

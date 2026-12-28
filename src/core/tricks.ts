@@ -37,7 +37,17 @@ export const TRICKS = [
   { id: 'news', name: 'News bar', use: 'A headline bar slides in under a picture that jumps closer. The small text is its label.' },
   { id: 'tunnel', name: 'Photo tunnel', use: 'Your pictures fly past the camera from the middle, until this one fills the frame.' },
   { id: 'plain', name: 'Plain cards first', use: 'A few plain cards say your words one by one, then the picture opens. Put a comma where a new card starts.' },
+  { id: 'album', name: 'All on one page', use: 'Each picture of your film fills the screen, then shrinks into its place on one white page.' },
+  { id: 'crossed', name: 'Crossed out', use: 'A red pen goes through your words. Put the ones that stay between stars. The small text is the title.' },
+  { id: 'versus', name: 'Plan and reality', use: 'The picture before this one on top, this one below. Write both names with a comma between them.' },
+  { id: 'texts', name: 'Text messages', use: 'A chat over your picture. Each sentence is one message, and the two people take turns.' },
+  { id: 'reveal', name: 'Too close, then all of it', use: 'It starts far too close and jumps back to the whole picture. The first sentence is said up close.' },
+  { id: 'scrap', name: 'Scrapbook', use: 'Pages with your pictures taped in turn over one by one, and stop at this one.' },
+  { id: 'mic', name: 'Talk show clip', use: 'Your clip in a frame with moving sound bars and the words a few at a time. The small text is the title.' },
+  { id: 'then', name: 'Then and now', use: 'The picture before this one melts into it. Write two years, or two words, with a comma between them.' },
 ] as const;
+/** The formats people share most right now, newest first. Checked on 28 December 2026. */
+export const NEW = ['album', 'versus', 'crossed', 'texts', 'scrap', 'then', 'reveal', 'mic'] as const;
 export type TrickId = (typeof TRICKS)[number]['id'];
 export const trickNamed = (id: string) => TRICKS.find((t) => t.id === id);
 export const trickItem = (id: TrickId) => `${TRICK}${id}`;
@@ -47,7 +57,7 @@ export const withTrick = (items: string[], id: TrickId | null) => [...items.filt
 /** These lie still, also when they come from a clip, so that each picture fits the print it turns into. */
 export const lies = (t: TrickId | null): t is 'pull' | 'dive' => t === 'pull' || t === 'dive';
 /** These show other pictures of the film beside their own. */
-export const crowd = (t: TrickId | null) => t === 'wall' || t === 'nine' || t === 'strips' || t === 'wedges' || t === 'year' || t === 'tunnel';
+export const crowd = (t: TrickId | null) => t === 'wall' || t === 'nine' || t === 'strips' || t === 'wedges' || t === 'year' || t === 'tunnel' || t === 'album' || t === 'scrap' || t === 'versus' || t === 'then';
 export const isTrick = (x: string) => x.startsWith(TRICK);
 /** The trick a scene really shows. A layout with its own picture window, or a moment laid over the clip, wins. */
 export const trickOn = (s: { visual: string; items: string[] }): TrickId | null => (s.visual === 'footage' && !layOf(s.items) && !insertOf(s.items) ? trickOf(s.items) : null);
@@ -115,7 +125,7 @@ export function yearOf(s: Pick<Listed, 'headline' | 'sub'>): { from: string; to:
 }
 export type Said = { words: { text: string; big: boolean }[]; small: string; accent: string };
 /** Effects that set the words themselves, as part of the picture. */
-export const writes = (t: TrickId | null) => t === 'block' || t === 'split' || t === 'news' || t === 'plain';
+export const writes = (t: TrickId | null) => t === 'block' || t === 'split' || t === 'news' || t === 'plain' || NEW.includes(t as (typeof NEW)[number]);
 /** The words one by one. Those between stars are the big ones. */
 export function saidOf(s: Pick<Listed, 'headline' | 'sub'>, accent: string): Said | null {
   let big = false; const words = s.headline.split(/(\*)/).flatMap((x) => { if (x === '*') { big = !big; return []; } return x.split(/\s+/).filter(Boolean).map((text) => ({ text, big })); }); return words.length ? { words: words.slice(0, 24), small: (s.sub ?? '').replaceAll('*', '').trim(), accent } : null;
@@ -125,4 +135,9 @@ export function cardsOf(words: Said['words'], most = 5): string[] {
   const out: string[][] = [[]], marked = words.slice(0, -1).some((x) => /[,.;:!?]$/.test(x.text)), size = Math.max(2, Math.ceil(words.length / most));
   for (const [i, x] of words.entries()) { out.at(-1)!.push(x.text); if (i < words.length - 1 && (marked ? /[,.;:!?]$/.test(x.text) && out.length < most : out.at(-1)!.length >= size)) out.push([]); }
   return out.map((x) => x.join(' ').replace(/[,;]$/, ''));
+}
+/** The words shared out over messages, labels or years: one for each sentence, or for each comma when there is only one sentence. */
+export function turnsOf(words: Said['words'], most = 5): string[] {
+  const cut = (end: RegExp) => { const out: string[][] = [[]]; words.forEach((x, i) => { out.at(-1)!.push(x.text); if (end.test(x.text) && i < words.length - 1 && out.length < most) out.push([]); }); return out.map((x) => x.join(' ').replace(/[,;.]$/, '')).filter(Boolean); };
+  const said = cut(/[.!?]$/); return said.length > 1 ? said : cut(/[,;]$/);
 }
