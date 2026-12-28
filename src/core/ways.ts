@@ -59,7 +59,7 @@ export const WAYS: Ad[] = [
     ['sunrise', 'Morning', 1.7, 'Open *early*'], ['stove', 'On the stove', 1.7, 'Cook *slowly*'], ['garden', 'A garden', 1.7, 'Grow *your own*'], ['book', 'A book', 1.7, 'Read *anything*'], ['hammock', 'A nap', 1.7, 'Do *nothing*'], ['dinner', 'Dinner', 3.2, 'Five habits of *happy people*', '', 'wall'],
   ], 'warm'),
   way('wall', 'Frames', 'A few quick shots, then all of them at once on a curved wall. For a collection, a year or a team.', { style: 'captions-bold', accent: '#ffd23f' }, 5, [
-    ['solo', 'One person, one desk', 1, 'One idea', '', null], ['board', 'Drawing the plan', 1, 'One plan', '', null], ['latenight', 'Working late', 1, 'One late night', '', null], ['team', 'The team', 1, 'One team', '', null], ['signal', 'Good news', 1, 'One good day', '', null], ['cheer', 'A real laugh', 3.6, '*One year*'],
+    ['solo', 'One person, one desk', 1.3, 'One idea', '', null], ['board', 'Drawing the plan', 1.3, 'One plan', '', null], ['latenight', 'Working late', 1.6, 'One late night', '', null], ['team', 'The team', 1.3, 'One team', '', null], ['signal', 'Good news', 1.6, 'One good day', '', null], ['cheer', 'A real laugh', 3.6, '*One year*'],
   ]),
   way('app', 'Frames', 'Your clip inside an editing program, with a timeline that fills up. For anyone who makes things on a screen.', clean, 0, [
     ['garden', 'A garden', 3, 'Your clip goes *in*'], ['home', 'At home', 2.8, 'A *finished ad* comes out'],
