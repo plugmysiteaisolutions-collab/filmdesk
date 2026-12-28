@@ -62,6 +62,9 @@ export function soundtrack(style: string, scenes: Scene[], talk: Talk[], music: 
   const made = new AudioBuffer({ length: m.left.length, numberOfChannels: 2, sampleRate: m.rate }); made.copyToChannel(new Float32Array(m.left), 0); made.copyToChannel(new Float32Array(m.right), 1); return made;
 }
 
+/** The most a finished 4K file may weigh, in bytes. It is put together in memory, and a browser gives a page about two gigabytes. */
+const ROOM = 1_200_000_000;
+
 /** Paints a soft, darker copy of a picture over the whole frame. Shrinking it a lot and growing it again is quick, and works in browsers without canvas filters. */
 function softener(W: number, H: number) {
   const make = (w: number) => { const x = document.createElement('canvas'); x.width = w; x.height = Math.max(2, Math.round((w * H) / W)); const c = x.getContext('2d')!; c.imageSmoothingQuality = 'high'; return { x, c }; }, steps = [make(24), make(96), make(384)];
@@ -80,14 +83,14 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
   try {
     report(0, total, 'Getting your pictures ready');
     for (const id of new Set([brand.logo, ...scenes.flatMap((s) => [...s.assets, s.photo ?? ''])].filter(Boolean))) {
-      const a = job.asset(id), sharp = job.quality === '4k' ? 2800 : 1400; if (!a.type.startsWith('video/')) { pictures.set(id, await inline(a.blob, sharp)); continue; }
+      const a = job.asset(id), sharp = job.quality === '4k' ? 3840 : 1400; if (!a.type.startsWith('video/')) { pictures.set(id, await inline(a.blob, sharp)); continue; }
       const v = await film(a.blob), shot = await new CanvasSink(v.track, { width: sharp }).getCanvas(Math.min(0.5, v.length / 2)); if (shot) pictures.set(id, await inline(await new Promise<Blob>((ok) => (shot.canvas as HTMLCanvasElement).toBlob((b) => ok(b!), 'image/jpeg', 0.9)), sharp)); v.input.dispose();
     }
     let picture: CanvasSource | null = null;
     const clips = !still && job.sound ? await clipSounds(scenes, async (id) => { const a = job.asset(id); return a.type.startsWith('video/') ? a.blob.slice(0, a.blob.size, a.type) : null; }, stop) : [];
     if (!still) {
       const video = await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1', 'vp8'], { width: W, height: H }); if (!video) throw new Error(job.quality === '4k' ? 'This browser cannot make a 4K video. Choose a smaller size.' : 'This browser cannot make videos. Use a recent Chrome, Edge or Safari.');
-      out = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() }); picture = new CanvasSource(canvas, { codec: video, bitrate: QUALITY_HIGH, keyFrameInterval: 2 }); out.addVideoTrack(picture, { frameRate: FPS });
+      out = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() }); picture = new CanvasSource(canvas, { codec: video, bitrate: job.quality === '4k' ? Math.min(45_000_000, (ROOM * 8 * FPS) / total) : QUALITY_HIGH, keyFrameInterval: 2 }); out.addVideoTrack(picture, { frameRate: FPS });
       const audio = job.music || speaking || clips.length ? await getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: 48_000 }) : null, sound = audio && new AudioBufferSource({ codec: audio, bitrate: 192_000 }); if (sound) out.addAudioTrack(sound);
       // Has to be set before the file is started.
       if (speaking && madeIn(job.film, job.voice)) out.setMetadataTags({ comment: AI_VOICE });
@@ -120,7 +123,7 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
       const stage = clip && !screen ? stageOf(s, f) : null, spot = stage?.paper ? { x: stage.picture.x * k, y: stage.picture.y * k, w: even(stage.picture.w * k), h: even(stage.picture.h * k) } : { x: 0, y: 0, w: W, h: H }, near = layOf(s.items)?.zoom ?? 1;
       // A tall clip in a shorter window is cropped around the face.
       const long = clip && stage?.paper ? (spot.w * clip.track.displayHeight) / clip.track.displayWidth : 0, tall = long > spot.h + 1, down = tall ? cropOf(s.items, stage!.picture, clip!.track.displayHeight / clip!.track.displayWidth) : 0;
-      const shots = clip && new CanvasSink(clip.track, over ? { width: Math.min(clip.track.displayWidth, job.quality === '4k' ? 2560 : 1440), poolSize: 2 } : s.visual === 'demo' ? { width: job.quality === '4k' ? 2560 : 1280, poolSize: 2 } : tall ? { width: spot.w, poolSize: 2 } : { width: at ? even(at.width) : spot.w, height: spot.h, fit: 'cover', poolSize: 2 }).canvasesAtTimestamps(Array.from({ length: n }, (_, q) => ((s.from ?? 0) + (q / FPS) * (s.speed ?? 1)) % clip.length));
+      const shots = clip && new CanvasSink(clip.track, over ? { width: Math.min(clip.track.displayWidth, job.quality === '4k' ? 3840 : 1440), poolSize: 2 } : s.visual === 'demo' ? { width: job.quality === '4k' ? 2560 : 1280, poolSize: 2 } : tall ? { width: spot.w, poolSize: 2 } : { width: at ? even(at.width) : spot.w, height: spot.h, fit: 'cover', poolSize: 2 }).canvasesAtTimestamps(Array.from({ length: n }, (_, q) => ((s.from ?? 0) + (q / FPS) * (s.speed ?? 1)) % clip.length));
       // The picture comes closer on the word that matters, towards the face.
       const moment = s.items[0] === HOLD && !stage?.paper && !insertOf(s.items) ? momentOf(s) : null;
       for (let q = 0; q < n; q++) {

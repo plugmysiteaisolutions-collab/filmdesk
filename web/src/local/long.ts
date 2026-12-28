@@ -41,6 +41,12 @@ async function soundOf(file: Blob, from: number, to: number, rate: number, stop:
 const loud = (x: Int16Array) => Float32Array.from(x, (v) => v / 32767);
 export const clipSound = async (file: Blob, from: number, to: number, stop: AbortSignal): Promise<Spoken> => ({ rate: 44_100, samples: loud(await soundOf(file, from, to, 44_100, stop)) });
 
+/** All of the sound, or null when there is none this browser can open. */
+export async function wholeSound(b: Blob, rate: number): Promise<Spoken | null> {
+  const input = open(b); let total = 0; try { const t = await input.getPrimaryAudioTrack().catch(() => null); if (!t || !(await t.canDecode())) return null; total = await t.computeDuration(); } finally { input.dispose(); }
+  return { rate, samples: loud(await soundOf(b, 0, total, rate, new AbortController().signal)) };
+}
+
 /** Writes down everything said in a long video, part by part. `told` gets the seconds done, and the seconds of work left once that is known. */
 export async function listen(long: Long, language: string, told: (note: string, done: number, left?: number) => void, stop: AbortSignal): Promise<Word[]> {
   const rate = 16_000; told('Reading the sound', 0); const all = await soundOf(long.file, 0, long.total, rate, stop, (k) => told(`Reading the sound, ${Math.round(k * 100)}%`, 0));
@@ -95,12 +101,14 @@ export type Framing = { kind: 'follow'; steps: Step[] } | { kind: 'fixed'; x: nu
 export const windowAt = (long: { w: number; h: number }, f: Framing, t: number) => { const part = Math.min(1, (long.h * 9) / 16 / long.w); return { part, left: edge(f.kind === 'fixed' ? f.x : f.kind === 'follow' ? lookAt(f.steps, t) : 0.5, part) }; };
 
 /** One part as a small tall video without sound. Its sound goes into the film as the voice, so cuts stay clean. */
-export async function cutOut(long: Long, from: number, to: number, framing: Framing, told: (part: number) => void, stop: AbortSignal): Promise<Blob> {
-  const W = 1080, H = 1920, codec = await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1', 'vp8'], { width: W, height: H }); if (!codec) throw new Error('This browser cannot make videos. Use a recent Chrome, Edge or Safari.');
+export async function cutOut(long: Long, from: number, to: number, framing: Framing, told: (part: number) => void, stop: AbortSignal, fine = false): Promise<Blob> {
+  // A cut in 4K only helps when the part that stays in the picture has more to show than 1080 across.
+  const across = framing.kind === 'whole' ? long.w : long.w * windowAt(long, framing, 0).part, can = (w: number) => getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1', 'vp8'], { width: w, height: (w * 16) / 9 }), big = fine && across > 1080 ? await can(2160) : null;
+  const W = big ? 2160 : 1080, H = (W * 16) / 9, codec = big ?? (await can(W)); if (!codec) throw new Error('This browser cannot make videos. Use a recent Chrome, Edge or Safari.');
   const input = open(long.file), canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; const c = canvas.getContext('2d', { alpha: false })!; c.imageSmoothingQuality = 'high'; let first: number | undefined;
   try {
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
-    const job = await Conversion.init({ input, output, trim: { start: from, end: to }, audio: { discard: true }, showWarnings: false, video: { codec, bitrate: 9_000_000, frameRate: 30, keyFrameInterval: 1, forceTranscode: true, processedWidth: W, processedHeight: H, process: (s) => {
+    const job = await Conversion.init({ input, output, trim: { start: from, end: to }, audio: { discard: true }, showWarnings: false, video: { codec, bitrate: big ? 32_000_000 : 9_000_000, frameRate: 30, keyFrameInterval: 1, forceTranscode: true, processedWidth: W, processedHeight: H, process: (s) => {
       first ??= s.timestamp; const w = s.displayWidth, h = s.displayHeight;
       if (framing.kind === 'whole') { const k = Math.min(W / w, H / h); c.fillStyle = '#000'; c.fillRect(0, 0, W, H); s.draw(c, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k); return canvas; }
       const { part, left } = windowAt({ w, h }, framing, s.timestamp - first), sw = w * part, sh = Math.min(h, (sw * 16) / 9); s.draw(c, w * left, (h - sh) / 2, sw, sh, 0, 0, W, H); return canvas;

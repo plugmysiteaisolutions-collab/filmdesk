@@ -19,6 +19,7 @@ export type Said = z.infer<typeof Said>;
 export const ReviewsAsk = z.object({
   reviews: Said.array().min(1, 'Paste the review first.').max(MOST, 'You can do six at a time.'), tone: z.enum(['light', 'dark', 'bold']).default('light'),
   start: z.iso.date(), everyDays: z.union([z.literal(7), z.literal(14)]).default(7), channels: z.enum(REVIEW_CHANNELS).array().min(1, 'Pick at least one place to post.').max(5).default(['instagram', 'facebook']),
+  /** 4K takes about four times as long to make. */ quality: z.enum(['final', '4k']).default('final'),
 });
 export type ReviewsAsk = z.infer<typeof ReviewsAsk>;
 

@@ -10,10 +10,10 @@ import { Painter } from './raster.ts';
 
 const FPS = 30;
 /** The picture as a six-second video with music, made in this browser. */
-export async function cardFilm(card: Card, brand: Brand, how: Move, url: (id: string) => string, told: (part: number) => void, stop: AbortSignal): Promise<Blob> {
-  const { w, h } = SIZES[card.size], pictures = new Map(await Promise.all([card.asset, card.asset2].filter(Boolean).map(async (id) => [id, await prepared(url(id), card.photo, 1400)] as const))), n = MOVE * FPS;
-  const video = await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1', 'vp8'], { width: w, height: h }); if (!video) throw new Error('This browser cannot make videos. Use a recent Chrome, Edge or Safari.');
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { alpha: false })!, p = new Painter(w, h), mark = import.meta.env.MODE === 'live' && (await needMark()) ? await marker(w, h, 0, template(card.template).kind === 'ad') : null;
+export async function cardFilm(card: Card, brand: Brand, how: Move, url: (id: string) => string, told: (part: number) => void, stop: AbortSignal, fine = false): Promise<Blob> {
+  const { w, h } = SIZES[card.size], can = (k: number) => getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1', 'vp8'], { width: w * k, height: h * k }), big = fine ? await can(2160 / Math.min(w, h)) : null, k = big ? 2160 / Math.min(w, h) : 1, W = w * k, H = h * k, pictures = new Map(await Promise.all([card.asset, card.asset2].filter(Boolean).map(async (id) => [id, await prepared(url(id), card.photo, big ? 3840 : 1400)] as const))), n = MOVE * FPS;
+  const video = big ?? (await can(1)); if (!video) throw new Error('This browser cannot make videos. Use a recent Chrome, Edge or Safari.');
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { alpha: false })!, p = new Painter(w, h), mark = import.meta.env.MODE === 'live' && (await needMark()) ? await marker(W, H, 0, template(card.template).kind === 'ad') : null;
   let out: Output<Mp4OutputFormat, BufferTarget> | null = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
   try {
     const picture = new CanvasSource(c, { codec: video, bitrate: QUALITY_HIGH, keyFrameInterval: 2 }); out.addVideoTrack(picture, { frameRate: FPS });

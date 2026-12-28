@@ -3,6 +3,8 @@ import type { Spoken } from '../../../src/core/voice.ts';
 
 /** The clip's sound as one track, or null when it has none. */
 export async function soundOf(b: Blob, rate: number): Promise<Spoken | null> {
+  // A large file is read bit by bit. Opening all of it at once would fill the memory.
+  if (b.size > 200_000_000) return (await import('./long.ts')).wholeSound(b, rate);
   const s = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await b.arrayBuffer()).catch(() => null); if (!s) return null;
   const sides = Array.from({ length: s.numberOfChannels }, (_, i) => s.getChannelData(i)); return { rate, samples: Float32Array.from({ length: s.length }, (_, i) => sides.reduce((n, x) => n + x[i]!, 0) / sides.length) };
 }
