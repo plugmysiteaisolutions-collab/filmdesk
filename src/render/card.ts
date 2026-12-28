@@ -1,5 +1,6 @@
 import { type Card, SIZES, TEMPLATES } from '../core/cards.ts';
-import { adBody } from './cardads.ts';
+import { adBody, type Kit } from './cardads.ts';
+import { adBody2 } from './cardads2.ts';
 import type { Brand } from '../core/schema.ts';
 import { blend, contrast, esc, type Src } from './stage.ts';
 
@@ -27,7 +28,7 @@ export function cardHtml(card: Card, brand: Brand, src: Src): string {
   const g = (n: number) => L[n] ?? '', split = (x: string) => { const [a = '', b = ''] = x.split('|').map((y) => y.trim()); return [a, b] as const; };
   let out = '';
 
-  if (TEMPLATES.some((x) => x.id === card.template && x.kind === 'ad')) return wrap(bg, fg, adBody(card.template, { W, H, ink: c.ink, paper: c.paper, main: c.primary, accent: c.accent, name: brand.name, g, on, split, box, block, draw, photo: card.asset ? photo : null }));
+  if (TEMPLATES.some((x) => x.id === card.template && x.kind === 'ad')) { const kit: Kit = { W, H, ink: c.ink, paper: c.paper, main: c.primary, accent: c.accent, name: brand.name, g, on, split, box, block, draw, photo: card.asset ? photo : null }; return wrap(bg, fg, adBody2(card.template, kit) ?? adBody(card.template, kit)); }
   switch (card.template) {
     case 'expect': { const side = wide, w2 = side ? W / 2 : W, h2 = side ? H : H / 2, dark = blend(c.ink, '#000000', 0.3), sun = c.accent, r = Math.min(w2, h2) * 0.17;
       const panel = (x: number, y: number, b: string, tag: string, text: string, mood: 0 | 2) => { const f = on(b), bottom = y + h2 - (y + h2 >= H ? foot + m * 0.5 : m * 0.6); return block(x, y, w2, h2, b) + box(x + m, y + m * 0.7, w2 - m * 2, 44, tag, 32, { head: false, color: f, weight: 700 }) + draw(face(x + w2 - m - r, bottom - r, r, mood, mood ? '#ffd9c7' : '#ffffff', c.ink) + (mood ? drop(x + w2 - m - r * 0.1, bottom - r * 2.02, r / 110) : '')) + box(x + m, y + m * 0.7 + 60, w2 - m * 2.6 - r * 2, bottom - y - m * 0.7 - 60, text, 92, { color: f, at: 'flex-start', mark: f }); };
