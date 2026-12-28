@@ -8,6 +8,7 @@ import '@fontsource/instrument-serif/400.css'; import '@fontsource/instrument-se
 import '@fontsource-variable/geist';
 import './styles.css';
 import './live.css';
+import './studio.css';
 
 document.documentElement.classList.add('fd');
 const show = (title: string, text: string) => { document.getElementById('root')!.innerHTML = `<main class="only"><h1>${title}</h1><p>${text}</p></main>`; };

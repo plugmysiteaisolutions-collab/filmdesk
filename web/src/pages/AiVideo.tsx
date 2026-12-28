@@ -78,7 +78,7 @@ export function AiVideoPage({ bought }: { bought: boolean }) {
   });
   const left = wallet?.seconds ?? 0;
 
-  return <Page title="AI video" lead="Real moving footage in 4K for your films, from a photo or a description. Paid by the second; there is no free use.">
+  return <Page title="AI *video*" lead="Real moving footage in 4K for your films, from a photo or a description. Paid by the second; there is no free use.">
     {!proof().pass || (!wallet && error.startsWith('Sign in')) ? <section className="flow"><h2>Sign in to use AI video</h2><SignUpForm /></section> : !wallet ? <Problem>{error}</Problem> : <>
       {!wallet.ready ? <p>AI video is not on sale yet. You can still set up your shot.</p> : <section>
         <h2>{left} seconds left</h2>

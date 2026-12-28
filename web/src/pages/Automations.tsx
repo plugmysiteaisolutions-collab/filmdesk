@@ -4,19 +4,20 @@ import { LONGEST, MOST, pickLines, PLACES, REVIEW_CHANNELS, reviewCard, reviewDa
 import { type Brand, call, CHANNELS, day, file, iso, type Options, type RenderRow, type Saved, useAction, useData } from '../api.ts';
 import { Frame } from '../Preview.tsx';
 import { PostIt, TakeIt } from '../Share.tsx';
+import { Reel, Reels, Way } from '../Peek.tsx';
 import { Button, Field, Page, Pick, PickMany, Problem, Waiting } from '../ui.tsx';
 import { cardPng, CardStyles, CardView } from './Cards.tsx';
 import { Business } from './Workflows.tsx';
 
 export function AutomationsPage({ id, options }: { id: string; options: Options }) {
   if (id === 'reviews') return <Reviews options={options} />;
-  return <Page title="Automations" lead="Give it one thing. Get a set of posts to approve.">
-    <ul className="jobs">
-      <li><a href="#films/site"><b>Website to ad</b><span>Type your website. Get an ad from your own pictures and words, to check and change.</span><small>Opens Website to ad</small></a></li>
-      <li><a href="#automations/reviews"><b>Reviews to posts</b><span>Paste your reviews. Get a video, a picture and a caption for each, on your calendar.</span><small>Up to {MOST} reviews at a time</small></a></li>
-      <li><a href="#films/clips"><b>Long video into clips</b><span>Bring a talk, a podcast or a webinar. Get short videos with captions, in a look made for your trade.</span><small>Up to an hour of video</small></a></li>
-      <li><a href="#films/workflows"><b>A film for your job</b><span>Answer a few questions and get a video, a caption and a shot list.</span><small>Opens Workflows</small></a></li>
-      <li><a href="#calendar"><b>Plan my posts</b><span>Get weeks of post ideas for your trade, and keep the ones you like.</span><small>Opens the calendar</small></a></li>
+  return <Page title="Give it one thing, get *a set of posts*" lead="You see every one before it is posted.">
+    <ul className="haves">
+      <Way to="#films/site" name="Website to ad" text="Type your website. Get an ad from your own pictures and words, to check and change." small="Opens Website to ad" look={<Reels at={['niche/shop', 'niche/software', 'niche/homes']} />} wide />
+      <Way to="#automations/reviews" name="Reviews to posts" text="Paste your reviews. Get a video, a picture and a caption for each, on your calendar." small={`Up to ${MOST} reviews at a time`} look={<Reel at="niche/food" />} />
+      <Way to="#films/clips" name="Long video into clips" text="Bring a talk, a podcast or a webinar. Get short videos with captions, in a look made for your trade." small="Up to an hour of video" look={<Reel at="niche/podcast" />} />
+      <Way to="#films/workflows" name="A film for your job" text="Answer a few questions and get a video, a caption and a shot list." small="Opens Workflows" look={<Reel at="niche/trades" />} />
+      <Way to="#calendar" name="Plan my posts" text="Get weeks of post ideas for your trade, and keep the ones you like." small="Opens the calendar" look={<Reel at="design/stat-cards" />} />
     </ul></Page>;
 }
 

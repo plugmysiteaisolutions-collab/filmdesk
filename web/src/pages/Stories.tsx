@@ -39,11 +39,11 @@ export function StoriesPage() {
   const words = find.trim().toLowerCase(), reel = options?.formats.find((f) => f.id === 'reel');
   const list = useMemo(() => SECTORS.filter((s) => (words ? `${title(s)} ${story(s.id).for} ${s.job} ${s.group}`.toLowerCase().includes(words) : s.group === (group || groups[0]))).sort((a, b) => Number(!title(a).toLowerCase().includes(words)) - Number(!title(b).toLowerCase().includes(words))), [group, words]);
   const picked = list.find((s) => s.id === show) ?? list[0];
-  return <Page title="Scene by scene" lead="Pick your line of work, put your own pictures on its scenes and change the words.">
+  return <Page title="Scene by *scene*" lead="Pick your line of work, put your own pictures on its scenes and change the words.">
     <div className="picker">
       <div className="pickbar">
         <input data-suggest="sector" type="search" className="find" aria-label={`Search ${SECTORS.length} sectors`} placeholder={`Search ${SECTORS.length} sectors: roofing, florist…`} value={find} onChange={(e) => setFind(e.target.value)} />
-        <div className="groups" role="group" aria-label="Groups">{groups.map((g) => <button key={g} type="button" className={`btn ${!words && g === (group || groups[0]) ? 'main' : 'plain'}`} onClick={() => { setGroup(g); setFind(''); setShow(''); }}>{g}</button>)}</div>
+        <div className="groups" role="group" aria-label="Groups">{groups.map((g) => <button key={g} type="button" className={`btn ${!words && g === (group || groups[0]) ? 'on' : 'plain'}`} onClick={() => { setGroup(g); setFind(''); setShow(''); }}>{g}</button>)}</div>
       </div>
       {!list.length ? <p>Nothing matches that. Try a shorter word.</p> : <ul className="picks">{list.map((s) => <li key={s.id}><button type="button" aria-pressed={s.id === picked?.id} onClick={() => setShow(s.id)}>{reel && <Tile sector={s} format={reel} />}<b>{title(s)}</b></button></li>)}</ul>}
     </div>

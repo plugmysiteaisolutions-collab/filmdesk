@@ -41,7 +41,7 @@ export function AccountMenu({ at }: { at: string }) {
 
 export function AccountPage() {
   const a = useAccess();
-  return <Page title="Your profile" lead="Your details, your time left and your plan.">
+  return <Page title="Your *profile*" lead="Your details, your time left and your plan.">
     <section className="flow narrow"><dl className="facts">
       <div><dt>Email</dt><dd>{a.email || 'Not given'}</dd></div>
       <div><dt>Phone</dt><dd>{a.phone || 'Given when you signed up'}</dd></div>
