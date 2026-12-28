@@ -212,7 +212,7 @@ export class Studio {
     let note = '';
     const made = plans.map(({ r, film: f, card: c }, i) => {
       const film = this.store.put(ws, 'film', randomUUID(), f), card = this.saveCard(ws, c), posts = reviewPosts(r, i, ask, brand, film.id, card.id).map((p) => this.savePost(ws, p));
-      if (this.renderer && !note) try { this.render(ws, { filmId: film.id, format: 'reel', look: 'motion', quality: 'final', music: true }); } catch (e) { if (!(e instanceof UserError)) throw e; note = e.message; }
+      if (this.renderer && !note) try { this.render(ws, { filmId: film.id, format: 'reel', look: 'motion', quality: ask.quality, music: true }); } catch (e) { if (!(e instanceof UserError)) throw e; note = e.message; }
       return { name: r.name, filmId: film.id, cardId: card.id, posts: posts.length };
     });
     return { made, note };
@@ -274,11 +274,12 @@ export class Studio {
   assetPath(ws: string, id: string, ext: string) { return join(this.store.dir, 'files', ws, `${id}.${ext}`); }
   assets(ws: string) { return this.store.list<Asset>(ws, 'asset'); }
   asset(ws: string, id: string) { const a = this.must(this.store.get<Asset>(ws, 'asset', id), 'file'); return { ...a, path: this.assetPath(ws, id, a.ext) }; }
-  addAsset(ws: string, name: string, body: Uint8Array) {
+  /** `whole` is the file itself where `body` is only its first bytes. */
+  addAsset(ws: string, name: string, body: Uint8Array, whole?: Blob) {
     const kind = body.length > 12 ? SNIFF.find(([, , test]) => test(body)) : undefined;
     if (!kind) throw new UserError('Use a PNG, JPG or WebP picture, or an MP4, MOV or WebM video.');
-    const id = randomUUID(); mkdirSync(join(this.store.dir, 'files', ws), { recursive: true }); writeFileSync(this.assetPath(ws, id, kind[0]), body);
-    return this.store.put<Asset>(ws, 'asset', id, { name: name.replace(/[^\w .()-]/g, '_').slice(0, 120) || 'file', type: kind[1], ext: kind[0], size: body.length });
+    const id = randomUUID(); mkdirSync(join(this.store.dir, 'files', ws), { recursive: true }); writeFileSync(this.assetPath(ws, id, kind[0]), (whole ?? body) as Uint8Array);
+    return this.store.put<Asset>(ws, 'asset', id, { name: name.replace(/[^\w .()-]/g, '_').slice(0, 120) || 'file', type: kind[1], ext: kind[0], size: whole?.size ?? body.length });
   }
   removeAsset(ws: string, id: string) { const a = this.asset(ws, id); this.store.remove(ws, 'asset', id); rmSync(a.path, { force: true });
     const b = this.brand(ws); if (b && [b.logo, b.screens.site, b.screens.app].includes(id)) { const off = (x: string) => (x === id ? '' : x); this.saveBrand(ws, { ...b, logo: off(b.logo), screens: { ...b.screens, site: off(b.screens.site), app: off(b.screens.app) } }); } }

@@ -71,7 +71,9 @@ export async function startStudio(take = false): Promise<boolean> {
   app.get('/agency/clients/:id', (c) => { const x = agency.client(c.req.param('id')); return c.json({ ...x, logo: logoUrl(studioOf(x.id), x.logo) }); });
   app.post('/agency/clients/:id/reviews', async (c) => c.json(agency.ask(c.req.param('id'), await c.req.json())));
   app.put('/agency/clients/:id/reviews/:review', async (c) => c.json(agency.answer(c.req.param('id'), c.req.param('review'), await c.req.json())));
-  app.post('/assets', async (c) => { const body = new Uint8Array(await c.req.arrayBuffer()); if (body.length > 300_000_000) throw new UserError('Files can be up to 300 MB.'); return c.json(studio.addAsset(c.get('ws'), c.req.query('name') ?? 'file', body)); });
+  app.post('/assets', async (c) => { const body = await c.req.blob(); if (body.size > 2_000_000_000) throw new UserError('Files can be up to 2 GB.');
+    // A minute of 4K can be hundreds of megabytes, so only its first bytes are read here and the rest stays on the disk.
+    return c.json(studio.addAsset(c.get('ws'), c.req.query('name') ?? 'file', new Uint8Array(await body.slice(0, 64).arrayBuffer()), body)); });
   app.use('/site/ad', async (c, next) => { const { website } = (await c.req.raw.clone().json().catch(() => ({}))) as { website?: string }; await needAd(String(website ?? '')).catch((e: Error) => { throw new UserError(e.message); }); await next(); });
   studioRoutes(app, studio, (c: Context) => c.body(null, 204), location.origin); app.notFound((c) => c.json({ error: 'There is nothing here.' }, 404));
   addEventListener('beforeunload', (e) => { if (renderer.busy) e.preventDefault(); });
