@@ -87,6 +87,12 @@ export const PLAYBOOKS: Playbook[] = [
     st('meme', 19, 'studio', 'Post one joke about your trade', 'It shows there is a person behind the name.', { to: 'cards', post: { channel: 'instagram', title: 'A joke about our trade' } }),
     st('rev', 22, 'you', 'Share one real review', 'Word for word, with permission.', { post: { channel: 'facebook', title: 'What a customer said' } }),
     st('see', 30, 'studio', 'See what brought calls', 'Ignore offers to sell you views. Count calls and bookings.', { to: 'results' })] },
+  { id: 'print-dive', name: 'Print dive edit', level: 'Advanced', time: 'One evening', use: 'You have one strong movement on video and want a short film that loops.', why: 'The reference holds one still face, then cuts about once a second through ink, negative and heat colors, and ends where it began so it plays again.', sources: ['https://www.instagram.com/reel/DSBUEzPjDKm/'], steps: [
+    st('shoot', 1, 'you', 'Film one clear movement', 'A jump, a pour, a swing of a tool, against a plain bright wall or sky. 10 to 20 seconds, with the camera still.'),
+    st('open', 1, 'you', 'Start on a face or a product, held still', 'Put that moment at the very start of your clip. It is held for almost three seconds and closes the loop.'),
+    st('cut', 2, 'you', 'Run the print dive cut', 'On a computer with ffmpeg: node scripts/print-dive.mjs clip.mp4 out.mp4. It makes 13 seconds: paper, negative, double image and heat ink.'),
+    st('sound', 2, 'you', 'Add one sound that drops', 'Quiet under the still opening, the hit on the first movement. Use music you have the right to use.'),
+    st('post', 3, 'you', 'Post it with one plain line', 'Let the film carry it. Watch it loop twice before you post.', { post: { channel: 'instagram', title: 'Print dive' } })] }
 ];
 export const playbook = (id: string) => PLAYBOOKS.find((p) => p.id === id);
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { Card, draftCard, SIZES, TEMPLATES } from '../src/core/cards.ts';
+import { Card, cardNotes, draftCard, SIZES, TEMPLATES } from '../src/core/cards.ts';
 import { LOOKS, Photo, tune } from '../src/core/picture.ts';
 import { Brand } from '../src/core/schema.ts';
 import { cardHtml } from '../src/render/card.ts';
@@ -19,4 +19,10 @@ test('older saved posts still open, and color changes only when asked', () => {
   const same = px(); tune(same, 2, 1, Photo.parse({})); expect([...same]).toEqual([...px()]);
   const mono = px(); tune(mono, 2, 1, LOOKS.find((l) => l.id === 'mono')!.tune); expect(mono[0]).toBe(mono[1]); expect(mono[1]).toBe(mono[2]); expect(mono[3]).toBe(255);
   const bright = px(); tune(bright, 2, 1, Photo.parse({ bright: 50 })); expect(bright[4]!).toBeGreaterThan(10);
+});
+
+test('the ad formats are finished without a photo, and a made-up price is flagged', () => {
+  const ads = TEMPLATES.filter((t) => t.kind === 'ad'); expect(ads.length).toBeGreaterThanOrEqual(20);
+  for (const t of ads) expect(cardNotes(draftCard(t.id, brand)).join(' ')).not.toContain('photo');
+  expect(cardNotes(draftCard('claim', brand))).toContain('Put in your real price.');
 });

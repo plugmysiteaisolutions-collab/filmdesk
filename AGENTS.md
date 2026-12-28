@@ -11,6 +11,12 @@ Read [README.md](README.md) for setup and [docs/BLUEPRINT.md](docs/BLUEPRINT.md)
 - Nothing in here may publish or send to customers without a person's action.
 - Judge a visual change by looking at frames. Tests do not see clipped text.
 
+## Branches and releases
+
+- Small pull requests go to `next`, never to `main`. One big pull request from `next` to `main` goes live once a day, when the owner says so.
+- Vercel builds `main` only (`git.deploymentEnabled` in vercel.json). To look at a change, run `npm run site` and `npx tsx scripts/preview-site.ts` on your own computer.
+- An urgent fix may go to `main` on its own pull request, on the owner's word. Bring `main` back into `next` right after.
+
 ## Checks
 
 `npm run check` runs types, tests and the build. For a quick look at a scene, use Storyboard quality.

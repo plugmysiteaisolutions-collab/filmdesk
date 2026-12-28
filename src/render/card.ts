@@ -1,4 +1,5 @@
 import { type Card, SIZES, TEMPLATES } from '../core/cards.ts';
+import { adBody } from './cardads.ts';
 import type { Brand } from '../core/schema.ts';
 import { blend, contrast, esc, type Src } from './stage.ts';
 
@@ -10,7 +11,7 @@ export function cardHtml(card: Card, brand: Brand, src: Src): string {
   const { w: W, h: H } = SIZES[card.size], c = brand.colors, tall = H > W, wide = W > H;
   const bg = card.tone === 'light' ? c.paper : card.tone === 'bold' ? (card.template === 'review' ? c.accent : c.primary) : blend(c.ink, '#000000', 0.25), on = (b: string) => (contrast(b, '#ffffff') >= contrast(b, c.ink) ? '#ffffff' : c.ink), fg = on(bg);
   const hot = [c.accent, c.primary, blend(c.accent, '#ffffff', 0.5), blend(c.primary, '#000000', 0.4)].find((x) => contrast(x, bg) >= 3) ?? fg, soft = blend(bg, fg, 0.1), rule = blend(bg, fg, 0.28);
-  const L = card.lines, m = Math.round(Math.min(W, H) * 0.07), bare = ['top-bottom', 'quote-photo', 'price-photo', 'big-words', 'two-up', 'announce'].includes(card.template), foot = card.signed && !bare ? 74 : 0, B = H - m - foot;
+  const L = card.lines, m = Math.round(Math.min(W, H) * 0.07), bare = ['top-bottom', 'quote-photo', 'price-photo', 'big-words', 'two-up', 'announce'].includes(card.template) || TEMPLATES.some((x) => x.id === card.template && x.kind === 'ad'), foot = card.signed && !bare ? 74 : 0, B = H - m - foot;
   const words = (x: string, mark = hot) => { let lit = false; return x.split(/\s+/).filter(Boolean).map((word) => { if (word.startsWith('*')) lit = true; const out = lit ? `<span style="color:${mark}">${esc(word.replaceAll('*', ''))}</span>` : esc(word.replaceAll('*', '')); if (/\*\W*$/.test(word)) lit = false; return out; }).join(' '); };
   /** A block of words that shrinks to fit. `px` is its largest size. */
   const box = (x: number, y: number, w: number, h: number, text: string, px: number, o: { color?: string; head?: boolean; align?: string; at?: string; weight?: number; mark?: string; css?: string; font?: string } = {}) =>
@@ -26,6 +27,7 @@ export function cardHtml(card: Card, brand: Brand, src: Src): string {
   const g = (n: number) => L[n] ?? '', split = (x: string) => { const [a = '', b = ''] = x.split('|').map((y) => y.trim()); return [a, b] as const; };
   let out = '';
 
+  if (TEMPLATES.some((x) => x.id === card.template && x.kind === 'ad')) return wrap(bg, fg, adBody(card.template, { W, H, ink: c.ink, paper: c.paper, main: c.primary, accent: c.accent, name: brand.name, g, on, split, box, block, draw, photo: card.asset ? photo : null }));
   switch (card.template) {
     case 'expect': { const side = wide, w2 = side ? W / 2 : W, h2 = side ? H : H / 2, dark = blend(c.ink, '#000000', 0.3), sun = c.accent, r = Math.min(w2, h2) * 0.17;
       const panel = (x: number, y: number, b: string, tag: string, text: string, mood: 0 | 2) => { const f = on(b), bottom = y + h2 - (y + h2 >= H ? foot + m * 0.5 : m * 0.6); return block(x, y, w2, h2, b) + box(x + m, y + m * 0.7, w2 - m * 2, 44, tag, 32, { head: false, color: f, weight: 700 }) + draw(face(x + w2 - m - r, bottom - r, r, mood, mood ? '#ffd9c7' : '#ffffff', c.ink) + (mood ? drop(x + w2 - m - r * 0.1, bottom - r * 2.02, r / 110) : '')) + box(x + m, y + m * 0.7 + 60, w2 - m * 2.6 - r * 2, bottom - y - m * 0.7 - 60, text, 92, { color: f, at: 'flex-start', mark: f }); };
@@ -73,7 +75,7 @@ export function cardHtml(card: Card, brand: Brand, src: Src): string {
   function wrap(back: string, front: string, body: string) {
     // Any other layout can sit on your photo, washed with its own background so the words still read.
     const layout = TEMPLATES.find((x) => x.id === card.template);
-    if (!layout?.picture && card.asset) body = picture(card.asset, 0, 0, W, H) + `<div style="position:absolute;inset:0;background:${back};opacity:.8"></div>` + body;
+    if (!layout?.picture && !layout?.holds && card.asset) body = picture(card.asset, 0, 0, W, H) + `<div style="position:absolute;inset:0;background:${back};opacity:.8"></div>` + body;
     body += card.extras.map((e) => `<div style="position:absolute;left:${e.x}%;top:${e.y}%;transform:translate(-50%,-50%);width:max-content;max-width:${W * 0.92}px;text-align:center;white-space:pre-wrap;font:${FONT[brand.font]};font-size:${e.size}px;line-height:1.12;color:${e.color};text-shadow:0 3px 16px rgba(0,0,0,.45)">${esc(e.text)}</div>`).join('');
     const own = card.signed && !bare && !(card.template === 'take' || card.template === 'photo'); return `<div class="cd" style="width:${W}px;height:${H}px;background:${back};color:${front}">${body}${own ? `<div data-box style="left:${m}px;top:${H - m * 0.55 - 46}px;width:${W - m * 2}px;height:46px;justify-content:center;color:${front}"><p data-size="28" style="font:700 28px 'Inter'">${esc(brand.name)}</p></div>` : ''}</div>`; }
 }

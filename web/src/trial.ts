@@ -60,15 +60,19 @@ export async function confirmCode(email: string, phone: string, code: string): P
 export function signOut() {
   const { started, signin } = read(); write({ started, signin }); location.reload();
 }
+/** A paid pass for the person already here, which should take the place of their trial pass. The server still checks it. */
+export function upgrades(pass: string, email: string) {
+  try { const p = JSON.parse(atob(pass.split('.')[1]!.replaceAll('-', '+').replaceAll('_', '/'))) as { k?: unknown; e?: unknown }; return p.k === 'paid' && !!email && p.e === email; } catch { return false; }
+}
 /** When the pass itself says it runs out. 0 if it cannot be read. */
 export function passEnds(pass: string) {
   try { const exp = (JSON.parse(atob(pass.split('.')[1]!.replaceAll('-', '+').replaceAll('_', '/'))) as { exp?: number }).exp; return typeof exp === 'number' ? exp : 0; } catch { return 0; }
 }
 /** Runs before the studio starts. Checks what is kept with the server, and says whether to open the studio. */
 export async function arrive(): Promise<{ state: 'open' } | { state: 'signup' | 'over' | 'offline'; payUrl: string }> {
-  // A sign-up finished on PlugMySite's page arrives after the #. It never replaces an open studio's own pass.
+  // A sign-up finished on PlugMySite's page arrives after the #. It replaces an open studio's pass only with a paid one for the same email.
   const handed = /^#pass=(FDP\.[\w-]+\.[\w-]+)$/.exec(location.hash)?.[1];
-  if (handed) { history.replaceState(null, '', location.pathname + location.search); if (!read().pass || !access().open) write({ ...read(), pass: handed, until: 0, kind: undefined }); }
+  if (handed) { history.replaceState(null, '', location.pathname + location.search); if (!read().pass || !access().open || (!access().paid && upgrades(handed, access().email))) write({ ...read(), pass: handed, until: 0, kind: undefined }); }
   const o = await offer(), kept = read();
   // No answer from the site: trust a pass that has not run out, and otherwise wait.
   const signin = o.signin ?? kept.signin ?? '';
