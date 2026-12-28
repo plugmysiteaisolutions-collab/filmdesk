@@ -24,3 +24,13 @@ test('the words for search engines are never the first thing on screen', () => {
   expect(readFileSync('scripts/site.ts', 'utf8')).toContain('class="boot-words"');
   expect(readFileSync('web/studio.html', 'utf8')).toContain('.boot-words{position:absolute');
 });
+test('a sign-in link this browser did not ask for is used only after a yes', async () => {
+  const pass = `FDP.${btoa(JSON.stringify({ v: 1, e: 'someone@example.com', k: 'paid', exp: Date.now() + 1e9 })).replaceAll('=', '')}.${'a'.repeat(43)}`;
+  for (const [yes, signing, taken, asks] of [[false, '', false, 1], [true, '', true, 1], [false, '1', true, 0]] as const) {
+    kept = { 'filmdesk.access': JSON.stringify({ started: 1 }) }; vi.resetModules(); const visit: Record<string, string> = signing ? { 'signing-in': signing, back: '#films/one' } : {}, said: string[] = [];
+    vi.stubGlobal('sessionStorage', { getItem: (k: string) => visit[k] ?? null, removeItem: (k: string) => { delete visit[k]; } }); vi.stubGlobal('confirm', (t: string) => { said.push(t); return yes; });
+    let at = ''; vi.stubGlobal('history', { replaceState: (_: null, __: string, to: string) => { at = to; } }); vi.stubGlobal('location', { hash: `#pass=${pass}`, pathname: '/studio', search: '' }); vi.stubGlobal('fetch', async () => Promise.reject(new Error()));
+    const t = await import('../web/src/trial.ts'); await t.arrive();
+    expect(t.proof().pass).toBe(taken ? pass : ''); expect(said).toEqual(asks ? ['Open the studio as someone@example.com?'] : []); expect(at).toBe(signing ? '/studio#films/one' : '/studio');
+  }
+});
