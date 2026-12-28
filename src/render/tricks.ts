@@ -3,7 +3,7 @@ import { type Format } from '../core/formats.ts';
 import type { Scene } from '../core/schema.ts';
 
 /** The picture of one moment, whole. */
-export type Pic = { el: CanvasImageSource; w: number; h: number; /** The middle of the face, 0 at the top. */ face?: number; /** The pictures before this one, nearest first, and which one this is. */ before?: Pic[]; n?: number; /** The camera is already here. */ still?: boolean };
+export type Pic = { el: CanvasImageSource; w: number; h: number; /** The middle of the face, 0 at the top. */ face?: number; /** The pictures before this one, nearest first, and which one this is. */ before?: Pic[]; n?: number; /** The camera is already here. */ still?: boolean; /** Which one of how many, on counted cards. */ of?: number };
 type Media = HTMLImageElement & HTMLVideoElement;
 type C = CanvasRenderingContext2D;
 type Box = { x: number; y: number; w: number; h: number; r?: number };
@@ -93,7 +93,69 @@ function posts(c: C, p: Pic, W: number, H: number, t: number, total: number) {
     c.beginPath(); c.arc(x + bar * 1.45, by, bar * 0.22, 0.75 * Math.PI, 2.6 * Math.PI); c.lineTo(x + bar * 1.22, by + bar * 0.24); c.closePath(); c.stroke(); c.beginPath(); c.moveTo(x + bar * 2.05, by - bar * 0.2); c.lineTo(x + bar * 2.5, by - bar * 0.2); c.lineTo(x + bar * 2.22, by + bar * 0.24); c.closePath(); c.stroke();
   }
 }
-const DRAW: Partial<Record<TrickId, (c: C, p: Pic, W: number, H: number, t: number, total: number) => void>> = { fisheye, mirror, swing, flash, glitch, echo, pull, screens, posts };
+/** Lines of a picture, white on black. The picture is laid over itself, moved a little: what differs is an edge. */
+let pad: [HTMLCanvasElement, HTMLCanvasElement] | null = null;
+function lines(p: Pic, W: number, H: number, near: number): HTMLCanvasElement {
+  const k = Math.min(1, 620 / Math.min(W, H)), w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k)), all: Box = { x: 0, y: 0, w, h }; pad ??= [document.createElement('canvas'), document.createElement('canvas')];
+  for (const x of pad) if (x.width !== w || x.height !== h) { x.width = w; x.height = h; } const [a, b] = pad.map((x) => x.getContext('2d')!) as [C, C];
+  for (const x of [a, b]) { x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.imageSmoothingQuality = 'high'; } put(a, p, all, near); wash(a, w, h, 'saturation', '#808080');
+  // Both directions, one after the other, so that upright and level edges are drawn alike.
+  b.drawImage(a.canvas, 0, 0); b.globalCompositeOperation = 'difference'; b.drawImage(a.canvas, 1.4, 1.4); b.globalCompositeOperation = 'source-over';
+  a.save(); a.globalCompositeOperation = 'difference'; a.drawImage(a.canvas, -1.4, 1.4); a.globalCompositeOperation = 'lighten'; a.drawImage(b.canvas, 0, 0); a.restore();
+  wash(a, w, h, 'color-burn', '#f3f3f3'); wash(a, w, h, 'color-dodge', '#dedede'); return a.canvas;
+}
+/** The picture as a drawing on a blue board. */
+function drawing(c: C, p: Pic, W: number, H: number, near: number) {
+  c.fillStyle = '#10204a'; c.fillRect(0, 0, W, H); const step = Math.min(W, H) / 15; c.strokeStyle = 'rgba(160,190,255,.13)'; c.lineWidth = Math.max(1, Math.min(W, H) / 700); c.beginPath(); for (let x = step / 2; x < W; x += step) { c.moveTo(x, 0); c.lineTo(x, H); } for (let y = step / 2; y < H; y += step) { c.moveTo(0, y); c.lineTo(W, y); } c.stroke();
+  c.save(); c.globalCompositeOperation = 'screen'; c.drawImage(lines(p, W, H, near), 0, 0, W, H); c.restore();
+}
+function sketch(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const near = 1.03 + 0.05 * (t / total), in_ = 1 - (1 - cl(t / 0.5)) ** 3, x = W * (1.25 - 0.72 * in_ - 0.1 * (t / total)), lean = Math.min(W, H) * 0.16; put(c, p, { x: 0, y: 0, w: W, h: H }, near);
+  c.save(); c.beginPath(); c.moveTo(x + lean, 0); c.lineTo(W * 1.6, 0); c.lineTo(W * 1.6, H); c.lineTo(x - lean, H); c.closePath(); c.clip(); drawing(c, p, W, H, near); c.restore();
+  c.strokeStyle = '#ffd23f'; c.lineWidth = Math.min(W, H) * 0.012; c.beginPath(); c.moveTo(x + lean * 1.1, -H * 0.05); c.lineTo(x - lean * 1.1, H * 1.05); c.stroke();
+}
+function grow(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const near = 1.03, cols = W > H ? 8 : 5, rows = Math.max(3, Math.round((cols * H) / W)), w = W / cols, h = H / rows, from = Math.min(0.45, total * 0.2), span = Math.max(0.3, Math.min(1.9, total * 0.68) - from - 0.3), full = t >= from + span + 0.34;
+  if (full) return put(c, p, { x: 0, y: 0, w: W, h: H }, near); drawing(c, p, W, H, near);
+  // From the floor up, a little out of order, as things are carried into a room.
+  for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+    const odd = ((q * 37 + r * 61) % 17) / 17, at = from + span * cl(((rows - 1 - r) / rows) * 0.78 + odd * 0.26), k = cl((t - at) / 0.3); if (k <= 0) continue; const e = 1 - (1 - k) ** 3, up = (1 - e) * h * 0.5;
+    c.save(); c.beginPath(); c.rect(q * w - 0.5, r * h - up - 0.5, w + 1, h + 1); c.clip(); c.globalAlpha = cl(k * 2.5); c.translate(0, -up); put(c, p, { x: 0, y: 0, w: W, h: H }, near); c.restore();
+    if (k < 1) { c.strokeStyle = `rgba(255,210,63,${1 - k})`; c.lineWidth = Math.min(W, H) * 0.005; c.strokeRect(q * w, r * h - up, w, h); }
+  }
+}
+function count(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const u = Math.min(W, H) / 1080, second = total >= 1.5 && t >= total * 0.52; put(c, p, { x: 0, y: 0, w: W, h: H }, (second ? 1.34 : 1.02) + 0.05 * (t / total), second ? 0.42 : 0.5);
+  const g = c.createLinearGradient(0, 0, 0, H); for (const [at, a] of [[0, 0.45], [0.24, 0], [0.5, 0], [0.78, 0.6], [1, 0.8]] as const) g.addColorStop(at, `rgba(0,0,0,${a})`); wash(c, W, H, 'source-over', g);
+  const n = p.n || 1, of = Math.max(n, p.of ?? 1), k = 1 - (1 - cl(t / 0.22)) ** 3, x = W * (W > H ? 0.95 : 0.93), y = H * (W > H ? 0.15 : 0.15); c.textAlign = 'right'; c.textBaseline = 'alphabetic';
+  c.font = `600 ${46 * u}px Inter,sans-serif`; const rest = `/${of}`, w = c.measureText(rest).width; c.fillStyle = 'rgba(255,255,255,.75)'; c.fillText(rest, x, y); c.font = `800 ${108 * u}px Inter,sans-serif`; c.fillStyle = '#fff'; c.globalAlpha = k; c.fillText(String(n), x - w - 8 * u, y + (1 - k) * 40 * u); c.globalAlpha = 1;
+}
+function wall(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const all = [p, ...(p.before ?? [])], n = all.length, e = ease(cl(t / Math.min(1.5, total * 0.6))), a = 0.4, tall = (a * H) / W, near = W / a, far = W / (a * (W > H ? 4.2 : 3.5)), f = near * (far / near) ** e, turn = 0.1 * e * (t / total) + 0.05 * Math.max(0, t - 1.5), rise = 0.012 * e * t, air = 0.012;
+  c.fillStyle = '#08090c'; c.fillRect(0, 0, W, H); const strips = Math.min(240, Math.round(W / 3)), sw = W / strips;
+  // We stand in the middle of a round wall. Every upright strip of the frame looks at one place on it, and the sides are nearer.
+  for (let i = 0; i < strips; i++) {
+    const v = (i + 0.5) * sw - W / 2, th = Math.atan(v / f) + turn, z = f / Math.cos(th - turn), col = Math.round(th / a), at = th / a - col + 0.5, gap = (air / 2 / a) * e; if (at < gap || at > 1 - gap) continue; const u = (at - gap) / (1 - gap * 2), wide = Math.min(1, (sw / z / a) * 1.6), h = tall * z, first = Math.ceil((-H / 2 / h) - 0.5 + rise), last = Math.floor(H / 2 / h + 0.5 + rise);
+    for (let row = first; row <= last; row++) {
+      const pic = all[(((col + row * (n > 2 ? 2 : 1)) % n) + n) % n]!, k = Math.max(W / pic.w, H / pic.h), pw = W / k, ph = H / k, px = (pic.w - pw) / 2, py = Math.max(0, Math.min(pic.h - ph, (pic.face ?? 0.38) * pic.h - ph * 0.45)), g = h * (air / tall) * e;
+      c.drawImage(pic.el, px + Math.min(1 - wide, Math.max(0, u - wide / 2)) * pw, py, pw * wide, ph, i * sw - 0.3, H / 2 + (row - rise - 0.5) * h + g / 2, sw + 0.6, h - g);
+    }
+  }
+  const d = c.createLinearGradient(0, 0, 0, H); for (const [at, x] of [[0, 0.12], [0.3, 0.16], [0.5, 0.5], [0.7, 0.16], [1, 0.3]] as const) d.addColorStop(at, `rgba(5,6,10,${x * e})`); wash(c, W, H, 'source-over', d);
+}
+function app(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const wide = W > H, u = Math.min(W, H) / 1080, g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#1c2340'); g.addColorStop(1, '#0a0c14'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.fillStyle = shade(c, W * 0.3, H * 0.15, 0, Math.max(W, H) * 0.6, [0, 'rgba(110,135,255,.28)'], [1, 'rgba(110,135,255,0)']); c.fillRect(0, 0, W, H);
+  const k = 1 - (1 - cl(t / 0.5)) ** 4, b: Box = { x: W * (wide ? 0.2 : 0.06), y: H * (wide ? 0.05 : 0.1), w: W * (wide ? 0.6 : 0.88), h: H * (wide ? 0.68 : 0.62), r: 30 * u }; c.translate(0, (1 - k) * 90 * u); c.globalAlpha = cl(k * 2);
+  c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 70 * u; c.shadowOffsetY = 30 * u; fill(c, b, '#14161d'); c.restore(); round(c, b); c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 2 * u; c.stroke();
+  const bar = 58 * u, line = (wide ? 0.36 : 0.31) * b.h, view: Box = { x: b.x + 18 * u, y: b.y + bar, w: b.w - 36 * u, h: b.h - bar - line, r: 14 * u }; ['#ff5f57', '#febc2e', '#28c840'].forEach((x, i) => { c.beginPath(); c.arc(b.x + (34 + i * 30) * u, b.y + bar / 2, 9 * u, 0, TAU); c.fillStyle = x; c.fill(); });
+  inside(c, view, () => put(c, p, view, 1.02 + 0.05 * (t / total)));
+  // The timeline fills from left to right: pictures, words, sound.
+  const x0 = b.x + 18 * u, y0 = view.y + view.h + 40 * u, tw = view.w, th = (b.y + b.h - y0 - 22 * u) / 3, along = cl((t - 0.35) / Math.max(0.6, Math.min(2.4, total * 0.75) - 0.35)); c.save(); round(c, { x: x0, y: y0, w: tw, h: th * 3, r: 10 * u }); c.clip(); c.fillStyle = 'rgba(255,255,255,.04)'; c.fillRect(x0, y0, tw, th * 3);
+  const cuts = [[[0, 0.27], [0.28, 0.5], [0.51, 0.79], [0.8, 1]], [[0.05, 0.22], [0.31, 0.55], [0.6, 0.94]], [[0, 1]]] as const; c.beginPath(); c.rect(x0, y0, tw * along, th * 3); c.clip();
+  cuts.forEach((row, r) => row.forEach(([a, z], i) => { const q: Box = { x: x0 + a * tw + 2 * u, y: y0 + r * th + 5 * u, w: (z - a) * tw - 4 * u, h: th - 10 * u, r: 8 * u }; if (r === 0) { inside(c, q, () => { const n = Math.max(1, Math.round(q.w / (q.h * 1.5))); for (let j = 0; j < n; j++) put(c, p, { x: q.x + (q.w / n) * j, y: q.y, w: q.w / n, h: q.h }, 1.1 + i * 0.25, 0.3 + i * 0.13); }); round(c, q); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2 * u; c.stroke(); } else { fill(c, q, r === 1 ? '#6d5efc' : '#12705a'); if (r === 2) { c.fillStyle = '#7ff0cb'; for (let j = 0; j < 90; j++) { const s = q.h * (0.15 + 0.6 * Math.abs(Math.sin(j * 1.7) * Math.cos(j * 0.43))); c.fillRect(q.x + (q.w * (j + 0.3)) / 90, q.y + (q.h - s) / 2, q.w / 200, s); } } else fill(c, { x: q.x + 16 * u, y: q.y + q.h * 0.42, w: q.w * 0.6, h: q.h * 0.16, r: 4 * u }, 'rgba(255,255,255,.75)'); } })); c.restore();
+  const hx = x0 + tw * along; c.fillStyle = '#ff5136'; c.fillRect(hx - 2.5 * u, y0 - 14 * u, 5 * u, th * 3 + 14 * u); c.beginPath(); c.arc(hx, y0 - 16 * u, 10 * u, 0, TAU); c.fill(); c.globalAlpha = 1;
+}
+const DRAW: Partial<Record<TrickId, (c: C, p: Pic, W: number, H: number, t: number, total: number) => void>> = { fisheye, mirror, swing, flash, glitch, echo, pull, screens, posts, sketch, grow, count, wall, app };
 /** Draws one moment of a trick over the whole canvas. */
 export function drawTrick(c: C, id: TrickId, p: Pic, W: number, H: number, t: number, total: number) { if (p.w && p.h) { c.save(); c.imageSmoothingQuality = 'high'; DRAW[id]?.(c, p, W, H, Math.min(t, total), total); c.restore(); } }
 
@@ -101,7 +163,7 @@ export function drawTrick(c: C, id: TrickId, p: Pic, W: number, H: number, t: nu
 export function poseTricks(root: ParentNode, t: number, total: number) {
   root.querySelectorAll<HTMLCanvasElement>('canvas.trick').forEach((k) => {
     const prints = [...k.parentElement!.querySelectorAll<Media>('.print')], seen = (m?: Media | null, face = 0.38): Pic | null => { const w = m?.videoWidth || m?.naturalWidth || 0, h = m?.videoHeight || m?.naturalHeight || 0; return !m || !w || !h || ('readyState' in m && m.readyState < 2) ? null : { el: m, w, h, face }; };
-    const faces = (k.dataset.face ?? '').split(',').map(Number), pic = prints.length ? seen(prints[0], faces[0]) : seen(k.parentElement!.querySelector<Media>('img:not([data-soft]),video:not([data-soft])'), faces[0]); if (!pic) return; if (prints.length) Object.assign(pic, { n: Number(k.dataset.n), still: k.dataset.still === 'true', before: prints.slice(1).map((m, i) => seen(m, faces[i + 1])).filter(Boolean) });
+    const faces = (k.dataset.face ?? '').split(',').map(Number), pic = prints.length && k.dataset.trick !== 'wall' ? seen(prints[0], faces[0]) : seen(k.parentElement!.querySelector<Media>('img:not([data-soft],.print),video:not([data-soft])'), faces[0]); if (!pic) return; if (k.dataset.trick === 'wall') pic.before = prints.map((m, i) => seen(m, faces[i + 1])).filter((x): x is Pic => !!x); else if (k.dataset.trick === 'count') { pic.n = Number(k.dataset.n); pic.of = Number(k.dataset.of); } else if (prints.length) Object.assign(pic, { n: Number(k.dataset.n), still: k.dataset.still === 'true', before: prints.slice(1).map((m, i) => seen(m, faces[i + 1])).filter(Boolean) });
     const big = document.documentElement.dataset.full ? devicePixelRatio : 0.5, W = Math.round(k.offsetWidth * big), H = Math.round(k.offsetHeight * big); if (!W || !H) return; if (k.width !== W || k.height !== H) { k.width = W; k.height = H; }
     drawTrick(k.getContext('2d')!, k.dataset.trick as TrickId, pic, W, H, t, total);
   });

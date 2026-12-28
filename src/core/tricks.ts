@@ -4,7 +4,7 @@ import { faceOf, insertOf, layOf } from './inserts.ts';
  * Ways to film or edit one shot, for any clip or photo. A trick is one line on the scene, `trick: fisheye`, so it is saved
  * and copied like any other words. `src/render/tricks.ts` draws them.
  */
-const TRICK = 'trick: ', ROW = 'row: ', ROWS = 'rows: ', INNER = 'inner: ';
+const TRICK = 'trick: ', ROW = 'row: ', ROWS = 'rows: ', INNER = 'inner: ', NTH = 'nth: ';
 export const TRICKS = [
   { id: 'fisheye', name: 'Fish eye', use: 'A round, bulging picture on black, like a skate video.', place: 0.76 },
   { id: 'circle', name: 'Glowing circle', use: 'The picture sits in a glowing circle on black.', place: 0.7 },
@@ -18,6 +18,11 @@ export const TRICKS = [
   { id: 'posts', name: 'Across two posts', use: 'One picture that runs from one social post into the next.' },
   { id: 'wide', name: 'Framed', use: 'A wide picture in a thin frame on black, with the words under it.', place: 0.66 },
   { id: 'list', name: 'Counted list', use: 'A numbered list beside a small upright picture. Each shot adds the next name.' },
+  { id: 'sketch', name: 'Half drawing', use: 'A slanted line splits the picture. One side is finished, the other is its drawing.', place: 0.74 },
+  { id: 'grow', name: 'Builds itself', use: 'It starts as a drawing. Then the real picture lands on it, piece by piece.', place: 0.78 },
+  { id: 'count', name: 'Counted cards', use: 'One full picture for each thing, with its number in the corner, like 3/8.', place: 0.74 },
+  { id: 'wall', name: 'Video wall', use: 'The camera pulls back from this shot to a curved wall of all the pictures before it.', place: 0.52 },
+  { id: 'app', name: 'Editing screen', use: 'Your picture plays in an editing program while its timeline fills up.', place: 0.83 },
 ] as const;
 export type TrickId = (typeof TRICKS)[number]['id'];
 export const trickNamed = (id: string) => TRICKS.find((t) => t.id === id);
@@ -44,13 +49,30 @@ function nested<S extends Listed>(scenes: S[]): S[] {
     return { ...s, items: [...s.items.filter((x) => !x.startsWith(INNER)), `${INNER}${seen.length - 1}${same ? ' still' : ''}`, ...before.map((x) => `${INNER}${faceOf(x.items) ?? 0.38}|${x.assets![0]}`)] };
   });
 }
+/** As many pictures as a video wall shows besides its own. More would not fit on one scene. */
+export const WALL_MOST = 8;
+/** A video wall shows every other picture of the film before it, each one once. */
+function walled<S extends Listed>(scenes: S[]): S[] {
+  return scenes.map((s, i) => {
+    if (trickOf(s.items) !== 'wall') return s; const seen = new Map<string, S>(); for (const x of scenes.slice(0, i).reverse()) if (x.assets?.[0] && x.assets[0] !== s.assets?.[0] && !seen.has(x.assets[0])) seen.set(x.assets[0], x);
+    return { ...s, items: [...s.items.filter((x) => !x.startsWith(INNER)), ...[...seen.values()].slice(0, WALL_MOST).map((x) => `${INNER}${faceOf(x.items) ?? 0.38}|${x.assets![0]}`)] };
+  });
+}
+/** Counted cards that follow each other share one count. */
+function counted<S extends Listed>(scenes: S[]): S[] {
+  const on = (i: number) => !!scenes[i] && trickOf(scenes[i]!.items) === 'count'; let n = 0; return scenes.map((s, i) => {
+    if (!on(i)) { n = 0; return s; } n++; let of = n; while (on(i + of - n + 1)) of++;
+    return { ...s, items: [...s.items.filter((x) => !x.startsWith(NTH)), `${NTH}${n}/${of}`] };
+  });
+}
+export function nthOf(items: string[]): { n: number; of: number } { const m = /^nth: (\d+)\/(\d+)$/.exec(items.find((x) => x.startsWith(NTH)) ?? ''); return m ? { n: Number(m[1]), of: Number(m[2]) } : { n: 1, of: 1 }; }
 /** The pictures before this one, nearest first, and the number of this one. */
 export function innerOf(items: string[]): { n: number; /** The camera is already here. */ still: boolean; before: { id: string; face: number }[] } {
   const all = items.filter((x) => x.startsWith(INNER)).map((x) => x.slice(INNER.length)); const at = all.find((x) => !x.includes('|')) ?? '0'; return { n: parseInt(at, 10) || 0, still: at.endsWith('still'), before: all.filter((x) => x.includes('|')).map((x) => ({ face: Number(x.split('|')[0]), id: x.slice(x.indexOf('|') + 1) })) };
 }
 /** Shots of a counted list that follow each other share one list. Their headlines are its names, and the small text of the first one is its title. */
 export function relist<S extends Listed>(all: S[]): S[] {
-  const scenes = all.some((s) => trickOf(s.items) === 'pull') ? nested(all) : all;
+  const has = (id: TrickId) => all.some((s) => trickOf(s.items) === id); let scenes = has('pull') ? nested(all) : all; if (has('count')) scenes = counted(scenes); if (has('wall')) scenes = walled(scenes);
   if (!scenes.some((s) => trickOf(s.items) === 'list')) return scenes;
   let from = 0; return scenes.map((s, i) => {
     if (trickOf(s.items) !== 'list') return s; if (!i || trickOf(scenes[i - 1]!.items) !== 'list' || i - from >= LIST_MOST) from = i;
