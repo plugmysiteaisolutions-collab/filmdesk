@@ -1,7 +1,7 @@
 import { arrivePaid } from './ticket.ts';
 import './zod.ts';
 import { startStudio } from './local/app.ts';
-import { access, arrive, confirmCode, signInPaid, unlock } from './trial.ts';
+import { access, arrive, confirmCode, leaving, signInPaid, unlock } from './trial.ts';
 import { SHELL } from './shell.ts';
 import '@fontsource/outfit/600.css'; import '@fontsource/outfit/800.css'; import '@fontsource/inter/400.css'; import '@fontsource/inter/500.css'; import '@fontsource/inter/700.css'; import '@fontsource/anton/400.css'; import '@fontsource/montserrat/800.css'; import '@fontsource/caveat/700.css';
 import '@fontsource/instrument-serif/400.css'; import '@fontsource/instrument-serif/400-italic.css'; import '@fontsource/jetbrains-mono/700.css'; import '@fontsource/space-grotesk/700.css'; import '@fontsource/sora/800.css'; import '@fontsource/bricolage-grotesque/800.css'; import '@fontsource/space-mono/700.css';
@@ -35,7 +35,7 @@ function gate(g: { state: 'bought' | 'over' | 'offline'; payUrl: string }) {
   };
   const value = (f: HTMLFormElement, n: string) => f.elements.namedItem(n) as HTMLInputElement;
   if (g.state === 'over') { const pay = document.createElement('a'); pay.className = 'btn main'; pay.href = g.payUrl || '/#contact'; pay.textContent = g.payUrl ? 'Pay for access' : 'Ask us for access'; side.append(pay); }
-  if (g.state !== 'bought') side.insertAdjacentHTML('beforeend', `<a class="btn plain" href="https://plugmysite.com/filmdesk">Sign in or create account</a>`);
+  if (g.state !== 'bought') side.insertAdjacentHTML('beforeend', `<a class="btn plain" href="https://plugmysite.com/filmdesk">Sign in or create account</a>`); side.querySelector<HTMLElement>('a[href$="/filmdesk"]')?.addEventListener('click', leaving);
   const bought = document.createElement('details'); bought.className = 'door-paid'; bought.open = g.state === 'bought'; bought.innerHTML = '<summary>Bought a video or the Business pack?</summary>';
   add('<label class="field"><span class="lab">The email you paid with</span><input name="email" type="email" required maxlength="120" autocomplete="email"></label><label class="field" hidden><span class="lab">The 6 numbers we sent you</span><input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><button class="btn plain" type="submit">Email me a code</button>', (f, say) => {
     const code = value(f, 'code'), email = value(f, 'email'), btn = f.querySelector('button')!, asked = !code.closest('label')!.hidden; btn.disabled = true;

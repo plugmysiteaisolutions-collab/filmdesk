@@ -10,4 +10,4 @@ export const TRADE_LINKS: Link[] = [['software', 'Software and AI'], ['coaches',
 /** The last day the words on these pages changed. Set it when they do: a date that moves with every build teaches search engines to ignore it. */
 export const UPDATED = '2026-12-27';
 /** The bottom of every page: all the pages, in groups someone can scan. */
-export const FOOT: [heading: string, links: Link[]][] = [...GROUPS, ['For your business', TRADE_LINKS], ['GetFilmdesk', [['/studio', 'Open the studio'], ['/about', 'About'], ['/#prices', 'Prices'], ['/#questions', 'Questions'], ['/desk', 'Research (paid)'], ['/privacy', 'Privacy'], ['/terms', 'Terms']]]];
+export const FOOT: [heading: string, links: Link[]][] = [...GROUPS, ['For your business', TRADE_LINKS], ['GetFilmdesk', [['/studio', 'Open the studio'], ['/about', 'About'], ['/#prices', 'Prices'], ['/#questions', 'Questions'], ['/privacy', 'Privacy'], ['/terms', 'Terms']]]];
