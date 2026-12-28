@@ -100,4 +100,10 @@ export const WAYS: Ad[] = [
   way('news', 'Words', 'A headline bar slides in, as on the evening news. For good news that deserves a big entrance.', { style: 'captions-bold', accent: '#ffd23f' }, 0, [
     ['dogfield', 'Off the leash', 3.4, 'Local dog finds stick, keeps it', 'Good news'], ['signal', 'Good news', 3.6, 'Woman answers phone on first ring', 'More good news'], ['cheer', 'A real laugh', 2.8, 'Now it is your turn', 'And finally'],
   ], 'jaunty'),
+  way('tunnel', 'Editing', 'Pictures fly at the camera until one fills the frame. For a year, a trip or everything you made.', { style: 'captions-bold', accent: '#ffd23f' }, 0, [
+    ['sunrise', 'Morning', 3.4, 'Where did the *year* go?'], ['forest', 'In the woods', 1.4, 'Up *here*', '', null], ['garden', 'A garden', 1.4, 'Out *there*', '', null], ['cheer', 'A real laugh', 1.6, 'With *them*', '', null], ['hammock', 'A nap', 3, 'And mostly *here*'],
+  ], 'warm'),
+  way('plain', 'Words', 'A few plain cards, one line each, then the picture. For a small joke or a quiet thought.', { style: 'editorial', accent: '#ff7a55' }, 0, [
+    ['hammock', 'A nap', 4, 'We had a plan, then saw the hammock', 'Good meeting'], ['sunrise', 'Morning', 3.8, 'Same time, next week, bring nothing', 'It’s in the calendar'],
+  ], 'warm'),
 ];
