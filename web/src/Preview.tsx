@@ -1,4 +1,4 @@
-import { createContext, type CSSProperties, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, type CSSProperties, memo, type MutableRefObject, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fitText, pose, sceneHtml, STAGE_CSS } from '../../src/render/stage.ts';
 import { relist } from '../../src/core/tricks.ts';
 import { type Asset, type Brand, type Film, file, type Format } from './api.ts';
@@ -47,7 +47,7 @@ export const Frame = memo(function Frame({ scene, brand, format, at, assets, lab
   useEffect(() => {
     if (playing === undefined) return; const from = scene.from ?? 0, off: (() => void)[] = [];
     for (const v of inner.current!.querySelectorAll('video')) {
-      const place = () => { const to = (from + (at ?? 0)) % (v.duration || Infinity); if (Math.abs(v.currentTime - to) > 0.3 || !playing) v.currentTime = to; };
+      const place = () => { const to = (from + (at ?? 0) * (scene.speed ?? 1)) % (v.duration || Infinity); v.playbackRate = scene.speed ?? 1; if (Math.abs(v.currentTime - to) > 0.3 || !playing) v.currentTime = to; };
       if (v.readyState) place(); else { v.addEventListener('loadedmetadata', place, { once: true }); off.push(() => v.removeEventListener('loadedmetadata', place)); }
       if (playing) void v.play().catch(() => undefined); else v.pause();
     }
@@ -63,8 +63,9 @@ type PlayerProps = {
   /** A new number plays it from the start, and 0 stops it. */ run?: number; sound?: Sound;
   /** Someone is being recorded while it plays, so it can't be paused or moved. */ locked?: boolean;
   /** Starts by itself and keeps looping. */ auto?: boolean;
+  /** Lets a timeline move the film, and hear which second is shown. */ seekTo?: MutableRefObject<((to: number) => void) | null>; clock?: MutableRefObject<((second: number) => void) | null>;
 };
-export function Player({ film: given, brand, format, assets, scene, onScene, auto = false, run = 0, sound, locked = false }: PlayerProps) {
+export function Player({ film: given, brand, format, assets, scene, onScene, auto = false, run = 0, sound, locked = false, seekTo, clock: hand }: PlayerProps) {
   // Shots that share a list or a picture need to know each other.
   const film = useMemo(() => ({ ...given, scenes: relist(given.scenes) }), [given]);
   const [on, setOn] = useState(auto), [t, setT] = useState<number>(), [jump, setJump] = useState(0), i = Math.min(scene, film.scenes.length - 1), s = film.scenes[i]!;
@@ -87,6 +88,7 @@ export function Player({ film: given, brand, format, assets, scene, onScene, aut
   useEffect(() => { if (run) { put(0, 0); setJump((n) => n + 1); setOn(true); } else if (!auto) { put(i, undefined); setOn(false); } }, [run, auto]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Moves to a second of the whole film. */
   const seek = (to: number) => { let k = film.scenes.length - 1; while (k > 0 && starts[k]! > to + 0.001) k--; put(k, Math.max(0, to - starts[k]!)); setJump((n) => n + 1); if (on) sound?.from(to); };
+  useLayoutEffect(() => { if (seekTo) seekTo.current = locked ? null : seek; hand?.current?.(second); });
   const play = () => { const again = second > total - 0.05 || (t === undefined && i === film.scenes.length - 1), from = again ? 0 : second; seek(from); sound?.from(from); setOn(true); }, hold = () => { setOn(false); sound?.hold(); };
   const drop = () => { if (wasOn.current) { wasOn.current = false; if (second < total - 0.05) play(); } };
   const clock = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
