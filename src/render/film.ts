@@ -58,7 +58,7 @@ async function clipSound(job: RenderJob, scenes: Scene[], tmp: string, out: stri
   for (const [i, s] of scenes.entries()) {
     const part = join(tmp, `a${i}.wav`), a = s.visual === 'footage' && s.assets[0] ? job.asset(s.assets[0]) : null;
     const silent = () => run('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', String(s.seconds), ...same, part], signal);
-    if (a?.type.startsWith('video/')) await run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-i', a.path, '-ss', String(s.from ?? 0), '-t', String(s.seconds), '-vn', '-af', 'apad', ...same, part], signal).catch(silent);
+    if (a?.type.startsWith('video/') && !s.speed) await run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-i', a.path, '-ss', String(s.from ?? 0), '-t', String(s.seconds), '-vn', '-af', 'apad', ...same, part], signal).catch(silent);
     else await silent();
     parts.push(`file 'a${i}.wav'`);
   }
@@ -102,8 +102,9 @@ export async function renderFilm(job: RenderJob, report: Report, signal: AbortSi
       const at = join(tmp, `s${i}`); mkdirSync(at, { recursive: true }); const a = (s.visual === 'footage' || s.visual === 'demo') && s.assets[0] ? job.asset(s.assets[0]) : null;
       if (a?.type.startsWith('video/') && !still) {
         report(done, total, `Preparing footage for scene ${i + 1}`); const w = Math.round((f.w * out) / 2) * 2, h = Math.round((f.h * out) / 2) * 2, size = s.visual === 'footage' ? clipSize(a.path) : [0, 0], spot = seat(w, h, size[0]!, size[1]!); if (spot) sizes[i] = `${size[0]},${size[1]}`;
-        const cover = `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}`;
-        await run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-stream_loop', '-1', '-i', a.path, '-ss', String(s.from ?? 0), '-t', String(s.seconds), '-vf', s.visual === 'demo' ? `fps=${FPS},scale='min(1920,iw)':-2` : spot ? `fps=${FPS},split[a][b];[a]${cover},scale=${Math.round(w / 32) * 2}:${Math.round(h / 32) * 2},boxblur=4:2,scale=${w}:${h}:flags=bicubic,drawbox=color=black@0.45:t=fill[soft];[b]scale=${Math.round(spot.width / 2) * 2}:${h}[clip];[soft][clip]overlay=${Math.round(spot.x)}:0` : `fps=${FPS},${cover}`, '-q:v', '2', join(at, '%04d.jpg')], signal);
+        // Slower than filmed, for a clip that has to last longer than it is.
+        const slow = s.speed ? `trim=start=${s.from ?? 0},setpts=(PTS-STARTPTS)/${s.speed},` : '', cover = `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}`;
+        await run('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', '-stream_loop', '-1', '-i', a.path, ...(s.speed ? [] : ['-ss', String(s.from ?? 0)]), '-t', String(s.seconds), '-vf', slow + (s.visual === 'demo' ? `fps=${FPS},scale='min(1920,iw)':-2` : spot ? `fps=${FPS},split[a][b];[a]${cover},scale=${Math.round(w / 32) * 2}:${Math.round(h / 32) * 2},boxblur=4:2,scale=${w}:${h}:flags=bicubic,drawbox=color=black@0.45:t=fill[soft];[b]scale=${Math.round(spot.width / 2) * 2}:${h}[clip];[soft][clip]overlay=${Math.round(spot.x)}:0` : `fps=${FPS},${cover}`), '-q:v', '2', join(at, '%04d.jpg')], signal);
       } else if (solid(s)) {
         const ps = pieces(s, brand, src), textures: Record<string, { file: string; w: number; h: number; bg: string }> = {}, tex = await browser.newPage({ viewport: { width: 1300, height: 900 }, deviceScaleFactor: 2 });
         await tex.route(/^https?:/, (r) => r.abort()); await tex.goto(pathToFileURL(html).href);

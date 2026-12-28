@@ -1,23 +1,43 @@
 import { type Ad, ADS, type Line, lineSaid, type Shot } from './realads.ts';
+import { SLOWEST, speedFor } from './pace.ts';
 
 /** One shot as it is used in an ad. The same clip can be used more than once, so each use has its own key. */
-export type Cut = { key: string; shot: Shot; seconds: number };
+export type Cut = { key: string; shot: Shot; seconds: number; /** How far into the clip it starts, for one that was cut in two or shortened from the left. */ from?: number };
 export type Row = Cut & { line: Line; say: string; /** Where it stood in the finished edit, so a shot that was left out can go back. */ pos: number };
 /** The lengths people ask for, the last card included. */
-export const LENGTHS = [10, 15, 30, 45, 60];
-export const SHORTEST = 1.5, MOST = 24;
+export const LENGTHS = [10, 15, 30, 45, 60, 90, 120, 180];
+export const SHORTEST = 1.5, MOST = 57;
 /** Our clips are four seconds long and would start again after that. Someone's own picture or video can stay longer. */
 export const longest = (own: boolean) => (own ? 15 : 4);
+/** What someone may set by hand on the timeline. */
+export const TINY = 1, LONGEST = 60;
+/** How long a shot can get by hand. `run` is how long its video is, and 0 stands for a picture or a card, which can stay as long as you like. */
+export const stretch = (from: number, run: number) => (run ? Math.min(LONGEST, Math.floor(((run - from) / SLOWEST) * 10) / 10) : LONGEST);
+const tenth = (n: number) => Math.round(n * 10) / 10;
+/** Moves one edge of a shot. The left edge also moves where the clip starts. */
+export function trim(row: Row, side: 'start' | 'end', by: number, run: number): Row {
+  const from = row.from ?? 0; if (side === 'end') return { ...row, seconds: tenth(Math.min(stretch(from, run), Math.max(TINY, row.seconds + by))) };
+  const least = run ? -from : row.seconds - LONGEST, d = tenth(Math.max(least, Math.min(row.seconds - TINY, by)));
+  return { ...row, seconds: tenth(row.seconds - d), ...(run ? { from: tenth(from + d) } : {}) };
+}
+/** Cuts a shot in two at `at` seconds. The words stay with the first half. Null when one half would be too short to see. */
+export function halve(row: Row, at: number, run: number, key: string): [Row, Row] | null {
+  const a = tenth(at), b = tenth(row.seconds - a); if (a < TINY || b < TINY) return null; const from = row.from ?? 0, speed = speedFor(row.seconds, from, run) ?? 1;
+  return [{ ...row, seconds: a }, { ...row, key, seconds: b, ...(run ? { from: tenth(from + a * speed) } : {}), line: { text: '', small: '' }, say: lineSaid({ text: '', small: '' }), pos: row.pos + 0.5 }];
+}
+/** Words on a plain card, without a picture. */
+export const CARD: Shot = { id: 'card', file: '', name: 'Text card', seconds: 3 };
 export const cutsOf = (ad: Ad): Cut[] => ad.shots.map((shot) => ({ key: shot.id, shot, seconds: shot.seconds }));
 /** The shot where the trouble ends. Without it, the middle of the film. */
 export const turnAt = (ad: Ad, cuts: Pick<Cut, 'shot'>[]) => { const i = cuts.findIndex((c) => c.shot.id === ad.turn); return i < 0 ? Math.floor((cuts.length - 1) / 2) : i; };
 
 /** Every clip once, without the sound made for the edit it comes from. */
 export const LIBRARY: Shot[] = [...new Map(ADS.flatMap((a) => a.shots).map((s) => [s.file, s])).values()].map(({ sound: _s, music: _m, ...s }) => s);
-const TOGETHER = ADS.map((a) => new Set(a.shots.map((s) => s.file)));
+/** In how many of our edits two clips are together. */
+const TOGETHER = new Map<string, number>(); for (const a of ADS) { const files = [...new Set(a.shots.map((s) => s.file))]; for (const x of files) for (const y of files) TOGETHER.set(`${x} ${y}`, (TOGETHER.get(`${x} ${y}`) ?? 0) + 1); }
 /** Clips that go with these ones first: the ones we cut together most often. */
 export function near(cuts: Pick<Cut, 'shot'>[]): Shot[] {
-  const used = new Set(cuts.map((c) => c.shot.file)), score = (f: string) => TOGETHER.reduce((n, t) => n + (t.has(f) ? [...used].filter((u) => t.has(u)).length : 0), 0) - (used.has(f) ? 1000 : 0);
+  const used = new Set(cuts.map((c) => c.shot.file)), score = (f: string) => [...used].reduce((n, u) => n + (TOGETHER.get(`${f} ${u}`) ?? 0), 0) - (used.has(f) ? 1000 : 0);
   return LIBRARY.map((s) => ({ s, n: score(s.file) })).sort((a, b) => b.n - a.n).map((x) => x.s);
 }
 /** Lines that are true for any business. They hold the place until someone writes their own. */
