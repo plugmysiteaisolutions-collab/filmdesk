@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { FORMATS } from '../src/core/formats.ts';
 import { endLine, linesFor, realAd } from '../src/core/realads.ts';
 import { Brand } from '../src/core/schema.ts';
-import { innerOf, LIST_MOST, nthOf, relist, rowsOf, cardsOf, saidOf, trickItem, TRICKS, trickOf, trickOn, WALL_MOST, withTrick, yearOf } from '../src/core/tricks.ts';
+import { crowd, innerOf, LIST_MOST, nthOf, relist, rowsOf, cardsOf, saidOf, trickItem, TRICKS, trickOf, trickOn, WALL_MOST, withTrick, writes, yearOf } from '../src/core/tricks.ts';
 import { WAYS } from '../src/core/ways.ts';
 import { sceneHtml } from '../src/render/stage.ts';
 import { styled } from '../src/core/styles.ts';
@@ -53,6 +53,10 @@ describe('effects on a shot', () => {
   });
   it('hands an effect its words, with the ones between stars marked', () => {
     expect(saidOf({ headline: 'The best *idea* wins', sub: 'Good *news*' }, '#fff')).toEqual({ words: [{ text: 'The', big: false }, { text: 'best', big: false }, { text: 'idea', big: true }, { text: 'wins', big: false }], small: 'Good news', accent: '#fff' }); expect(saidOf({ headline: ' ' }, '#fff')).toBeNull();
+  });
+  it('gives the new effects their words, and the ones that need them the other pictures', () => {
+    for (const id of ['calendar', 'finger', 'cube', 'floating', 'letters', 'typed'] as const) expect(writes(id), id).toBe(true); for (const id of ['burst', 'kaleido'] as const) expect(writes(id), id).toBe(false);
+    for (const id of ['cube', 'burst', 'letters'] as const) { expect(crowd(id), id).toBe(true); const s = relist(made(id).scenes).find((x) => trickOn(x) === id)!; expect(innerOf(s.items).before.length, id).toBeGreaterThan(0); }
   });
   it.each(FORMATS.map((f) => [f.id, f] as const))('keeps the smaller picture on the page in %s', (_, f) => { for (const id of ['circle', 'wide', 'list'] as const) { const b = roomOf(id, f); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.y).toBeGreaterThanOrEqual(0); expect(b.x + b.w).toBeLessThanOrEqual(f.w); expect(b.y + b.h).toBeLessThanOrEqual(f.h); } });
   it('writes safe pages in every shape', () => {

@@ -106,4 +106,28 @@ export const WAYS: Ad[] = [
   way('plain', 'Words', 'A few plain cards, one line each, then the picture. For a small joke or a quiet thought.', { style: 'editorial', accent: '#ff7a55' }, 0, [
     ['hammock', 'A nap', 4, 'We had a plan, then saw the hammock', 'Good meeting'], ['sunrise', 'Morning', 3.8, 'Same time, next week, bring nothing', 'It’s in the calendar'],
   ], 'warm'),
+  way('calendar', 'Lists', 'Your year, month by month, on a calendar that loses its pages. For a thank-you in December or a look back at a job.', { style: 'captions-bold', accent: '#ff7a4d' }, 5, [
+    ['worry', 'A hard call', 2, 'Jan Nobody *knew us*'], ['papers', 'Paper everywhere', 2, 'Mar We nearly *quit*'], ['signal', 'Good news', 2, 'May Then *one call*'], ['team', 'The team', 2, 'Aug Then *ten*'], ['stove', 'On the stove', 2, 'Oct Then *every table*'], ['cheer', 'A real laugh', 2.4, 'Dec *Thank you*'],
+  ], 'warm'),
+  way('finger', 'Camera', 'It asks people to put a finger on the screen, so they stop scrolling. For a reveal.', { style: 'captions-bold', accent: '#ffd23f' }, 0, [
+    ['dogfield', 'Off the leash', 5.2, 'Hold the circle, do not let go', 'You just walked my dog'], ['cheer', 'A real laugh', 2.4, 'He says *thanks*', '', null],
+  ], 'jaunty'),
+  way('cube', 'Words', 'Short words on a cube that rolls on the beat, with a picture on every side. For a slogan or a list of what you do.', { style: 'captions-bold', accent: '#ff5a3c' }, 0, [
+    ['stove', 'On the stove', 6.4, 'Fresh *bread*, hot *coffee*, warm *room*, slow *mornings*'], ['dinner', 'Dinner', 2, 'All of it *here*', '', null], ['wine', 'Pouring', 2, 'From *seven*', '', null],
+  ]),
+  way('floating', 'Words', 'One still view and one word at a time in the air, some near, some far. For a single big thought.', { style: 'captions-bold', accent: '#ffd23f' }, 0, [
+    ['forest', 'In the woods', 4.8, 'No calls no screens just *air*', 'Two hours from the city'], ['hammock', 'A nap', 3.8, 'Bring nothing but *time*'],
+  ], 'warm'),
+  way('burst', 'Editing', 'One clip bursts into everything else you filmed, and closes again. For a big number of jobs, guests or places.', { style: 'captions-bold', accent: '#ffd23f' }, 0, [
+    ['board', 'Drawing the plan', 4.4, 'One *small* idea'], ['team', 'The team', 1.5, '*Good people*', '', null], ['dinner', 'Dinner', 1.5, '*Long nights*', '', null], ['garden', 'A garden', 1.5, '*Every season*', '', null], ['cheer', 'A real laugh', 3.6, 'Now *yours*'],
+  ]),
+  way('letters', 'Words', 'A name built from strips of pictures, one letter at a time. For a place, a dish or your own name.', { style: 'cinema', accent: '#ffb45c' }, 0, [
+    ['sunrise', 'Morning', 4, '*Morning*', 'Open from six'], ['dinner', 'Dinner', 4, '*Evening*', 'Open until late'], ['wine', 'Pouring', 2.2, 'Come for *both*', '', null],
+  ], 'warm'),
+  way('typed', 'Words', 'A few honest lines typed on black, then one wide picture. For a story with a turn at the end.', { style: 'editorial', accent: '#ffd84a' }, 0, [
+    ['sunrise', 'Morning', 7, 'I said one more year, I said that for six years, then I stopped saying it', 'Day one'], ['go', 'Pressing go', 2.2, 'Your *turn*', '', null],
+  ], 'warm'),
+  way('kaleido', 'Editing', 'Mirrors turn until the real picture opens. For a drop, a menu or a new color.', { style: 'captions-bold', accent: '#ff8ad1' }, 1, [
+    ['wine', 'Pouring', 3, 'Something *new*'], ['forest', 'In the woods', 3, 'Something *wild*'], ['sunrise', 'Morning', 3, 'Something *for you*'],
+  ]),
 ];

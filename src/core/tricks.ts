@@ -37,6 +37,14 @@ export const TRICKS = [
   { id: 'news', name: 'News bar', use: 'A headline bar slides in under a picture that jumps closer. The small text is its label.' },
   { id: 'tunnel', name: 'Photo tunnel', use: 'Your pictures fly past the camera from the middle, until this one fills the frame.' },
   { id: 'plain', name: 'Plain cards first', use: 'A few plain cards say your words one by one, then the picture opens. Put a comma where a new card starts.' },
+  { id: 'calendar', name: 'Year on a calendar', use: 'A calendar page falls off with each shot. Begin the words with the month or the day, like Jan.' },
+  { id: 'finger', name: 'Finger on the circle', use: 'A black screen asks people to hold the circle. Then it opens into your picture. The small text comes last.' },
+  { id: 'cube', name: 'Word cube', use: 'Your words on the sides of a rolling cube, with your pictures behind them. Put a comma where a new side starts.' },
+  { id: 'floating', name: 'Words in the air', use: 'Each word hangs in the air, near or far. At the end only the last one stays.' },
+  { id: 'burst', name: 'Burst', use: 'The picture bursts into tiles of your other shots, then comes back together.', place: 0.78 },
+  { id: 'letters', name: 'Letter by letter', use: 'A name of up to ten letters, one on each strip of a picture. The word between stars is the name.' },
+  { id: 'typed', name: 'Typed on black', use: 'Lines are typed on black, one under the other, then the picture opens. Put a comma where a new line starts.' },
+  { id: 'kaleido', name: 'Kaleidoscope', use: 'Turning mirrors that open into the real picture.', place: 0.76 },
 ] as const;
 export type TrickId = (typeof TRICKS)[number]['id'];
 export const trickNamed = (id: string) => TRICKS.find((t) => t.id === id);
@@ -47,7 +55,7 @@ export const withTrick = (items: string[], id: TrickId | null) => [...items.filt
 /** These lie still, also when they come from a clip, so that each picture fits the print it turns into. */
 export const lies = (t: TrickId | null): t is 'pull' | 'dive' => t === 'pull' || t === 'dive';
 /** These show other pictures of the film beside their own. */
-export const crowd = (t: TrickId | null) => t === 'wall' || t === 'nine' || t === 'strips' || t === 'wedges' || t === 'year' || t === 'tunnel';
+export const crowd = (t: TrickId | null) => t === 'wall' || t === 'nine' || t === 'strips' || t === 'wedges' || t === 'year' || t === 'tunnel' || t === 'cube' || t === 'burst' || t === 'letters';
 export const isTrick = (x: string) => x.startsWith(TRICK);
 /** The trick a scene really shows. A layout with its own picture window, or a moment laid over the clip, wins. */
 export const trickOn = (s: { visual: string; items: string[] }): TrickId | null => (s.visual === 'footage' && !layOf(s.items) && !insertOf(s.items) ? trickOf(s.items) : null);
@@ -115,7 +123,7 @@ export function yearOf(s: Pick<Listed, 'headline' | 'sub'>): { from: string; to:
 }
 export type Said = { words: { text: string; big: boolean }[]; small: string; accent: string };
 /** Effects that set the words themselves, as part of the picture. */
-export const writes = (t: TrickId | null) => t === 'block' || t === 'split' || t === 'news' || t === 'plain';
+export const writes = (t: TrickId | null) => t === 'block' || t === 'split' || t === 'news' || t === 'plain' || t === 'calendar' || t === 'finger' || t === 'cube' || t === 'floating' || t === 'letters' || t === 'typed';
 /** The words one by one. Those between stars are the big ones. */
 export function saidOf(s: Pick<Listed, 'headline' | 'sub'>, accent: string): Said | null {
   let big = false; const words = s.headline.split(/(\*)/).flatMap((x) => { if (x === '*') { big = !big; return []; } return x.split(/\s+/).filter(Boolean).map((text) => ({ text, big })); }); return words.length ? { words: words.slice(0, 24), small: (s.sub ?? '').replaceAll('*', '').trim(), accent } : null;
