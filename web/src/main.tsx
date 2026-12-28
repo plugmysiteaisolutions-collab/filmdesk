@@ -42,6 +42,7 @@ import { PersonalPage } from './pages/Personal.tsx';
 import { CardPage, CardsPage } from './pages/Cards.tsx';
 import { PlaybookPage, PlaybooksPage } from './pages/Playbooks.tsx';
 import { DeskPage, HelpPage, SettingsPage } from './pages/Desk.tsx';
+import { Icon } from './Icon.tsx';
 import { SharedPage } from './pages/Shared.tsx';
 
 const NAV = [['Sell', [['home', 'Overview'], ['clients', 'Clients'], ['orders', 'Film orders'], ['solutions', 'Solutions']]], ['Create', [['autopilot', 'Autopilot'], ['automations', 'Automations'], ['films/site', 'Website to ad'], ['films/real', 'Real footage ad'], ['films/mine', 'Your own video'], ['films/clips', 'Long video into clips'], ['films/workflows', 'Workflows'], ['films/stories', 'Scene by scene'], ['films', 'Films'], ['cards', 'Posts and memes']]], ['Plan', [['playbooks', 'Playbooks'], ['reach', 'Get seen'], ['ads', 'Ad campaigns'], ['campaigns', 'Campaigns'], ['calendar', 'Calendar'], ['results', 'Results']]], ['Set up', [['brand', 'Company'], ['connect', 'Connect']]]] as const;
@@ -60,7 +61,7 @@ function LiveNav({ at }: { at: string }) {
   const [open, set] = useState(false), here = (k: string) => (at === k ? 'page' as const : undefined); useEffect(() => set(false), [at]);
   useEffect(() => { if (!open) return; const key = (e: KeyboardEvent) => e.key === 'Escape' && set(false); addEventListener('keydown', key); return () => removeEventListener('keydown', key); }, [open]);
   return <nav className={`nav${open ? ' open' : ''}`} aria-label="Main"><a className="home" href="/" aria-label="GetFilmdesk front page"><Logo /></a><WhoseStudio />
-    <div className="links"><div>{FRONT.map(([k, n, short]) => <a key={k} href={`#${k}`} className={short ? undefined : 'extra-link'} aria-current={here(k)}><span className="long">{n}</span>{short && <span className="short">{short}</span>}</a>)}</div>
+    <div className="links"><div>{FRONT.map(([k, n, short]) => <a key={k} href={`#${k}`} className={short ? undefined : 'extra-link'} aria-current={here(k)}><Icon of={k} /><span className="long">{n}</span>{short && <span className="short">{short}</span>}</a>)}</div>
       <div>{LIVE_NAV.map(([group, list]) => { const inside = list.some(([k]) => k === at); return <details key={`${group}${inside}`} open={inside || undefined}><summary>{group}</summary><div>{list.map(([k, n]) => <a key={k} href={`#${k}`} aria-current={here(k)}>{n}</a>)}</div></details>; })}</div></div>
     <a className="btn main" href="#help">Have us make it</a><button type="button" className={`menu-btn${FRONT.some(([k, , short]) => short && k === at) ? '' : ' here'}`} aria-expanded={open} onClick={() => set(!open)}>{open ? 'Close' : 'More'}</button></nav>;
 }

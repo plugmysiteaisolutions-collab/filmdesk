@@ -1,7 +1,7 @@
 import { onPhone, PostIt } from '../Share.tsx';
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { access, needAccess } from '../trial.ts';
-import { Card, cardNotes, draftCard, SIZES, type Template, template, TONES } from '../../../src/core/cards.ts';
+import { Card, cardNotes, draftCard, FRESH, SIZES, type Template, template, TONES } from '../../../src/core/cards.ts';
 import { Brand as Shape } from '../../../src/core/schema.ts';
 import { CARD_CSS, cardHtml, fitCard } from '../../../src/render/card.ts';
 import { MOVE, MOVES, type Move, moveOf, mover } from '../../../src/render/cardmove.ts';
@@ -53,7 +53,8 @@ export function CardsPage({ options }: { options: Options }) {
   return <Page title="Posts and *memes*" lead="Pick a layout and change the words. Download it as a picture or a short video. Everything is drawn here, so there is no film still or celebrity photo to license."><CardStyles />
     <div className="ntabs tabs" role="group" aria-label="Kind of post">{([['all', 'Everything'], ...kinds.map((k) => [k, KIND[k]] as const), ...(data.length ? [['mine', 'Yours'] as const] : [])] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); sessionStorage.setItem('cards.kind', k); }}>{n} <small>{k === 'mine' ? data.length : k === 'all' ? options.templates.length : options.templates.filter((t) => t.kind === k).length}</small></button>)}</div>
     {(kind === 'mine' || (kind === 'all' && data.length > 0)) && <section><h2>Yours</h2><ul className="shelf">{(kind === 'all' ? data.slice(0, 5) : data).map((c) => <li key={c.id}><a href={`#cards/${c.id}`}><CardView card={c} brand={brand} /><b>{c.lines[0]?.replaceAll('*', '') || template(c.template).name}</b><span className="dim">{template(c.template).name}</span></a></li>)}</ul></section>}
-    {kinds.map((k) => { const some = list.filter((t) => t.kind === k); return some.length > 0 && <section key={k}><h2>{KIND[k]}</h2><Shelf list={some} brand={brand} /></section>; })}</Page>;
+    {kind === 'all' && <section className="newnow"><header><div><h2 className="big">New <em>this week</em></h2><p>The pictures people are sharing right now.</p></div></header><Shelf list={FRESH.flatMap((id) => options.templates.filter((t) => t.id === id))} brand={brand} /></section>}
+    {kinds.map((k) => { const some = list.filter((t) => t.kind === k && !(kind === 'all' && FRESH.includes(t.id))); return some.length > 0 && <section key={k}><h2>{KIND[k]}</h2><Shelf list={some} brand={brand} /></section>; })}</Page>;
 }
 
 /** Changes that are not saved yet, kept for this visit so that going back or trying another layout loses nothing. */

@@ -8,7 +8,7 @@ import { STYLE_IDS } from '../../../src/core/styles.ts';
 import { TEMPLATES, templateOf } from '../../../src/core/talk.ts';
 import { CutDemo, OPENING, PlayHere, Quiet, RealAd, Watch } from '../Filmed.tsx';
 import { ROW } from '../moments.ts';
-import { DESIGN_ADS, GROUPS, NICHE_ADS, WAY_ADS } from '../Graphic.tsx';
+import { DESIGN_ADS, GROUPS, NEW_ADS, NICHE_ADS, WAY_ADS } from '../Graphic.tsx';
 import { useInfo } from './api.ts';
 import { cost } from './Budget.tsx';
 import { openNext, startFrom } from './draft.ts';
@@ -59,6 +59,9 @@ export function FrontPage() {
       <li><a href="#website" onClick={toField('website')}><Quiet src="/real/light/team.mp4" poster="/real/light/team.webp" /><h3>From your website</h3><p>Paste the address. We write a first ad from your own pictures and words.</p><b>Paste my website</b></a></li>
       <li><a href="#ads"><Tile ad="design-home-tour" /><h3>From your kind of business</h3><p>Pick one of {NICHE_ADS.length} finished edits, then swap in your words, pictures and colors.</p><b>See the {NICHE_ADS.length} edits</b></a></li>
       <li><a href="/studio#films/mine" onClick={keep}><Quiet src="/real/light/solo.mp4" poster="/real/light/solo.webp" /><h3>From your own video</h3><p>Film yourself or bring a clip. Cut the pauses, add captions, show your product.</p><b>Use my video</b></a></li></ul></section>
+
+    <section className="self fresh" id="new"><header><div><h2>New <em>this week</em></h2><p className="lead">The formats people are sharing right now, ready for your pictures and your words.</p></div><a className="btn" href="/studio#films/real">Try one</a></header>
+      <ul className="films">{NEW_ADS.map((a) => <li key={a.id}><PlayHere ad={a.id} name={a.name} note={a.use} href={`/studio#films/real/${a.id}`} onMake={() => pick(a.id)} /></li>)}</ul></section>
 
     <Pick onPick={pick} />
 
