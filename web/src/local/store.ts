@@ -6,7 +6,8 @@ import { records } from './files.ts';
 type Row = { data: object; version: number; updated: string };
 /** Matches the server's own error, so the routes answer the same way. */
 export class Conflict extends Error { override name = 'Conflict'; }
-export const HOME = 'mine';
+export { HOME } from './whose.ts';
+import { HOME } from './whose.ts';
 
 /** The studio's storage for one visitor, in their own browser. It has no keys, sessions or public links, because there is no server behind it. */
 export class LocalStore implements Keep {
