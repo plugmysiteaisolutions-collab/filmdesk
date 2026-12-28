@@ -69,9 +69,13 @@
     "@vitejs/plugin-react": "^6.4.0",
     "concurrently": "^10.1.0",
     "langsmith": "^0.16.2",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.6",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "sharp": "$sharp",
+    "tar": "^8.2.3"
   }
 }

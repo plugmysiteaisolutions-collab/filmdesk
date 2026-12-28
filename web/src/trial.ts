@@ -64,15 +64,24 @@ export function signOut() {
 export function upgrades(pass: string, email: string) {
   try { const p = JSON.parse(atob(pass.split('.')[1]!.replaceAll('-', '+').replaceAll('_', '/'))) as { k?: unknown; e?: unknown }; return p.k === 'paid' && !!email && p.e === email; } catch { return false; }
 }
+/** Who a pass is for, to ask before using it. The server still checks it. */
+const passFor = (pass: string) => { try { return String((JSON.parse(atob(pass.split('.')[1]!.replaceAll('-', '+').replaceAll('_', '/'))) as { e?: unknown }).e ?? ''); } catch { return ''; } };
 /** When the pass itself says it runs out. 0 if it cannot be read. */
 export function passEnds(pass: string) {
   try { const exp = (JSON.parse(atob(pass.split('.')[1]!.replaceAll('-', '+').replaceAll('_', '/'))) as { exp?: number }).exp; return typeof exp === 'number' ? exp : 0; } catch { return 0; }
 }
+/** Called on the way to PlugMySite's sign-in, so the way back is known and expected. */
+export const leaving = () => { try { sessionStorage.setItem('back', location.hash); sessionStorage.setItem('signing-in', '1'); } catch { /* They land on the start page instead, and are asked once. */ } };
 /** Runs before the studio starts. Checks what is kept with the server, and says whether to open the studio. */
 export async function arrive(): Promise<{ state: 'open' } | { state: 'over' | 'offline'; payUrl: string }> {
   // A sign-up finished on PlugMySite's page arrives after the #. It replaces an open studio's pass only with a paid one for the same email.
   const handed = /^#pass=(FDP\.[\w-]+\.[\w-]+)$/.exec(location.hash)?.[1];
-  if (handed) { const back = sessionStorage.getItem('back') ?? ''; sessionStorage.removeItem('back'); history.replaceState(null, '', location.pathname + location.search + (/^#[\w/-]+$/.test(back) ? back : '')); if (!read().pass || !access().open || (!access().paid && upgrades(handed, access().email))) write({ ...read(), pass: handed, until: 0, kind: undefined }); }
+  if (handed) {
+    const back = sessionStorage.getItem('back') ?? ''; sessionStorage.removeItem('back'); history.replaceState(null, '', location.pathname + location.search + (/^#[\w/-]+$/.test(back) ? back : ''));
+    // A link can come from anyone, so a pass that this browser did not ask for is used only after the person agrees.
+    const asked = !!sessionStorage.getItem('signing-in'); sessionStorage.removeItem('signing-in');
+    if ((asked || confirm(`Open the studio as ${passFor(handed)}?`)) && (!read().pass || !access().open || (!access().paid && upgrades(handed, access().email)))) write({ ...read(), pass: handed, until: 0, kind: undefined });
+  }
   const o = await offer(), kept = read();
   // No answer from the site: trust a pass that has not run out, and otherwise wait.
   const signin = o.signin ?? kept.signin ?? '';

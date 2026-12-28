@@ -38,7 +38,7 @@ function pull(raw: string, want: Want, hops = 0): Promise<{ url: string; body: B
       lookup: publicLookup,
     }, (res) => {
       const code = res.statusCode ?? 0, to = res.headers.location;
-      if (code >= 300 && code < 400 && to) { res.destroy(); if (hops >= 4) return reject(new SiteError('That site redirects too many times.')); return pull(new URL(to, url).href, want, hops + 1).then(resolve, reject); }
+      if (code >= 300 && code < 400 && to) { res.destroy(); if (hops >= 4) return reject(new SiteError('That site redirects too many times.')); if (!URL.canParse(to, url)) return reject(new SiteError('That site redirects to an address that does not work.')); return pull(new URL(to, url).href, want, hops + 1).then(resolve, reject); }
       if (code >= 400) { res.destroy(); return reject(new SiteError(`The site answered with error ${code}.`)); }
       if (!want.type.test(res.headers['content-type'] ?? '')) { res.destroy(); return reject(new SiteError(want.wrong)); }
       const parts: Buffer[] = []; let size = 0;

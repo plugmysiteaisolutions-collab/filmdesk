@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { access, proof } from './trial.ts';
+import { access, proof, leaving } from './trial.ts';
 import { useAction } from './api.ts';
 import { Button, Problem } from './ui.tsx';
 
@@ -26,7 +26,7 @@ export function AiChoice() {
   };
   return <div className="ai-choice">
     <label><input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} /> Use AI to suggest lines <span className="dim">Paid plans</span></label>
-    {told && !paid && <p className="upsell" role="status">{a.paid ? 'Sign in to use AI suggestions.' : 'AI suggestions come with a paid plan.'} {!a.paid && a.email ? <a className="btn main" href="#account">Upgrade</a> : <a className="btn main" href={SIGN_UP}>Sign in</a>}</p>}
+    {told && !paid && <p className="upsell" role="status">{a.paid ? 'Sign in to use AI suggestions.' : 'AI suggestions come with a paid plan.'} {!a.paid && a.email ? <a className="btn main" href="#account">Upgrade</a> : <a className="btn main" href={SIGN_UP} onClick={leaving}>Sign in</a>}</p>}
   </div>;
 }
 

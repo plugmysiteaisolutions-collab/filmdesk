@@ -18,7 +18,7 @@ test('search engines and assistants get the answers, the map of pages and permis
 });
 
 test('every page for search engines is linked, has its own words, and points at files that exist', () => {
-  const paths = GUIDES.map((g) => g.path), real = new Set(['/', '/studio', '/desk', '/privacy', '/terms', ...paths]); expect([...GUIDE_LINKS, ...TRADE_LINKS].map(([p]) => p).sort()).toEqual([...paths].sort());
+  const paths = GUIDES.map((g) => g.path), real = new Set(['/', '/studio', '/privacy', '/terms', ...paths]); expect([...GUIDE_LINKS, ...TRADE_LINKS].map(([p]) => p).sort()).toEqual([...paths].sort());
   for (const k of ['title', 'about', 'h1', 'lead'] as const) expect(new Set(GUIDES.map((g) => g[k])).size, k).toBe(GUIDES.length);
   for (const g of GUIDES) {
     const html = guideHtml(g); expect(html).toContain(`<link rel="canonical" href="https://getfilmdesk.com${g.path}">`); expect(html).not.toContain('noindex'); const words = html.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').split(/\s+/).length; expect(words, g.path).toBeGreaterThan(300); expect(html.match(/<h1/g)).toHaveLength(1); expect(html).not.toMatch(/undefined|NaN/); expect(`${g.title} | GetFilmdesk`.length, g.title).toBeLessThanOrEqual(65); expect(g.about.length, g.path).toBeLessThanOrEqual(160);

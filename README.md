@@ -194,11 +194,11 @@ With an AI key and a paid pass, an agent directs the scenes (`src/core/direct.ts
 
 The voice is [Kokoro](https://github.com/hexgrad/kokoro) (model and voices, Apache 2.0), run with Transformers.js (Apache 2.0). Pronunciation comes from the CMU Pronouncing Dictionary (BSD). eSpeak (GPL) is deliberately not used. The model, about 90 MB, is downloaded from Hugging Face the first time.
 
-## Research desk (`/desk`)
+## AI website ads and research
 
 **Selling the AI website ad.** One payment makes one website's ad ($49 unless `STUDIO_AD_PRICE` says otherwise). Set `STUDIO_AD_PAY_URL` to a Stripe payment link that returns to `/studio?ad={CHECKOUT_SESSION_ID}`, `STRIPE_AD_LINK` to that link's id, `STRIPE_KEY` to a restricted key that can only read checkout sessions, and connect Vercel Blob. `npm run code -- ad` makes a one-time code for someone who paid another way.
 
-Paid plans and the team research TikTok, YouTube and Reddit on demand and get a week of videos: hooks, shot lists, captions, a calendar file and a link into the film maker. Set on the site's server:
+The research page (`/desk`) was taken off the site on 2026-12-27. Its server half is still in `src/site/research.ts`, for paid passes only, so it can return inside the studio. Set on the site's server:
 
 - `MONID_API_KEY`: from app.monid.ai. Only the `/free/` endpoints are called (50 an hour, 200 a day for the account).
 - `FILMDESK_ADMINS`: emails, comma separated, that see the team lab after signing in.
