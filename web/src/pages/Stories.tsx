@@ -25,7 +25,7 @@ const kept = (): Words | undefined => { try { return (JSON.parse(localStorage.ge
 
 /** Their business, shown on whichever design they pick. */
 function Yours({ value, change }: { value: Words; change: (x: Partial<Words>) => void }) {
-  return <section className="yours" aria-label="Your business on this film"><h2>Put your business on it</h2>
+  return <section className="onit" aria-label="Your business on this film"><h2>Put your business on it</h2>
     <div className="grid three"><Field label="Business name"><input maxLength={60} value={value.name} onChange={(e) => change({ name: e.target.value })} /></Field><Field label="Your message"><input maxLength={80} value={value.claim} placeholder="Hot bread by seven, every day" onChange={(e) => change({ claim: e.target.value })} /></Field><Field label="Last line"><input maxLength={80} value={value.closing} placeholder="Order by 6 tonight" onChange={(e) => change({ closing: e.target.value })} /></Field></div>
     <p className="hint">These stay on every design you try. Tap any other line in the script to change it.</p></section>;
 }

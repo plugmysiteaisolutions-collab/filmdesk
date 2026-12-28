@@ -5,7 +5,7 @@ import { guessPreset } from '../../../src/core/presets.ts';
 import { type Seen } from '../../../src/core/talk.ts';
 import { styled } from '../../../src/core/styles.ts';
 import type { Spoken } from '../../../src/core/voice.ts';
-import { type Asset, type Brand, call, file, go, type Reviewed, type Saved, useAction, useData } from '../api.ts';
+import { type Asset, type Brand, call, file, go, type Reviewed, type Saved, useAction } from '../api.ts';
 import { Designs, filmOf, from, type Look, Looks, useAgent } from '../Look.tsx';
 import { MEDIA, readable } from '../photo.ts';
 import { Reel } from '../Peek.tsx';
@@ -13,7 +13,7 @@ import { Player } from '../Preview.tsx';
 import { bring, type Shown, Worded } from '../Worded.tsx';
 import { Button, Field, Page, Problem, Waiting } from '../ui.tsx';
 import { wav } from '../wav.ts';
-import { Brand as Business } from '../../../src/core/schema.ts';
+import { useNamed } from '../named.tsx';
 import { clipUrl } from '../Filmed.tsx';
 
 const VIDEO = 'video/mp4,video/quicktime,video/webm', LANGUAGES = [['english', 'English'], ['spanish', 'Spanish'], ['french', 'French'], ['german', 'German'], ['portuguese', 'Portuguese'], ['italian', 'Italian']] as const;
@@ -35,7 +35,7 @@ const isWide = (a: Saved<Asset>) => new Promise<boolean>((ok) => { const url = f
 
 /** Your own clip: cut it into pieces, caption each one, and cover any of them with a picture while the voice goes on. */
 export function MyVideoPage() {
-  const { data: own, error: bad } = useData<Brand | null>('/brand'), [typed, setTyped] = useState(''), brand = useMemo(() => own ?? Business.parse({ name: typed.trim() || 'Your business' }), [own, typed]), [clip, setClip] = useState<Clip>(), [shown, setShown] = useState<Shown[]>(), { busy, error, run } = useAction();
+  const { brand, error: bad, naming, ready } = useNamed(), [clip, setClip] = useState<Clip>(), [shown, setShown] = useState<Shown[]>(), { busy, error, run } = useAction();
   const open = (b: Blob, name: string, say?: string[]) => run('open', async () => {
     const total = await measure(b); if (total < 1.5) throw new Error('That video is too short. Use one of at least two seconds.'); if (total > 600) throw new Error('Use a video of up to ten minutes.');
     const { soundOf } = await import('../local/hear.ts'), sound = await soundOf(b, 24_000); setClip({ asset: await add(name, b), blob: b, total, sound, ...(say ? { say } : {}) });
@@ -43,9 +43,7 @@ export function MyVideoPage() {
   const pick = (files: File[]) => run('pics', async () => setShown(await bring(files)));
   const lead = 'Use any video or photos, with every caption look and design. Nobody has to talk in it.';
   const sample = () => run('sample', async () => { const got = await bring(await Promise.all(SHOWN.map(([id]) => ours(id)))); setShown(got.map((s, i) => ({ ...s, text: SHOWN[i]![1] }))); });
-  // Someone who has not told us their name yet types it next to the button that makes the video.
-  const naming = own ? null : <Field label="Your business name" hint="It goes on the last card."><input maxLength={80} value={typed} onChange={(e) => setTyped(e.target.value)} /></Field>, ready = async () => { if (own) return; if (!typed.trim()) throw new Error('Type your business name first.'); await call('/brand', 'PUT', brand); };
-  if (own === undefined) return <Page title="Your own *video*"><Waiting error={bad} /></Page>;
+  if (!brand) return <Page title="Your own *video*"><Waiting error={bad} /></Page>;
   if (shown) return <Worded first={shown} brand={brand} naming={naming} ready={ready} again={() => setShown(undefined)} />;
   if (clip) return <Cutter key={clip.asset.id} clip={clip} brand={brand} naming={naming} ready={ready} again={() => setClip(undefined)} words={() => { setShown([{ asset: clip.asset, blob: clip.blob, seconds: clip.total, text: '' }]); setClip(undefined); }} />;
   return <Page title="Your own *video*" lead={lead}><div className="bring">

@@ -143,8 +143,6 @@ html.fd .bys ol>li{grid-template-columns:120px minmax(0,1fr);padding:18px;gap:20
 @media(max-width:900px){.yours{grid-template-columns:1fr}.start-row>header nav button{display:none}.siderow{grid-auto-columns:42vw}.siderow:has(.square){grid-auto-columns:58vw}}
 @media(prefers-reduced-motion:reduce){.siderow video,.siderow .cardview{transition:none}}
 @media(max-width:700px){html.fd .haves{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}html.fd .haves li.wide{grid-column:span 2}html.fd .haves li:not(.wide) i{height:190px}html.fd .haves li:not(.wide) video{object-position:50% 45%}html.fd .haves a>div{padding:14px 16px 18px}html.fd .haves a>div>b{font-size:18px}.trio span{font-size:12px;padding:5px 10px;left:6px;bottom:8px;white-space:nowrap}}
-.whose form{margin:0!important}html.fd .whose .flow{background:none;padding:0;box-shadow:none}
-.whose{overflow:hidden}@media(max-width:900px){.whose .peek{height:230px}}
 
 /* One offer as a set of ads: the questions stay next to the ads they change. */
 .pitch{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:clamp(28px,4vw,64px);align-items:start}.pitch .flow{margin:0}
@@ -212,3 +210,12 @@ html.fd .bys ol>li{grid-template-columns:120px minmax(0,1fr);padding:18px;gap:20
 .more{border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);padding:16px 0}.more summary{font-weight:600;cursor:pointer}.more>.flow{margin-top:20px}
 html.fd .brandgrid{grid-template-columns:minmax(0,1fr) minmax(240px,330px);gap:clamp(28px,4vw,64px)}.brandgrid .flow{margin:0;max-width:none}.readsite{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end;background:var(--card);border-radius:20px;padding:20px}
 @media(max-width:900px){.newfilm,html.fd .brandgrid{grid-template-columns:minmax(0,1fr)}.newfilm>aside,html.fd .brandgrid aside{position:static;order:-1;grid-auto-flow:row;grid-template-columns:minmax(0,1fr);width:min(100%,250px);margin:auto}.tales ul{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:200px;overflow-x:auto;scrollbar-width:none;padding:3px;margin-inline:-3px}}
+.showing{display:flex;flex-wrap:wrap;gap:18px 32px;align-items:center;justify-content:space-between;background:var(--card);border-radius:28px;padding:clamp(22px,3vw,36px);margin:0 0 28px}.showing>div:first-child{flex:1 1 280px}html.fd .page>.showing h2,.showing h2{margin:0 0 6px;font-size:30px}.showing p{margin:0;color:var(--dim)}.showing .problem{flex-basis:100%}
+.sampled{min-width:0;overflow:hidden;border:1.5px dashed var(--line);border-radius:28px;padding:clamp(18px,3vw,36px)}.tagged{display:inline-block;margin:0 0 20px;padding:7px 14px;border-radius:99px;background:var(--ink);color:#fff;font-size:14px;font-weight:500}
+.cal .post.maybe{background:none;border:1.5px dashed #b9b6ae;color:var(--dim)}.cal .post.maybe:hover{border-color:var(--ink);color:var(--ink)}
+.onit{background:var(--card);border-radius:28px;padding:clamp(22px,3vw,36px);margin:28px 0}html.fd .page>.onit h2{margin:0 0 18px;font-size:30px}
+.tries{margin:0 0 20px}.tries p{margin:0 0 8px}.openers{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}.openers li{background:var(--card);border-radius:16px;padding:16px 18px}.openers p{margin:6px 0 0;color:var(--dim);overflow-wrap:anywhere}
+.aside-look{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:clamp(24px,4vw,56px);align-items:start}.aside-look figure{margin:0;position:sticky;top:24px}@media(max-width:900px){.aside-look{grid-template-columns:1fr}.aside-look figure{display:none}}
+@media(max-width:900px){html.fd .lookpick .pairs2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}html.fd .lookpick .pairs2>*{width:auto!important}}
+@media(max-width:900px){.sampled .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.sampled .two{grid-template-columns:minmax(0,1fr)}}
+.sampled{display:grid;grid-template-columns:minmax(0,1fr);gap:36px}.sampled .tagged{justify-self:start;margin:0}.sampled>*{margin-block:0!important}
