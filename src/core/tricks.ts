@@ -32,6 +32,9 @@ export const TRICKS = [
   { id: 'signal', name: 'Losing signal', use: 'Phone signal bars that go down with each shot, until there are none.', place: 0.62 },
   { id: 'cutout', name: 'Paper cut-out', use: 'Two flat colors, like cut paper, that open into the real shot.', place: 0.74 },
   { id: 'trail', name: 'Line of light', use: 'A glowing line is drawn across the picture.', place: 0.76 },
+  { id: 'block', name: 'Word block', use: 'Your words fill the picture as one block, in mixed sizes. Words between stars are the biggest and colored.' },
+  { id: 'split', name: 'Split title', use: 'A wide picture on black, with half of your words on the left and half on the right.' },
+  { id: 'news', name: 'News bar', use: 'A headline bar slides in under a picture that jumps closer. The small text is its label.' },
 ] as const;
 export type TrickId = (typeof TRICKS)[number]['id'];
 export const trickNamed = (id: string) => TRICKS.find((t) => t.id === id);
@@ -107,4 +110,11 @@ export function rowsOf(s: Listed): { title: string; total: number; names: string
 /** The number that counts up, what it counts from and the words after it. The caption leaves these words to the picture. */
 export function yearOf(s: Pick<Listed, 'headline' | 'sub'>): { from: string; to: string; under: string } | null {
   const m = /^\s*(\d{1,6})\s*(.{0,60})$/.exec(s.headline.replaceAll('*', '')); if (!m || Number(m[1]) < 1) return null; return { from: String(Number(m[1]) - 1).padStart(m[1]!.length, ' '), to: m[1]!, under: (m[2] || s.sub || '').trim() };
+}
+export type Said = { words: { text: string; big: boolean }[]; small: string; accent: string };
+/** Effects that set the words themselves, as part of the picture. */
+export const writes = (t: TrickId | null) => t === 'block' || t === 'split' || t === 'news';
+/** The words one by one. Those between stars are the big ones. */
+export function saidOf(s: Pick<Listed, 'headline' | 'sub'>, accent: string): Said | null {
+  let big = false; const words = s.headline.split(/(\*)/).flatMap((x) => { if (x === '*') { big = !big; return []; } return x.split(/\s+/).filter(Boolean).map((text) => ({ text, big })); }); return words.length ? { words: words.slice(0, 24), small: (s.sub ?? '').replaceAll('*', '').trim(), accent } : null;
 }

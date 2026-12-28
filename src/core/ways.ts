@@ -91,4 +91,13 @@ export const WAYS: Ad[] = [
   way('trail', 'Camera', 'A line of light is drawn over your picture. For evenings, parks and anything with a little magic.', { style: 'cinema', accent: '#ffc27a' }, 1, [
     ['window', 'One light on', 2.8, 'Somewhere *a light is on*'], ['skyline', 'The city', 2.8, 'and the city *is yours*'],
   ], 'warm'),
+  way('block', 'Words', 'One block of words in mixed sizes, right over the picture. For a line you want people to remember.', { style: 'captions-bold', accent: '#c8ff4d' }, 1, [
+    ['window', 'One light on', 3.3, 'The best *idea* came at two at *night*'], ['sunrise', 'Morning', 3.6, 'So go to bed and *leave* the window *open*'],
+  ], 'warm'),
+  way('split', 'Words', 'A wide picture on black with a word on each side. For chapters, places and a day in your life.', { style: 'captions-bold', accent: '#ffd23f' }, 0, [
+    ['dinner', 'Dinner', 2.4, 'Table *six*'], ['stove', 'On the stove', 2.4, 'Almost *ready*'], ['cheer', 'A real laugh', 2.4, 'Worth *it*'],
+  ], 'jaunty'),
+  way('news', 'Words', 'A headline bar slides in, as on the evening news. For good news that deserves a big entrance.', { style: 'captions-bold', accent: '#ffd23f' }, 0, [
+    ['dogfield', 'Off the leash', 3.4, 'Local dog finds stick, keeps it', 'Good news'], ['signal', 'Good news', 3.6, 'Woman answers phone on first ring', 'More good news'], ['cheer', 'A real laugh', 2.8, 'Now it is your turn', 'And finally'],
+  ], 'jaunty'),
 ];
