@@ -1,4 +1,4 @@
-import { crowd, rowsOf, type Said, type TrickId } from '../core/tricks.ts';
+import { cardsOf, crowd, rowsOf, type Said, type TrickId } from '../core/tricks.ts';
 import { type Format } from '../core/formats.ts';
 import type { Scene } from '../core/schema.ts';
 
@@ -254,12 +254,33 @@ function news(c: C, p: Pic, W: number, H: number, t: number, total: number) {
   lines.forEach((y, i) => { const k = 1 - (1 - cl((t - 0.3 - i * 0.1) / 0.32)) ** 4; if (k <= 0) return; c.font = LOUD(px); const wide = c.measureText(y).width + pad * 2; c.save(); c.beginPath(); c.rect(x, top + i * row, wide * k, row - 5 * u); c.clip(); c.fillStyle = '#c8102e'; c.fillRect(x, top + i * row, wide, row); c.fillStyle = '#fff'; c.fillText(y, x + pad, top + i * row + row * 0.5); c.restore(); });
   if (say.small) { const k = 1 - (1 - cl((t - 0.15) / 0.3)) ** 4, q = 50 * u; c.font = `800 ${q}px Inter,sans-serif`; const wide = c.measureText(say.small).width + pad * 2; c.save(); c.beginPath(); c.rect(x, top - q * 1.75, wide * k, q * 1.75); c.clip(); c.fillStyle = '#fff'; c.fillRect(x, top - q * 1.75, wide, q * 1.75); c.fillStyle = '#111'; c.fillText(say.small, x + pad, top - q * 0.86); c.restore(); }
 }
-const DRAW: Partial<Record<TrickId, (c: C, p: Pic, W: number, H: number, t: number, total: number) => void>> = { fisheye, mirror, swing, flash, glitch, echo, pull, screens, posts, sketch, grow, count, wall, app, nine, strips, wedges, washes, dive, year, signal, cutout, trail, block, split, news };
+function tunnel(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const land = Math.min(1.9, total * 0.58), n = 24, e = cl((t - land * 0.62) / (land * 0.38)) ** 2; c.fillStyle = '#07080b'; c.fillRect(0, 0, W, H); const side = Math.min(W, H) * 0.56;
+  // The farthest is drawn first. Each one starts as a dot in the middle and leaves past the edge of the frame.
+  const flying = Array.from({ length: n }, (_, i) => ({ i, z: (t - (i / n) * land * 0.86 + 0.45) / 0.85 })).filter((x) => x.z > 0 && x.z < 1).sort((a, b) => a.z - b.z);
+  for (const { i, z } of flying) {
+    const o = other(p, i + 1), near = 0.08 / (1.045 - z), turn = i * 2.399, far = near * 0.62, shape = o.pic.w > o.pic.h ? 0.72 : 1.3, w = side * near * (shape < 1 ? 1.25 : 0.86), h = w * shape, b: Box = { x: -w / 2, y: -h / 2, w, h };
+    for (const back of [0.05, 0.025, 0]) { const m = 0.08 / (1.045 - Math.max(0, z - back)) / near; c.save(); c.globalAlpha = cl(z * 5) * (back ? 0.22 : 1) * (1 - e); c.translate(W / 2 + Math.cos(turn) * W * far * 0.62 * m, H / 2 + Math.sin(turn) * H * far * 0.62 * m); c.rotate(Math.cos(turn) * 0.09); c.transform(1, Math.sin(turn) * 0.05, Math.cos(turn) * 0.05, 1, 0, 0); c.scale(m, m); c.beginPath(); c.rect(b.x, b.y, b.w, b.h); c.clip(); put(c, o.pic, b, o.near, o.fx); c.restore(); }
+  }
+  const k = cl((t - land * 0.55) / (land * 0.45)), size = k >= 1 ? 1 : 0.02 + 0.98 * k ** 3.2; if (k <= 0) return; const w = W * size, h = H * size, b: Box = { x: (W - w) / 2, y: (H - h) / 2, w, h }; c.save(); c.globalAlpha = cl(k * 6); c.beginPath(); c.rect(b.x, b.y, w, h); c.clip(); put(c, p, b, 1.02 + 0.05 * cl((t - land) / Math.max(0.1, total - land))); c.restore();
+}
+/** What fits on a line of the plain cards, in one or two lines. */
+const twoLines = (text: string) => { const w = text.split(' '); if (text.length < 15 || w.length < 2) return [text]; let at = 1; for (let i = 1; i < w.length; i++) if (Math.abs(w.slice(0, i).join(' ').length - text.length / 2) < Math.abs(w.slice(0, at).join(' ').length - text.length / 2)) at = i; return [w.slice(0, at).join(' '), w.slice(at).join(' ')]; };
+function plain(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const say = p.said, u = Math.min(W, H) / 1080, cards = say ? cardsOf(say.words) : [], long = total * 0.66, each = long / Math.max(1, cards.length), at = Math.floor(t / each); c.textAlign = 'center'; c.textBaseline = 'middle';
+  if (say && at < cards.length) {
+    const [back, ink] = ([['#0b0b0c', '#f4f1ea'], ['#efeae0', '#17181d'], ['#8d8d8a', '#ffffff']] as const)[at % 3]!, px = 104 * u; c.fillStyle = back; c.fillRect(0, 0, W, H); c.fillStyle = ink; c.font = `400 ${px}px 'Instrument Serif',serif`;
+    const rows = twoLines(cards[at]!), fit = Math.min(1, ...rows.map((x) => (W * 0.8) / Math.max(1, c.measureText(x).width))); c.font = `400 ${px * fit}px 'Instrument Serif',serif`; rows.forEach((x, i) => c.fillText(x, W / 2, H / 2 + (i - (rows.length - 1) / 2) * px * fit * 1.08)); return;
+  }
+  const since = t - long; put(c, p, { x: 0, y: 0, w: W, h: H }, 1.07 - 0.05 * (say ? cl(since / Math.max(0.1, total - long)) : t / total)); if (!say?.small) return;
+  const px = 78 * u, y = H * 0.74, g = c.createLinearGradient(0, H * 0.5, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.6)'); wash(c, W, H, 'source-over', g); c.globalAlpha = cl((since - 0.15) / 0.3); c.fillStyle = '#fff'; c.font = `400 ${px}px 'Instrument Serif',serif`; c.fillText(say.small, W / 2, y, W * 0.84);
+}
+const DRAW: Partial<Record<TrickId, (c: C, p: Pic, W: number, H: number, t: number, total: number) => void>> = { fisheye, mirror, swing, flash, glitch, echo, pull, screens, posts, sketch, grow, count, wall, app, nine, strips, wedges, washes, dive, year, signal, cutout, trail, block, split, news, tunnel, plain };
 /** Draws one moment of a trick over the whole canvas. */
 export function drawTrick(c: C, id: TrickId, p: Pic, W: number, H: number, t: number, total: number) { if (p.w && p.h) { c.save(); c.imageSmoothingQuality = 'high'; DRAW[id]?.(c, p, W, H, Math.min(t, total), total); c.restore(); } }
 
 /** Lettering that is drawn on the canvas. A page only loads a font once something asks for it. */
-export const TYPE = ['400 40px Anton', '800 40px Inter', '600 40px Inter'];
+export const TYPE = ['400 40px Anton', '800 40px Inter', '600 40px Inter', "400 40px 'Instrument Serif'"];
 /** Tricks inside a page. They read the clip or photo that lies under their canvas. `data-full` on the page asks for every pixel. */
 export function poseTricks(root: ParentNode, t: number, total: number) {
   root.querySelectorAll<HTMLCanvasElement>('canvas.trick').forEach((k) => {
