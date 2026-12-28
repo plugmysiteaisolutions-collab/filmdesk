@@ -1,6 +1,6 @@
 import { PostIt } from '../Share.tsx';
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { needAccess } from '../trial.ts';
+import { access, needAccess } from '../trial.ts';
 import { Card, cardNotes, draftCard, SIZES, type Template, template, TONES } from '../../../src/core/cards.ts';
 import { Brand as Shape } from '../../../src/core/schema.ts';
 import { CARD_CSS, cardHtml, fitCard } from '../../../src/render/card.ts';
@@ -37,7 +37,8 @@ function MovingCard({ card, brand, how }: { card: Card; brand: Brand; how: Move 
 const NOBODY = Shape.parse({ name: 'Your business' });
 /** The picture as a PNG file, drawn in this browser. */
 export async function cardPng(card: Card, brand: Brand, url: (id: string) => string): Promise<Blob> {
-  if (import.meta.env.MODE === 'live') needAccess();
+  // Someone looking around may take pictures with our mark on them. The front page offers that too.
+  if (import.meta.env.MODE === 'live' && !access().again) needAccess();
   const { Painter, toBlob } = await import('../local/raster.ts'), { w, h } = SIZES[card.size], pictures = new Map(await Promise.all([card.asset, card.asset2].filter(Boolean).map(async (id) => [id, await prepared(url(id), card.photo, 2800)] as const))), p = new Painter(w, h), c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2;
   try { await p.show(cardHtml(card, brand, (id) => pictures.get(id) ?? ''), CARD_CSS, fitCard); await p.paint(c.getContext('2d')!); if (import.meta.env.MODE === 'live') { const m = await import('../local/mark.ts'); if (await m.needMark()) (await m.marker(c.width, c.height, 0, template(card.template).kind === 'ad'))(c.getContext('2d')!); } return await toBlob(c, 'image/png'); } finally { p.close(); }
 }

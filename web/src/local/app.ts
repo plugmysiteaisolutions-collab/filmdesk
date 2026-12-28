@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { type Env, studioRoutes } from '../../../src/server/routes.ts';
 import { type Render, type Renderer, Studio, UserError } from '../../../src/server/service.ts';
 import { type Backend, useBackend } from '../api.ts';
-import { needAccess } from '../trial.ts';
+import { access, needAccess } from '../trial.ts';
 import { needMark } from './mark.ts';
 import { needAd } from '../ticket.ts';
 import { AiError } from './ai.ts';
@@ -48,6 +48,11 @@ const alone = (take: boolean) => new Promise<boolean>((ok) => {
   void navigator.locks.request('filmdesk-studio', take ? { steal: true } : { ifAvailable: true }, (lock) => { ok(!!lock); return lock ? new Promise(() => {}) : undefined; }).catch(() => location.reload());
 });
 
+/** Someone without an account is asked to sign up before a video is lined up, so no failed video is left behind. Storyboards stay free. */
+function asksFirst(path: string, init: RequestInit) {
+  if (path !== '/renders' || init.method !== 'POST' || !access().again || String(init.body).includes('"quality":"storyboard"')) return null;
+  try { needAccess(); return null; } catch (e) { return Response.json({ error: (e as Error).message }, { status: 402 }); }
+}
 /** Starts the whole studio inside this page and points the pages at it. Returns false when another tab has it open. */
 export async function startStudio(take = false): Promise<boolean> {
   // A reload can start before the old page has let go, so ask again for a second.
@@ -61,7 +66,7 @@ export async function startStudio(take = false): Promise<boolean> {
   addEventListener('beforeunload', (e) => { if (renderer.busy) e.preventDefault(); });
   const made = new Map<string, [text: string, url: string]>(), page = (key: string, text: string, type: string) => { const old = made.get(key); if (old?.[0] === text) return old[1]; if (old) URL.revokeObjectURL(old[1]); const url = URL.createObjectURL(new Blob([text], { type })); made.set(key, [text, url]); return url; };
   const backend: Backend = {
-    live: true, trouble, fetch: async (path, init) => app.fetch(new Request(`http://studio${path}`, init)),
+    live: true, trouble, fetch: async (path, init) => asksFirst(path, init) ?? app.fetch(new Request(`http://studio${path}`, init)),
     file(path) {
       const [, kind = '', id = '', name = ''] = path.split('?')[0]!.split('/').map(decodeURIComponent);
       try {
