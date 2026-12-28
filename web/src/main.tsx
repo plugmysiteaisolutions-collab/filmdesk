@@ -58,7 +58,7 @@ function LiveNav({ at }: { at: string }) {
   return <nav className={`nav${open ? ' open' : ''}`} aria-label="Main"><a className="home" href="/" aria-label="GetFilmdesk front page"><Logo /></a>
     <div className="links"><div>{FRONT.map(([k, n, short]) => <a key={k} href={`#${k}`} className={short ? undefined : 'extra-link'} aria-current={here(k)}><span className="long">{n}</span>{short && <span className="short">{short}</span>}</a>)}</div>
       <div>{LIVE_NAV.map(([group, list]) => { const inside = list.some(([k]) => k === at); return <details key={`${group}${inside}`} open={inside || undefined}><summary>{group}</summary><div>{list.map(([k, n]) => <a key={k} href={`#${k}`} aria-current={here(k)}>{n}</a>)}</div></details>; })}</div></div>
-    <a className="btn main" href="#help">Have us make it</a><button type="button" className="menu-btn" aria-expanded={open} onClick={() => set(!open)}>{open ? 'Close' : 'More'}</button></nav>;
+    <a className="btn main" href="#help">Have us make it</a><button type="button" className={`menu-btn${FRONT.some(([k, , short]) => short && k === at) ? '' : ' here'}`} aria-expanded={open} onClick={() => set(!open)}>{open ? 'Close' : 'More'}</button></nav>;
 }
 
 /** Whether the new page has its content, and the pictures at the top of it. */
