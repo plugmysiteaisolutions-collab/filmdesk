@@ -20,9 +20,12 @@ type Scene = Film['scenes'][number];
 const bare = ({ id: _i, version: _v, updatedAt: _u, ...film }: Saved<Film>) => film;
 const ITEMS: Record<string, string> = { dashboard: 'One floating card per line, as Title | detail', hub: 'What it connects to, one per line', growth: 'Stages, one per line', network: 'Locations or teams, one per line', tiles: 'One tile per line', cards: 'One card per line, as Title | detail', chat: 'One message per line, in order', payment: 'Amount', offer: 'Big text, then the small print on line two', review: 'The exact review, then the customer name on line two', booking: 'Time slot', stat: 'The number', phones: 'Words for each phone, one per line', search: 'What they type', desk: 'Phone alerts, one per line', clutter: 'Notes on the pad, one per line' };
 
+type View = 'one' | 'all' | 'style' | 'post' | 'get';
+const VIEWS: [View, string][] = [['one', 'Edit'], ['all', 'Script'], ['style', 'Style'], ['post', 'Post text'], ['get', 'Download']];
+
 export function EditorPage({ id, options }: { id: string; options: Options }) {
   const { data: brand } = useData<Brand>('/brand'), { data: home } = useData<Home>('/home'), assets = useData<Saved<Asset>[]>('/assets'), first = useData<Reviewed>(`/films/${id}`);
-  const [r, setR] = useState<Reviewed>(), [at, setAt] = useState(0), [fmt, setFmt] = useState(''), [saved, setSaved] = useState<'saved' | 'saving' | 'error'>('saved'), [ask, setAsk] = useState(''), { busy, error, run } = useAction(), [saveError, setSaveError] = useState(''), [view, setView] = useState<'all' | 'one'>('all'), [stage, setStage] = useState<Stage>({ run: 0 });
+  const [r, setR] = useState<Reviewed>(), [at, setAt] = useState(0), [fmt, setFmt] = useState(''), [saved, setSaved] = useState<'saved' | 'saving' | 'error'>('saved'), [ask, setAsk] = useState(''), { busy, error, run } = useAction(), [saveError, setSaveError] = useState(''), [view, setView] = useState<View>(() => (sessionStorage.getItem('take') ? 'get' : 'one')), [stage, setStage] = useState<Stage>({ run: 0 });
   useEffect(() => { if (first.data) setR(first.data); }, [first.data]);
   // Saves half a second after the last change, one request at a time, always with the newest version number.
   const version = useRef(0), pending = useRef<Film | null>(null), timer = useRef(0), sending = useRef<Promise<void> | null>(null);
@@ -33,6 +36,7 @@ export function EditorPage({ id, options }: { id: string; options: Options }) {
     return sending.current;
   }, [id]);
   useEffect(() => { const warn = (e: BeforeUnloadEvent) => { if (pending.current) e.preventDefault(); }; addEventListener('beforeunload', warn); return () => { removeEventListener('beforeunload', warn); if (pending.current) void flush().catch(() => {}); }; }, [flush]);
+  useEffect(() => { const on = () => setView('get'); addEventListener('take', on); addEventListener('to-download', on); return () => { removeEventListener('take', on); removeEventListener('to-download', on); }; }, []);
   const show = useCallback((n: number) => setAt(n), []);
   // The newest version of the film, so a picture that finishes uploading late does not undo what was typed meanwhile.
   const latest = useRef<Saved<Film> | null>(null); latest.current = r?.film ?? null;
@@ -47,11 +51,11 @@ export function EditorPage({ id, options }: { id: string; options: Options }) {
   const notes = r.checks.filter((c) => !c.scene || film.scenes.some((x) => x.id === c.scene));
   return <Page title={film.title} lead={<span role="status">{saved === 'saving' ? 'Saving' : saved === 'saved' ? `Saved. ${film.scenes.length} scenes, ${secs(film)} seconds.` : ''}</span>} action={<><ShareLink id={id} before={flush} /><a className="btn plain" href={file(`/films/${id}/script.md`)} download="script.md">Script and shot list</a><a className="btn plain" href={file(`/films/${id}/subtitles.srt`)} download="subtitles.srt">Subtitles</a>{film.caption && <Button onClick={(e) => void copy(film.caption, e.currentTarget)}>Copy caption</Button>}<Button busy={busy === 'copy'} onClick={() => void run('copy', async () => { await flush(); const made = await call<Reviewed>('/films', 'POST', { structure: 'problem-solution', formats: film.brief.formats, ai: false }); await call(`/films/${made.film.id}`, 'PUT', { ...latest.current!, title: `Copy of ${film.title}`.slice(0, 120), status: 'draft', version: made.film.version }); go(`films/${made.film.id}`); })}>Make a copy</Button><Button kind="danger" onClick={() => { if (confirm(`Delete "${film.title}"? This cannot be undone.`)) void run('delete', async () => { clearTimeout(timer.current); pending.current = null; await call(`/films/${id}`, 'DELETE'); go('films'); }); }}>Delete</Button></>}>
     {saveError && <Problem>{saveError} <button type="button" className="link" onClick={() => location.reload()}>Reload the film</button></Problem>}
-    <div className="tabs" role="group" aria-label="How to edit"><button type="button" aria-pressed={view === 'all'} onClick={() => setView('all')}>Scene by scene</button><button type="button" aria-pressed={view === 'one'} onClick={() => setView('one')}>Preview and pictures</button></div>
-    {view === 'all' && <SceneByScene film={film} brand={brand} look={look} format={format} lib={lib} patch={patch} checks={r.checks} options={options} edit={edit} open={(n) => { setAt(n); setView('one'); scrollTo(0, 0); }} />}
-    {view === 'one' && <div className="editor">
-      <section className="left"><Pick label="Shape" options={options.formats.filter((f) => film.brief.formats.includes(f.id))} value={format.id} onChange={setFmt} /><Player run={stage.run} sound={stage.sound} locked={stage.locked} film={stage.scenes ? { ...film, scenes: stage.scenes } : film} brand={look} format={format} assets={assets.data} scene={i} onScene={show} /></section>
-      <section className="right"><ol className="strip" aria-label="Scenes">{film.scenes.map((x, n) => { const bad = r.checks.some((c) => c.scene === x.id && c.level === 'fix'); return <li key={x.id}><button type="button" aria-current={n === i || undefined} aria-label={`Scene ${n + 1}: ${x.role}${bad ? ', needs a fix' : ''}`} onClick={() => setAt(n)}><Frame scene={x} brand={look} format={format} /><span>{n + 1}. {x.role}{bad && <i className="dot" />}</span></button></li>; })}</ol>
+    <div className="adroom filmroom" data-part={view}>
+    <div className="parts" role="group" aria-label="What to work on">{VIEWS.map(([k, name]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => { setView(k); scrollTo({ top: Math.min(scrollY, document.querySelector('.filmroom')!.getBoundingClientRect().top + scrollY - 62) }); }}>{name}</button>)}</div>
+    {view === 'all' && <SceneByScene film={film} brand={brand} look={look} format={format} lib={lib} patch={patch} checks={r.checks} options={options} edit={edit} open={(n) => { setAt(n); setView('one'); }} />}
+    {view !== 'all' && view !== 'post' && <section className="left">{film.brief.formats.length > 1 && <label className="howlong">Shape<select value={format.id} onChange={(e) => setFmt(e.target.value)}>{options.formats.filter((f) => film.brief.formats.includes(f.id)).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>}<Player run={stage.run} sound={stage.sound} locked={stage.locked} film={stage.scenes ? { ...film, scenes: stage.scenes } : film} brand={look} format={format} assets={assets.data} scene={i} onScene={show} /><Get /></section>}
+    {view === 'one' && <section className="right"><ol className="strip" aria-label="Scenes">{film.scenes.map((x, n) => { const bad = r.checks.some((c) => c.scene === x.id && c.level === 'fix'); return <li key={x.id}><button type="button" aria-current={n === i || undefined} aria-label={`Scene ${n + 1}: ${x.role}${bad ? ', needs a fix' : ''}`} onClick={() => setAt(n)}><Frame scene={x} brand={look} format={format} assets={assets.data} /><span>{n + 1}. {x.role}{bad && <i className="dot" />}</span></button></li>; })}</ol>
         {r.checks.filter((c) => c.scene === s.id).map((c, n) => <p key={n} className={`note ${c.level}`}><b>{c.level === 'fix' ? 'Fix: ' : 'Better: '}</b>{c.text}</p>)}
         <div className="grid"><Field label="Words on screen" hint="Put *stars* around the words to highlight."><textarea data-suggest="line" rows={2} maxLength={140} value={s.headline} onChange={(e) => scene(reword(s, e.target.value))} /></Field><Field label="Small text"><textarea rows={2} maxLength={160} value={s.sub} onChange={(e) => scene({ sub: e.target.value })} /></Field></div>
         <Field label="Voice line" hint="Used for the script and subtitles. Record it yourself or with a voice tool."><textarea rows={2} maxLength={400} value={s.voice} onChange={(e) => scene({ voice: e.target.value })} /></Field>
@@ -64,17 +68,17 @@ export function EditorPage({ id, options }: { id: string; options: Options }) {
         <div className="field"><span className="lab">Your photos and videos</span><SceneMedia key={s.id} scene={s} at={i} lib={lib} patch={patch} /></div>
         {home?.ai.ready && <form className="inline" onSubmit={(e) => { e.preventDefault(); void run('ai', async () => { await flush(); const x = await call<Reviewed>(`/films/${id}/scenes/${s.id}`, 'POST', { request: ask }); version.current = x.film.version; setR(x); setAsk(''); }); }}><Field label="Ask AI to change this scene"><input value={ask} required maxLength={600} placeholder="Make it shorter and warmer" onChange={(e) => setAsk(e.target.value)} /></Field><Button type="submit" busy={busy === 'ai'}>Rewrite</Button></form>}
         <div className="acts"><Button disabled={i === 0} onClick={() => move(i - 1)}>Move earlier</Button><Button disabled={i === film.scenes.length - 1} onClick={() => move(i + 1)}>Move later</Button><Button disabled={film.scenes.length >= 24} onClick={() => { const list = [...film.scenes]; list.splice(i + 1, 0, { ...s, id: crypto.randomUUID?.() ?? `s${Date.now()}` }); edit({ scenes: list }); setAt(i + 1); }}>Copy scene</Button><Button kind="quiet" disabled={film.scenes.length === 1} onClick={() => { edit({ scenes: film.scenes.filter((_, n) => n !== i) }); setAt(Math.max(0, i - 1)); }}>Remove scene</Button></div><Problem>{error}</Problem>
-      </section>
-    </div>}
-    <GetBar />
-    <section><h2>Style</h2>
+      </section>}
+    {view === 'style' && <section className="right">
       <ul className="films">{STYLES.map((x) => <li key={x.id}><button type="button" className="styletile" aria-pressed={film.style === x.id} onClick={() => edit({ style: x.id, ...(['bigtype', 'typed', 'assemble'].includes(x.id) ? { scenes: tighten(film.scenes) } : {}) })}><div className="thumb"><Frame scene={film.scenes[0]!} brand={styled(brand, { style: x.id, ownColors: film.ownColors })} format={format} assets={assets.data} label={`${x.name} style`} /></div><b>{x.name}</b><span className="dim">{x.about}</span></button></li>)}</ul>
       <div className="acts"><Button disabled={tighten(film.scenes).every((x, n) => x.seconds === film.scenes[n]!.seconds)} onClick={() => edit({ scenes: tighten(film.scenes) })}>Tighten timing</Button><span className="dim">Cuts each scene to the time it takes to read. Big type, Typed line and Assemble do this when you pick them.</span></div>
       {chosen.id !== 'studio' && <label className="check"><input type="checkbox" checked={film.ownColors} onChange={(e) => edit({ ownColors: e.target.checked })} />Use my brand colors in this style</label>}
-      <p className="note"><b>Blueprint for {chosen.name}:</b> {chosen.blueprint.use} Story: {options.structures.find((x) => x.id === chosen.blueprint.structure)?.name}, {chosen.blueprint.length}. Opening: {chosen.blueprint.hook}</p></section>
-    <Make id={id} film={film} brand={look} assets={assets.data} formats={options.formats} format={format.id} has3d={!!home?.has3d} before={flush} at={i} pickVoice={(narrator) => edit({ narrator })} stage={(s) => { if (s.run) setView('one'); setStage(s); if (s.run && s.scenes) setTimeout(() => document.querySelector('.player')?.scrollIntoView({ block: 'center' }), 50); }} blocked={notes.filter((c) => c.level === 'fix').length} />
-    <div className="two"><section><h2>Test another opening</h2><p className="dim">The first line decides who keeps watching. Make a second version, post both, and compare them in Results.</p><ul className="rows hooks">{film.hooks.map((h, n) => <li key={n}><span>{h.replaceAll('*', '')}</span><Button onClick={() => void run('test', async () => { await flush(); const f = await call<Saved<Film>>(`/films/${id}/test`, 'POST', { hook: h }); go(`films/${f.id}`); })}>Make version</Button></li>)}</ul></section>
-      <section><h2>Post text</h2><Field label="Caption"><textarea rows={6} maxLength={2200} value={film.caption} onChange={(e) => edit({ caption: e.target.value })} /></Field><Field label="Film title"><input value={film.title} maxLength={120} onChange={(e) => { if (e.target.value.trim()) edit({ title: e.target.value }); }} /></Field>{notes.filter((c) => !c.scene).map((c, n) => <p key={n} className={`note ${c.level}`}>{c.text}</p>)}</section></div>
+      <p className="note"><b>Blueprint for {chosen.name}:</b> {chosen.blueprint.use} Story: {options.structures.find((x) => x.id === chosen.blueprint.structure)?.name}, {chosen.blueprint.length}. Opening: {chosen.blueprint.hook}</p></section>}
+    <div className={view === 'get' ? 'right' : 'hide'}>
+    <Make id={id} film={film} brand={look} assets={assets.data} formats={options.formats} format={format.id} has3d={!!home?.has3d} before={flush} at={i} pickVoice={(narrator) => edit({ narrator })} stage={setStage} blocked={notes.filter((c) => c.level === 'fix').length} /></div>
+    {view === 'post' && <div className="two right">{film.hooks.length > 0 && <section><h2>Test another opening</h2><p className="dim">The first line decides who keeps watching. Make a second version, post both, and compare them in Results.</p><ul className="rows hooks">{film.hooks.map((h, n) => <li key={n}><span>{h.replaceAll('*', '')}</span><Button onClick={() => void run('test', async () => { await flush(); const f = await call<Saved<Film>>(`/films/${id}/test`, 'POST', { hook: h }); go(`films/${f.id}`); })}>Make version</Button></li>)}</ul></section>}
+      <section><h2>Post text</h2><Field label="Caption"><textarea rows={6} maxLength={2200} value={film.caption} onChange={(e) => edit({ caption: e.target.value })} /></Field><Field label="Film title"><input value={film.title} maxLength={120} onChange={(e) => { if (e.target.value.trim()) edit({ title: e.target.value }); }} /></Field>{notes.filter((c) => !c.scene).map((c, n) => <p key={n} className={`note ${c.level}`}>{c.text}</p>)}</section></div>}
+    </div>
   </Page>;
 }
 
@@ -96,12 +100,10 @@ function Lines({ label, value, onChange }: { label: string; value: string[]; onC
 }
 
 type Want = 'save' | 'share';
-/** Always in reach while editing, and out of the way once the finished video is on screen. */
-function GetBar() {
-  const [near, setNear] = useState(false);
-  useEffect(() => { const at = document.getElementById('make-video'); if (!at) return; const seen = new IntersectionObserver(([e]) => setNear(!!e && (e.isIntersecting || e.boundingClientRect.top < 0))); seen.observe(at); return () => seen.disconnect(); }, []);
-  const take = (what: Want) => { const at = document.getElementById('make-video'); at?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); at?.focus({ preventScroll: true }); dispatchEvent(new CustomEvent<Want>('take', { detail: what })); };
-  return near ? null : <div className="getbar"><span>Happy with it?</span><div className="acts"><Button kind="main" onClick={() => take('save')}>Download</Button><Button onClick={() => take('share')}>Share</Button></div></div>;
+/** Download and Share, always next to the film. */
+function Get() {
+  const take = (what: Want) => { dispatchEvent(new CustomEvent<Want>('take', { detail: what })); requestAnimationFrame(() => document.getElementById('make-video')?.focus({ preventScroll: true })); };
+  return <div className="under"><Button kind="main" onClick={() => take('save')}>Download</Button><Button onClick={() => take('share')}>Share</Button></div>;
 }
 
 const QUALITY = [{ id: 'storyboard' as const, name: 'Storyboard pictures' }, { id: 'draft' as const, name: 'Draft video, 720p' }, { id: 'final' as const, name: 'Final video, 1080p' }, { id: '4k' as const, name: 'Final video, 4K' }];
@@ -121,7 +123,7 @@ function Make({ id, film, brand, assets, formats, format, has3d, before, blocked
   });
   const latest = useRef(take); latest.current = take;
   // Download or Share was pressed in the list of films.
-  useEffect(() => { const w = sessionStorage.getItem('take'); if (w !== 'save' && w !== 'share') return; sessionStorage.removeItem('take'); document.getElementById('make-video')?.scrollIntoView({ block: 'start' }); latest.current(w); }, []);
+  useEffect(() => { const w = sessionStorage.getItem('take'); if (w !== 'save' && w !== 'share') return; sessionStorage.removeItem('take'); latest.current(w); }, []);
   useEffect(() => { const on = (e: Event) => latest.current((e as CustomEvent<Want>).detail); addEventListener('take', on); return () => removeEventListener('take', on); }, []);
   useEffect(() => {
     if (!want || !data) return; const mine = data.filter((r) => want.ids.includes(r.id)), over = mine.filter((r) => r.status !== 'running' && r.status !== 'waiting'); if (!over.length) return;

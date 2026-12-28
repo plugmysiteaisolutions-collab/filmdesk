@@ -15,17 +15,17 @@ export function access(): Access {
   const k = read(), live = !!k.until && k.until > Date.now();
   if (!k.signin) { const paid = live, left = daysLeft(k.started); return withAd({ paid, until: k.until ?? 0, ends: paid ? k.until! : k.started + TRIAL_DAYS * 864e5, left, open: paid || left > 0, email: '', phone: '', again: false }, k); }
   const paid = live && k.kind !== 'trial', left = live ? Math.ceil((k.until! - Date.now()) / 864e5) : 0;
-  // No pass at all says nothing about the trial: this browser has to sign in again.
+  // No pass at all: someone looking around, or signed out. They can try everything and sign up when they want to keep a video.
   return withAd({ paid, until: k.until ?? 0, ends: k.until ?? 0, left, open: live, email: k.email ?? '', phone: k.phone ?? '', again: !live && !k.pass }, k);
 }
-/** Whether this browser was in the studio before. */
-export function known() { try { const k = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Kept | null; return !!k?.started && (!k.signin || !!k.pass); } catch { return false; } }
 /** What this browser can show the server to prove who it is. */
 export const proof = () => { const k = read(); return { pass: k.pass ?? '', code: k.code ?? '' }; };
 /** Called when a payment for one website ad was used. The studio stays open until then. */
 export const adBought = (until: number) => { write({ ...read(), ad: Math.max(read().ad ?? 0, until) }); dispatchEvent(new Event('access')); };
-/** Stops anything that needs a plan. */
-export function needAccess() { if (!access().open) throw new Error(TRIAL_OVER); }
+/** The page listens for this and asks the visitor to sign up. */
+export const ASK = 'ask-signup';
+/** Stops anything that needs an account or a plan. Someone without an account is asked to make one. */
+export function needAccess() { const a = access(); if (a.open) return; if (a.again) { dispatchEvent(new Event(ASK)); throw new Error('Sign up free to make your video. Your work is saved here.'); } throw new Error(TRIAL_OVER); }
 
 export type Offer = { price: string; payUrl: string; signin?: string; /** One AI website ad. Only our own site sells them. */ ad?: { price: string; url: string } };
 export const offer = (): Promise<Offer> => fetch('/api/plan').then((r) => (r.ok ? (r.json() as Promise<Offer>) : Promise.reject(new Error()))).catch(() => ({ price: '', payUrl: '' }));
@@ -69,10 +69,10 @@ export function passEnds(pass: string) {
   try { const exp = (JSON.parse(atob(pass.split('.')[1]!.replaceAll('-', '+').replaceAll('_', '/'))) as { exp?: number }).exp; return typeof exp === 'number' ? exp : 0; } catch { return 0; }
 }
 /** Runs before the studio starts. Checks what is kept with the server, and says whether to open the studio. */
-export async function arrive(): Promise<{ state: 'open' } | { state: 'signup' | 'over' | 'offline'; payUrl: string }> {
+export async function arrive(): Promise<{ state: 'open' } | { state: 'over' | 'offline'; payUrl: string }> {
   // A sign-up finished on PlugMySite's page arrives after the #. It replaces an open studio's pass only with a paid one for the same email.
   const handed = /^#pass=(FDP\.[\w-]+\.[\w-]+)$/.exec(location.hash)?.[1];
-  if (handed) { history.replaceState(null, '', location.pathname + location.search); if (!read().pass || !access().open || (!access().paid && upgrades(handed, access().email))) write({ ...read(), pass: handed, until: 0, kind: undefined }); }
+  if (handed) { const back = sessionStorage.getItem('back') ?? ''; sessionStorage.removeItem('back'); history.replaceState(null, '', location.pathname + location.search + (/^#[\w/-]+$/.test(back) ? back : '')); if (!read().pass || !access().open || (!access().paid && upgrades(handed, access().email))) write({ ...read(), pass: handed, until: 0, kind: undefined }); }
   const o = await offer(), kept = read();
   // No answer from the site: trust a pass that has not run out, and otherwise wait.
   const signin = o.signin ?? kept.signin ?? '';
@@ -84,8 +84,8 @@ export async function arrive(): Promise<{ state: 'open' } | { state: 'signup' | 
     // Refused but not run out: an older kind of pass. Forget it, so it is not mistaken for an ended trial.
     else if (d?.status === 403 && (kept.kind !== 'paid' || !kept.code)) write({ ...read(), until: 0, kind: undefined, pass: passEnds(kept.pass) > Date.now() ? undefined : kept.pass });
   }
-  if (access().open) return { state: 'open' };
+  const now = access(); if (now.open || now.again) return { state: 'open' };
   // Only a pass whose own time has passed means the trial is over. One that could not be checked means try again.
   const { pass } = read();
-  return { state: o.signin === undefined || (pass && passEnds(pass) > Date.now()) ? 'offline' : pass ? 'over' : 'signup', payUrl: o.payUrl };
+  return { state: o.signin === undefined || passEnds(pass ?? '') > Date.now() ? 'offline' : 'over', payUrl: o.payUrl };
 }

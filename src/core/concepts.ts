@@ -9,9 +9,9 @@ const said = (t: string) => t.replaceAll('*', '').replace(/[“”]/g, '').trim(
 /** Long enough to read, or to hear at a calm pace. */
 const length = (t: string) => Math.max(1.5, Math.ceil((said(t).replace('{name}', 'a longer name').split(/\s+/).filter(Boolean).length / 2.7 + 0.5) * 2) / 2);
 
-function concept(id: string, name: string, use: string, narrator: string, mood: Ad['mood'], turn: number, script: Pick<Script, 'name' | 'use' | 'tale'>, beats: Beat[], end: Line, last: string): Ad {
+function concept(id: string, name: string, use: string, narrator: string, mood: Ad['mood'], turn: number, script: Pick<Script, 'name' | 'use' | 'tale'>, beats: Beat[], end: Line, last: string, wear?: Ad['wear']): Ad {
   const shots = beats.map(([clip, called, caption, small, more], i) => ({ id: `${id}-${i + 1}`, file: `${clip}.mp4`, name: called, seconds: Math.max(more?.seconds ?? 0, length(`${more?.say ?? caption} ${small ?? ''}`)), ...(more?.sound ? { sound: more.sound } : {}), ...(more?.music ? { music: more.music } : {}) }));
-  return { id, name, use, narrator, mood, turn: shots[turn]!.id, shots, scripts: [
+  return { id, name, use, narrator, mood, ...(wear ? { wear } : {}), turn: shots[turn]!.id, shots, scripts: [
     { id: 'told', ...script, lines: beats.map(([, , text, small]) => ({ text, small: small ?? '' })), end, say: [...beats.map(([, , text, , more]) => more?.say ?? said(text)), last] },
     { id: 'own', name: 'Your own words', use: 'The film with nothing on it. Write every line yourself.', tale: 'problem-solution', lines: beats.map(() => ({ text: '', small: '' })), end: { text: '{action}', small: '{name}' } },
   ] };
@@ -92,4 +92,44 @@ export const CONCEPTS: Ad[] = [
     ['again', 'More credits', '*“Per my last email”*', '', { sound: 'typing', say: 'Per my last email.' }],
     ['book', 'One tap', 'Or they could *just pay online.*', 'Rated O for Overdue', { sound: 'booked' }],
   ], { text: 'Get paid. *The end.*', small: '{name}' }, '{name}. Get paid. The end.'),
+  concept('idea', 'The life of an idea', 'A short biography of an idea, from dinner to its first customer. For anyone who helps people start something.', 'bf_emma', 'warm', 7, { name: 'Four seconds old', use: 'An idea is born over dinner. Most are gone by morning. This one gets a name, a website and a customer.', tale: 'problem-solution' }, [
+    ['dinner', 'Someone says it', 'This idea is *four seconds old.*'],
+    ['wine', 'One more glass', 'One glass later, it is the *best idea anyone has ever had.*'],
+    ['sunrise', 'The next day', 'By morning, most ideas *are gone.*'],
+    ['papers', 'Written down', 'The lucky ones get *a notebook.*'],
+    ['window', 'Still dark', 'It is very quiet *in a notebook.*', '', { music: 'stop' }],
+    ['solo', 'At the desk', 'But this one got *a name.*', '', { sound: 'typing' }],
+    ['book', 'On a phone', 'Then *a website.*', '', { sound: 'booked' }],
+    ['signal', 'The first ad', 'Then an ad. *Somebody’s mother shared it.*'],
+    ['cheer', 'The first order', 'And one day, a stranger *paid for it.*'],
+    ['team', 'The team', 'Now the idea has *a Tuesday meeting.*'],
+    ['dinner', 'Dinner again', 'And it pays *for the wine.*'],
+  ], { text: 'What is yours *called?*', small: '{name}' }, "What's yours called? {name}.", 'cinema-wide'),
+  concept('museum', 'The museum tour', 'An audio guide through a museum of doing everything by hand. For software, agencies and anyone who replaces nine tools.', 'bm_george', 'calm', 7, { name: 'Doing it yourself', use: 'A polite guide shows visitors how people used to run a business, then the room where it stops.', tale: 'old-way' }, [
+    ['window', 'The museum', 'Welcome to the museum of *doing it yourself.*'],
+    ['tired', 'First exhibit', 'On your left, a business owner. *Early twenty-first century.*'],
+    ['screens', 'The passwords', 'Notice the nine passwords. *All of them are wrong.*', '', { sound: 'typing' }],
+    ['papers', 'By hand', 'This is an invoice. *Written by hand.*'],
+    ['wait', 'Waiting', 'Here, she waits *for a web designer.*', '', { sound: 'ringing' }],
+    ['stare', 'Thinking', 'And here, he thinks about *posting more.*'],
+    ['racks', 'Do not touch', 'Please do not touch *the fax machine.*'],
+    ['book', 'The last room', 'In this room, they found *{name}.*', '', { sound: 'booked' }],
+    ['team', 'One place', 'Everything moved *to one place.*'],
+    ['hammock', 'Thursday', 'This piece is called *Thursday afternoon.*'],
+    ['dogfield', 'The dog', 'The dog *is real.*'],
+  ], { text: 'Leave it *in the past.*', small: '{name}' }, '{name}. Leave it in the past.'),
+  concept('meeting', 'A video about a video', 'What happens between needing a video and having one. For creative tools, studios and anyone who hates meetings.', 'am_michael', 'jaunty', 8, { name: 'Final final', use: 'A simple request goes through a call, a brief and ten versions. Then somebody just makes it.', tale: 'problem-solution' }, [
+    ['team', 'The request', '“We need *a video.*”', '', { say: 'We need a video.' }],
+    ['strain', 'Months later', 'That was *in March.*'],
+    ['desk', 'The call', 'There was a call. *About the call.*'],
+    ['papers', 'The brief', 'Someone wrote a brief. *It was not brief.*'],
+    ['worry', 'The feedback', 'Someone asked for it *to pop.*', '', { sound: 'ringing' }],
+    ['stare', 'Silence', 'Nobody knew *what that meant.*', '', { music: 'stop' }],
+    ['latenight', 'Version nine', 'Version nine was called *final.*'],
+    ['screens', 'Version ten', 'Version ten was called *final final.*', '', { sound: 'typing' }],
+    ['signal', 'Somebody just did it', 'Then somebody opened *{name}.*', '', { sound: 'booked' }],
+    ['cheer', 'Done', 'They made it *before lunch.*'],
+    ['hammock', 'After lunch', 'After lunch, *they had lunch.*'],
+    ['papers', 'Still going', 'The brief is *still being written.*'],
+  ], { text: 'Skip *the meeting.*', small: '{name}' }, '{name}. Skip the meeting.'),
 ];

@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Campaign as Shape, CampaignAsk as Ask } from '../../../src/core/campaign.ts';
 import { type Campaign, type CampaignAsk, call, CHANNELS, go, type Home, iso, type Options, type Post, type Saved, type Size, useAction, useData } from '../api.ts';
+import { Peek } from '../Peek.tsx';
 import { Button, copy, Field, Page, Pick, Problem, Waiting } from '../ui.tsx';
 
 export function CampaignsPage({ options, fresh }: { options: Options; fresh: boolean }) {
   const { data, error } = useData<Saved<Campaign>[]>('/campaigns');
   if (fresh) return <NewCampaign options={options} />;
-  return <Page title="Campaigns" lead="One offer, one kind of customer, and everything you need to reach them." action={<a className="btn main" href="#campaigns/new">New campaign</a>}>
-    {!data ? <Waiting error={error} /> : !data.length ? <div className="empty"><h2>No campaigns yet</h2><p>Choose who you want to reach and what you offer them. You get a landing page, three emails, posts, ads, call notes and a film, all saying the same thing.</p><a className="btn main" href="#campaigns/new">Make your first campaign</a></div>
+  return <Page title="Your *campaigns*" lead="One offer, one kind of customer, and everything you need to reach them." action={<a className="btn main" href="#campaigns/new">New campaign</a>}>
+    {!data ? <Waiting error={error} /> : !data.length ? <div className="empty"><h2>No campaigns yet</h2><p>Choose who you want to reach and what you offer them. You get a landing page, three emails, posts, ads, call notes and a film, all saying the same thing.</p><a className="btn main" href="#campaigns/new">Make your first campaign</a><Peek films={['niche/food', 'niche/software', 'design/countdown']} /></div>
       : <ul className="cardlist">{data.map((c) => <li key={c.id}><a href={`#campaigns/${c.id}`}><b>{c.name}</b><span>{c.message}</span><span className="dim">{options.sizes[c.ask.size].name}. {c.ask.solutions.map((s) => options.solutions.find((x) => x.id === s)?.name).filter(Boolean).join(', ')}</span></a></li>)}</ul>}
   </Page>;
 }

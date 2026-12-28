@@ -9,10 +9,10 @@ const later = (days: number) => { const d = new Date(); d.setDate(d.getDate() + 
 
 export function ReachPage() {
   const { data, error, load } = useData<Got>('/reach'), [open, setOpen] = useState('');
-  if (!data) return <Page title="Get seen"><Waiting error={error} /></Page>;
+  if (!data) return <Page title="Get *seen*"><Waiting error={error} /></Page>;
   const { finder, spots } = data, today = iso(), sentToday = spots.filter((s) => s.sent === today).length, back = due(spots, today), count = (...states: Spot['state'][]) => spots.filter((s) => states.includes(s.state)).length;
   const groups = (['todo', 'talking', 'sent', 'won', 'closed'] as const).map((k) => [k, spots.filter((s) => s.state === k)] as const).filter(([, l]) => l.length);
-  return <Page title="Get seen" lead="Find people already talking about what you sell, give one good answer, and keep track of who writes back. You post every reply yourself, from your own account.">
+  return <Page title="Get *seen*" lead="Find people already talking about what you sell, give one good answer, and keep track of who writes back. You post every reply yourself, from your own account.">
     {spots.length > 0 && <dl className="stats"><div><dt>Answered today</dt><dd>{sentToday} of {DAY_MOST}</dd></div><div><dt>Answered in all</dt><dd>{count('sent', 'talking', 'won', 'closed')}</dd></div><div><dt>Talking</dt><dd>{count('talking')}</dd></div><div><dt>Customers</dt><dd>{count('won')}</dd></div></dl>}
     {back.length > 0 && <section><h2>Go back to these today</h2><ul className="talks">{back.map((s) => <li key={s.id}><button type="button" className="talk-head" onClick={() => { setOpen(s.id); setTimeout(() => document.getElementById(`spot-${s.id}`)?.scrollIntoView({ block: 'center' }), 50); }}><b>{s.who || PLACES[placeOf(s.url)].name}</b><span>{s.said || s.url}</span></button></li>)}</ul></section>}
     <Look key={JSON.stringify(finder)} finder={finder} done={load} />

@@ -14,14 +14,15 @@ const length = (w: Workflow) => w.steps.reduce((n, s) => n + s.seconds, 0);
 
 export function Workflows({ id, options }: { id: string; options: Options }) {
   const w = WORKFLOWS.find((x) => x.id === id);
-  return w ? <Guide key={w.id} w={w} options={options} /> : <Choose />;
+  return w ? <Guide key={w.id} w={w} options={options} /> : <Choose options={options} />;
 }
 
-function Choose() {
+function Choose({ options }: { options: Options }) {
+  const { data: brand } = useData<Brand | null>('/brand'), shown = useMemo(() => brand ?? Shape.parse({ name: 'Your business' }), [brand]), reel = options.formats.find((f) => f.id === 'reel')!, first = useMemo(() => new Map(WORKFLOWS.map((w) => { const { scenes } = workflowFilm(w.id, shown, Object.fromEntries(w.asks.map((a) => [a.id, a.example]))); return [w.id, [scenes[0]!, scenes[Math.min(2, scenes.length - 1)]!]] as const; })), [shown]);
   const [goal, setGoal] = useState(''), list = WORKFLOWS.filter((w) => !goal || w.goal === goal), goals = [...new Set(WORKFLOWS.map((w) => w.goal))];
-  return <Page title="Workflows" lead="Pick the job. Answer a few questions, add your photos, and leave with a video, a caption and a shot list.">
-    <div className="lines-pick" role="group" aria-label="What should it do?">{[['', 'All'] as const, ...goals.map((g) => [g, GOALS[g]] as const)].map(([g, name]) => <button key={g} type="button" className={`btn ${goal === g ? 'main' : 'plain'}`} aria-pressed={goal === g} onClick={() => setGoal(g)}>{name}</button>)}</div>
-    <ul className="jobs">{list.map((w) => <li key={w.id}><a href={`#films/workflows/${w.id}`}><b>{w.name}</b><span>{w.for}</span><small>{w.steps.length} scenes, about {length(w)} seconds, {w.asks.filter((a) => !a.optional).length} questions{Object.values(kept(w.id)).some(Boolean) ? '. Draft saved' : ''}</small></a></li>)}</ul>
+  return <Page title="Pick the *job*" lead="Answer a few questions, add your photos, and leave with a video, a caption and a shot list.">
+    <div className="ntabs tabs" role="group" aria-label="What should it do?">{[['', 'All'] as const, ...goals.map((g) => [g, GOALS[g]] as const)].map(([g, name]) => <button key={g} type="button" aria-pressed={goal === g} onClick={() => setGoal(g)}>{name}</button>)}</div>
+    <ul className="jobs drawn">{list.map((w) => <li key={w.id}><a href={`#films/workflows/${w.id}`}><i aria-hidden="true">{first.get(w.id)!.map((s) => <Frame key={s.id} scene={s} brand={shown} format={reel} label="" />)}</i><b>{w.name}</b><span>{w.for}</span><small>{w.steps.length} scenes, about {length(w)} seconds, {w.asks.filter((a) => !a.optional).length} questions{Object.values(kept(w.id)).some(Boolean) ? '. Draft saved' : ''}</small></a></li>)}</ul>
   </Page>;
 }
 
@@ -51,7 +52,7 @@ function Guide({ w, options }: { w: Workflow; options: Options }) {
     await call(`/films/${film}`, 'PUT', { ...was, ...workflowFilm(w.id, brand.data!, answers, was.brief.formats) });
     go(`films/${film}`);
   });
-  return <Page title={w.name} lead={<>For {w.for.toLowerCase()}. <a href="#films/workflows">All workflows</a></>}>
+  return <Page title={w.name} lead={`For ${w.for.toLowerCase()}.`}>
     <div className="wf">
       <section className="flow tight" aria-label="Your answers"><h2>1. Your answers</h2>
         {brand.data === undefined ? <Waiting error={brand.error} /> : brand.data === null ? <Business onDone={() => void brand.load()} />

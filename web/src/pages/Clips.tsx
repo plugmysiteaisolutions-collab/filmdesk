@@ -31,7 +31,7 @@ export function ClipsPage() {
   if (brand === undefined || (brand && !k)) return <Page title={TITLE}><Waiting error={error} /></Page>;
   const lead = 'Bring a talk, a podcast, a webinar or a demo. Get short videos with captions, in a look made for what you do.';
   if (!brand || !k) return <Page title={TITLE} lead={lead}><div className="empty"><h2>Set up your business first</h2><p>The clips then carry your name.</p><a className="btn main" href="#brand">Set it up</a></div></Page>;
-  if (made) return <Page title="Your clips" lead="Nothing is posted until you post it."><Ready made={made} k={k} setK={setK} again={() => { setMade(undefined); setHeard(undefined); }} back={heard ? () => setMade(undefined) : undefined} /></Page>;
+  if (made) return <Page title="Long video into *clips*" lead="Nothing is posted until you post it."><Ready made={made} k={k} setK={setK} again={() => { setMade(undefined); setHeard(undefined); }} back={heard ? () => setMade(undefined) : undefined} /></Page>;
   if (heard) return <Choose key={heard.long.file.name} heard={heard} brand={brand} k={k} setK={setK} again={() => setHeard(undefined)} done={setMade} />;
   return <Page title={TITLE} lead={lead}><Bring brand={brand} k={k} setK={setK} done={setHeard} /></Page>;
 }

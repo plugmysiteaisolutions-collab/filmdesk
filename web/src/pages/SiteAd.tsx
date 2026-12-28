@@ -9,7 +9,9 @@ import { style as styleOf, styled } from '../../../src/core/styles.ts';
 import { type Asset, backend, type Brand, call, type Film, file, go, type Saved, useAction, useData } from '../api.ts';
 import { NicheLooks } from '../Niche.tsx';
 import { readable } from '../photo.ts';
+import { Quiet } from '../Filmed.tsx';
 import { Player } from '../Preview.tsx';
+import { SiteAsk } from '../SiteAsk.tsx';
 import { AD_DAYS, adGate, covered, type Gate, keepTicket, spent, ticketFor } from '../ticket.ts';
 import { adBought, offer as prices } from '../trial.ts';
 import { Button, Field, Page, Pick, Problem, Waiting } from '../ui.tsx';
@@ -32,9 +34,14 @@ async function some<A, B>(list: A[], run: (x: A) => Promise<B | null>) { const o
 /** Type a website and get an ad made from its own pictures and words. */
 export function SiteAdPage() {
   const { data: brand, error: bad } = useData<Brand | null>('/brand');
-  if (brand === undefined) return <Page title="Website to ad"><Waiting error={bad} /></Page>;
+  if (brand === undefined) return <Page title="Website to *ad*"><Waiting error={bad} /></Page>;
   return <Start brand={brand} />;
 }
+
+/** A drawing of what happens: the pictures of a page go into a film. */
+const FromSite = ({ url, busy }: { url: string; busy: boolean }) => <div className={`fromsite${busy ? ' busy' : ''}`} aria-hidden="true">
+  <div className="site-win"><p><i /><i /><i /><span>{url.replace(/^https?:\/\//, '') || 'yourbusiness.com'}</span></p><div><b /><b /><u /></div><ul>{['cheer', 'buzz', 'book'].map((x) => <li key={x}><img src={`/real/light/${x}.webp`} alt="" /></li>)}</ul></div>
+  <div className="site-film"><Quiet src="/films/light/niche/shop.mp4" poster="/films/light/niche/shop.webp" now /></div></div>;
 
 function Start({ brand }: { brand: Brand | null }) {
   const [url, setUrl] = useState(() => sessionStorage.getItem('site') ?? localStorage.getItem('filmdesk.site') ?? brand?.website ?? ''), [work, setWork] = useState<Work>(), [note, setNote] = useState(''), { busy, error, run } = useAction(), begun = useRef(false);
@@ -54,10 +61,10 @@ function Start({ brand }: { brand: Brand | null }) {
   });
   useEffect(() => { if (begun.current) return; begun.current = true; if (sessionStorage.getItem('site') || (ticketFor('') && localStorage.getItem('filmdesk.site'))) void read(); }, []);
   if (work) return <Maker key={work.website} work={work} saved={brand} onBack={() => { void drop(work.added); setWork(undefined); }} drop={drop} />;
-  return <Page title="Website to ad" lead="Type your website. We read what you sell, who it is for and what you can prove, then write ads from it. You check everything before it is made.">
-    <form className="inline" onSubmit={(e) => { e.preventDefault(); void read(); }}><Field label="Your website" hint="Use a site you own or have permission to use."><input required value={url} maxLength={500} placeholder="yourbusiness.com" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => setUrl(e.target.value)} /></Field><Button kind="main" type="submit" busy={busy === 'read'}>{busy === 'read' ? 'Reading' : 'Get my ad'}</Button></form>
-    {note && <p className="note" role="status">{note}</p>}<Problem>{error}</Problem>
-    <p className="dim">No footage and no website yet? <a href="#films/real">Start from our filmed clips</a></p>
+  const steps = [['We read it', 'What you sell, who buys it and what you can prove, from your own pages.'], ['You pick the ad', 'Your own pictures and words, cut to music. Change any line or picture.'], ['It gets made', 'Every size for every app, as a file you download and post.']] as const;
+  return <Page title="Your website, turned into *an ad*" lead="Type the address. Use a site you own or have permission to use." side={<FromSite url={url} busy={busy === 'read'} />} under={<><SiteAsk first={url} busy={busy === 'read'} onType={setUrl} onGo={() => void read()} />{note && <p className="note reading-now" role="status">{note}</p>}<Problem>{error}</Problem></>}>
+    <ol className="three">{steps.map(([name, text]) => <li key={name}><b>{name}</b><p>{text}</p></li>)}</ol>
+    <p className="dim">No website yet? <a href="#films/real">Start from our filmed clips</a> or <a href="#films/mine">bring your own video</a>.</p>
   </Page>;
 }
 
@@ -110,12 +117,14 @@ function Maker({ work, saved, onBack, drop }: { work: Work; saved: Brand | null;
       <section className="left">{film ? <Player key={`${chosen}-${shots.length}-${plan ? 1 : 0}`} film={film} brand={styled(brand, film)} format={format('reel')} assets={pics.map((p) => p.asset)} scene={Math.min(at, film.scenes.length - 1)} onScene={setAt} /> : <p className="note">Pick a picture to see your ad.</p>}</section>
       <form className="right" onSubmit={(e) => { e.preventDefault(); void make(); }}>
         {shown.length > 0 && <section className="reading"><h2>{r ? 'How we read your business' : 'What we found on your website'}</h2><dl>{shown.map(([k, v]) => <div key={k}><dt>{k}</dt>{v.map((x) => <dd key={x}>{x}</dd>)}</div>)}</dl></section>}
-        {!plan && <section className="think"><h2>Have AI write it properly</h2><p>It reads up to four pages of your website, looks at your pictures, works out who buys from you and why, then writes three different ads with a voiceover for each.</p>
+        {!plan && <section className="think">{locked && sale && !sale.url && !ticketFor(work.website) ? <><h2>Want this one finished for you?</h2><p>For <b>{sale.price}, paid once</b>, a person on our team makes your video from this website, with your words, pictures and colors. You also get two weeks in the studio.</p>
+          <div className="acts"><a className="btn main" href="/#create-ad">Get my video for {sale.price}</a></div>
+          <details><summary>I have a code</summary><div className="inline"><Field label="Your code"><input value={code} maxLength={260} placeholder="AD-" autoComplete="off" spellCheck={false} onChange={(e) => setCode(e.target.value)} /></Field><Button busy={busy === 'write'} disabled={!!busy || !code.trim()} onClick={() => { keepTicket(code); void write(); }}>Use it</Button></div></details><Problem>{busy ? '' : error}</Problem></> : <><h2>Have AI write it properly</h2><p>It reads up to four pages of your website, looks at your pictures, works out who buys from you and why, then writes three different ads with a voiceover for each.</p>
           {locked && !sale ? <p>{sale === undefined ? 'Checking the price.' : 'We could not check the price. Reload the page to try again.'}</p> : locked && sale ? <><p><b>{sale.price}, once.</b> One payment covers this website for {AD_DAYS} days: three ads to choose from, your changes, the finished video in every size, and the whole studio while it lasts.</p>
             <div className="acts">{sale.url && <a className="btn main" href={sale.url}>Get my ad for {sale.price}</a>}</div>
-            <div className="inline"><Field label={sale.url ? 'Already paid?' : 'Your code'} hint={sale.url ? 'Paste the code we sent you.' : 'Ask us for one below.'}><input value={code} maxLength={260} placeholder="AD-" autoComplete="off" spellCheck={false} onChange={(e) => setCode(e.target.value)} /></Field><Button busy={busy === 'write'} disabled={!!busy || !code.trim()} onClick={() => { keepTicket(code); void write(); }}>Use it</Button></div>{!sale.url && <p><a href="/#contact">Ask us for this ad</a></p>}</>
+            <div className="inline"><Field label="Already paid?" hint="Paste the code we sent you."><input value={code} maxLength={260} placeholder="AD-" autoComplete="off" spellCheck={false} onChange={(e) => setCode(e.target.value)} /></Field><Button busy={busy === 'write'} disabled={!!busy || !code.trim()} onClick={() => { keepTicket(code); void write(); }}>Use it</Button></div></>
             : <><Field label="Anything it should know?" hint="Optional. For example, push the free trial."><input value={wish} maxLength={300} onChange={(e) => setWish(e.target.value)} /></Field><div className="acts"><Button kind="main" busy={busy === 'write'} disabled={!!busy} onClick={() => void write()}>{busy === 'write' ? 'Reading and writing, about a minute' : 'Write three ads'}</Button></div></>}
-          {locked && ticketFor(work.website) && <div className="acts"><Button kind="main" busy={busy === 'write'} disabled={!!busy} onClick={() => void write()}>{busy === 'write' ? 'Reading and writing, about a minute' : 'Your payment came through. Write three ads'}</Button></div>}<Problem>{busy ? '' : error}</Problem></section>}
+          {locked && ticketFor(work.website) && <div className="acts"><Button kind="main" busy={busy === 'write'} disabled={!!busy} onClick={() => void write()}>{busy === 'write' ? 'Reading and writing, about a minute' : 'Your payment came through. Write three ads'}</Button></div>}<Problem>{busy ? '' : error}</Problem></>}</section>}
         {ideas.length > 1 && <fieldset className="ideas"><legend>{plan ? 'Three ideas' : 'First drafts'}</legend>{ideas.map((x, n) => <button key={x.name + n} type="button" aria-pressed={chosen === n} onClick={() => pick(n)}><b>{x.name}</b><span>{x.why}</span></button>)}</fieldset>}
         <Pick label="How it moves" options={[{ id: 'depth', name: '3D, with a moving camera' }, { id: 'flat', name: 'Simple, words over pictures' }]} value={style} onChange={setStyle} />
         {style === 'flat' && <fieldset className="shots"><legend>Cards</legend><div className="found">{LOOK.map((l) => <button key={l.id} type="button" aria-pressed={skin === l.id} onClick={() => setSkin(l.id)}>{l.name}</button>)}</div></fieldset>}
@@ -142,7 +151,7 @@ function Maker({ work, saved, onBack, drop }: { work: Work; saved: Brand | null;
         <label className="check"><input type="checkbox" required checked={ok} onChange={(e) => setOk(e.target.checked)} /> I may use these pictures, and the words are true today.</label>
         {(plan || error) && <Problem>{error}</Problem>}
         <Button kind="main" type="submit" busy={!!busy} disabled={!film || locked}>{busy === 'make' ? 'Making it' : 'Make this ad'}</Button>
-        <p className="dim">{locked ? (sale ? `Making the video is part of the ${sale.price} ad. The preview loses its mark once it is yours.` : 'Making the video is part of the paid ad.') : 'Next you can add the voice, change the timing and download it.'}</p>
+        <p className="dim">{locked ? (sale ? `The preview loses its mark once it is yours.` : 'Making the video is part of the paid ad.') : 'Next you can add the voice, change the timing and download it.'}</p>
       </form>
     </div>
   </Page>;

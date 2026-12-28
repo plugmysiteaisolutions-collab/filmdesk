@@ -10,9 +10,12 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 }
 export const Problem = ({ children }: { children?: ReactNode }) => (children ? <p className="problem" role="alert">{children}</p> : null);
 export const Waiting = ({ error }: { error?: string }) => (error ? <Problem>{error}</Problem> : <p className="wait" role="status">Loading</p>);
-export function Page({ title, lead, action, children }: { title: string; lead?: ReactNode; action?: ReactNode; children: ReactNode }) {
-  useEffect(() => { document.title = `${title} | ${studioName()}`; }, [title]);
-  return <main id="main" className="page"><header className="head"><div><h1>{title}</h1>{lead && <p>{lead}</p>}</div>{action && <div className="acts">{action}</div>}</header>{children}</main>;
+/** *Stars* mark the words that get the accent lettering. */
+export const Starred = ({ text }: { text: string }) => <>{text.split('*').map((t, i) => (i % 2 ? <em key={i}>{t}</em> : t))}</>;
+/** `side` is a picture next to the title, and `under` sits right below it. Both are for the pages people start from. */
+export function Page({ title, lead, action, side, under, children }: { title: string; lead?: ReactNode; action?: ReactNode; side?: ReactNode; under?: ReactNode; children?: ReactNode }) {
+  useEffect(() => { document.title = `${title.replaceAll('*', '')} | ${studioName()}`; }, [title]);
+  return <main id="main" className="page"><header className={`head${side ? ' lead-in' : ''}`}><div><h1><Starred text={title} /></h1>{lead && <p>{lead}</p>}{under}</div>{side}{action && <div className="acts">{action}</div>}</header>{children}</main>;
 }
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);

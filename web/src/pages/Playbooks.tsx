@@ -10,8 +10,8 @@ const link = (to: string) => (to === 'order' ? '#help' : `#${to}`);
 
 export function PlaybooksPage({ options }: { options: Options }) {
   const { data, error } = useData<Saved<Play>[]>('/plays');
-  if (!data) return <Page title="Playbooks"><Waiting error={error} /></Page>;
-  return <Page title="Playbooks" lead="How teams that do this for a living run a launch, a test week or a meme day. Pick a start date and work down the list.">
+  if (!data) return <Page title="Pick a *playbook*"><Waiting error={error} /></Page>;
+  return <Page title="Pick a *playbook*" lead="How teams that do this for a living run a launch, a test week or a meme day. Pick a start date and work down the list.">
     {data.length > 0 && <section><h2>Running</h2><ul className="cardlist">{data.map((p) => { const b = options.playbooks.find((x) => x.id === p.playbook)!, next = b.steps.find((s) => !p.done.includes(s.id)); return <li key={p.id}><a href={`#playbooks/${p.id}`}><b>{b.name}</b><progress max={b.steps.length} value={p.done.length} aria-label={`${p.done.length} of ${b.steps.length} steps done`} /><span>{next ? `Next: ${next.title}, ${day(dayOf(p.start, next.day))}` : 'Finished'}</span></a></li>; })}</ul></section>}
     <section><h2>Start one</h2><ul className="books">{options.playbooks.map((b) => <li key={b.id}><a href={`#playbooks/about-${b.id}`}><div><span className={`tag ${b.level === 'Advanced' ? 'next' : b.level === 'Start here' ? 'win' : ''}`}>{b.level}</span><b>{b.name}</b></div><p>{b.use}</p><small>{b.time}, {b.steps.length} steps</small></a></li>)}</ul></section>
     <Tools options={options} /></Page>;

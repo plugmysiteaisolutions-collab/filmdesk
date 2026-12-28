@@ -5,7 +5,7 @@ import type { Brand } from './schema.ts';
  * the story that suits it and how to use it. 'studio' is the original look in the brand's own colors.
  * These are our own designs. No code or artwork comes from other people's videos or templates.
  */
-export const STYLE_IDS = ['studio', 'editorial', 'terminal', 'bigtype', 'grid', 'glow', 'collage', 'retro', 'captions', 'receipt', 'typed', 'assemble', 'loop', 'loop-steps', 'loop-chapters', 'cinema', 'cinema-clean', 'cinema-poster', 'captions-bold', 'captions-marker', 'captions-box', 'captions-clean', 'captions-serif', 'captions-code', 'captions-glow', 'captions-tag', 'captions-sing', 'captions-chase'] as const;
+export const STYLE_IDS = ['studio', 'editorial', 'terminal', 'bigtype', 'grid', 'glow', 'collage', 'retro', 'captions', 'receipt', 'typed', 'assemble', 'loop', 'loop-steps', 'loop-chapters', 'cinema', 'cinema-clean', 'cinema-poster', 'cinema-wide', 'captions-bold', 'captions-marker', 'captions-box', 'captions-clean', 'captions-serif', 'captions-code', 'captions-glow', 'captions-tag', 'captions-sing', 'captions-chase'] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 type Blueprint = { structure: string; length: string; hook: string; use: string };
 export type Style = { id: StyleId; name: string; about: string; font: Brand['font'] | null; colors: Brand['colors'] | null; anim: 'rise' | 'fade' | 'type' | 'punch' | 'slide' | 'blur' | 'pop' | 'build' | 'assemble' | 'sing' | 'chase'; blueprint: Blueprint };
@@ -32,6 +32,7 @@ export const STYLES: Style[] = [
   s('cinema', 'Film serif', 'Tall serif titles low on real footage, like the titles of a film.', 'instrument', null, 'fade', 'problem-solution', '15 to 30 s', 'A small moment going wrong, with the time on the clock.', 'Ads cut from real filmed clips.'),
   s('cinema-clean', 'Film clean', 'Small, plain titles that leave the picture alone.', 'inter', null, 'fade', 'problem-solution', '15 to 30 s', 'Start on a close-up and say very little.', 'Ads where the footage does the talking.'),
   s('cinema-poster', 'Film poster', 'Huge condensed capitals across the bottom of the picture.', 'anton', null, 'rise', 'pain-point', '10 to 25 s', 'Three words or fewer over a moving picture.', 'Bold ads watched with the sound off.'),
+  s('cinema-wide', 'Film subtitles', 'A wide film frame with black bars and small slanted yellow subtitles.', 'instrument', null, 'fade', 'problem-solution', '20 to 45 s', 'Open on one quiet picture and let the voice begin.', 'Story ads told by a voice.'),
   s('captions-bold', 'Captions: bold', 'Heavy capitals with a dark edge over your video.', 'anton', null, 'punch', 'founder-launch', '15 to 60 s', 'Start on the strongest sentence.', 'Clips from talks and podcasts, launches, gyms.'),
   s('captions-marker', 'Captions: highlighter', 'Your key words get a marker behind them.', 'bricolage', null, 'pop', 'founder-launch', '15 to 60 s', 'Start on the strongest sentence.', 'Shops, travel, teaching.'),
   s('captions-box', 'Captions: boxed', 'White words in dark boxes, readable on any picture.', 'montserrat', null, 'pop', 'founder-launch', '15 to 60 s', 'Start on the strongest sentence.', 'Anyone talking to the camera.'),
