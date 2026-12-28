@@ -84,3 +84,4 @@ html.fd .page>section:not(.yours,.make)>h2:first-child{font-size:30px;letter-spa
 .nav .logo svg{flex:none}.nav .logo{gap:9px}html.fd .nav .logo{font-size:17.5px}
 .reels{display:grid!important;grid-template-columns:repeat(3,1fr);gap:3px;height:100%}.reels video{min-height:0}
 html.fd .stories:not(.storyrow){grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:14px}html.fd .story span{border-radius:20px;border-color:#c9c9c4}html.fd .story input:checked+span{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--card)}
+html.fd .think{background:var(--card);border:0;border-radius:24px;padding:24px 26px}html.fd .think details{margin:0}html.fd .acts .check{min-height:44px}html.fd .btn.quiet{padding-inline:10px}html.fd .shots .acts{align-items:center}
