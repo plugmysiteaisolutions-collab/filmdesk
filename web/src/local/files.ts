@@ -18,7 +18,11 @@ const write = (store: string, key: string, value: unknown) => {
 const kept = new Map<string, Blob>(), urls = new Map<string, string>(), docs = new Map<string, unknown>();
 export const files = {
   get: (path: string) => kept.get(path),
-  put(path: string, body: Blob) { this.forget(path); kept.set(path, body); write('files', path, body); },
+  put(path: string, body: Blob) {
+    this.forget(path); kept.set(path, body); write('files', path, body); if (body.size < 50_000_000 || !db) return;
+    // A large video is read from the browser's own copy from here on, so moving the original away does no harm.
+    void settled().then(() => { const r = db!.transaction('files').objectStore('files').get(path); r.onsuccess = () => { if (r.result && kept.get(path) === body && !urls.has(path)) kept.set(path, r.result as Blob); }; });
+  },
   /** Removes a file, or everything in a folder. */
   drop(path: string) { for (const k of [...kept.keys()]) if (k === path || k.startsWith(`${path}/`)) { this.forget(k); kept.delete(k); write('files', k, undefined); } },
   forget(path: string) { const u = urls.get(path); if (u) { URL.revokeObjectURL(u); urls.delete(path); } },
