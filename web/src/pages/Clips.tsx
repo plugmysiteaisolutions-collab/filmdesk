@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { captioned, joined, type Piece, type Word } from '../../../src/core/cuts.ts';
 import { AUTO, check } from '../../../src/core/direct.ts';
 import { type Fit, ROLE_NAMES, rolesOf, suits } from '../../../src/core/dna.ts';
@@ -13,12 +13,12 @@ import { type Asset, type Brand, call, file, type RenderRow, type Reviewed, type
 import { agent, fitting } from '../agent.ts';
 import { Designs, filmOf, Fits, from, type Look, Looks, wear } from '../Look.tsx';
 import { type Changed, Rhythms, Said } from '../Rhythm.tsx';
+import { useNamed } from '../named.tsx';
 import { TakeIt } from '../Share.tsx';
 import { useAi } from '../Suggest.tsx';
 import { proof } from '../trial.ts';
 import { Button, Field, Page, Pick, Problem, Waiting } from '../ui.tsx';
 import { wav } from '../wav.ts';
-import { Whose } from './Workflows.tsx';
 
 const VIDEO = 'video/mp4,video/quicktime,video/webm', TITLE = 'Long video into clips', reel = format('reel');
 const LANGUAGES = [['english', 'English'], ['spanish', 'Spanish'], ['french', 'French'], ['german', 'German'], ['portuguese', 'Portuguese'], ['italian', 'Italian']] as const;
@@ -27,13 +27,12 @@ const wait = (s: number) => (s < 75 ? 'about a minute' : `about ${Math.round(s /
 const add = (name: string, b: Blob) => call<Saved<Asset>>(`/assets?name=${encodeURIComponent(name)}`, 'POST', b);
 
 export function ClipsPage() {
-  const { data: brand, error, load } = useData<Brand | null>('/brand'), [heard, setHeard] = useState<{ long: Long; words: Word[]; moments: Moment[]; note: string }>(), [k, setK] = useState<Look>(), [made, setMade] = useState<Made[]>();
+  const { brand, error, naming, ready } = useNamed(), [heard, setHeard] = useState<{ long: Long; words: Word[]; moments: Moment[]; note: string }>(), [k, setK] = useState<Look>(), [made, setMade] = useState<Made[]>();
   useEffect(() => { if (brand && !k) setK(from(guessPreset(`${brand.what} ${brand.offer}`))); }, [brand, k]);
-  if (brand === undefined || (brand && !k)) return <Page title={TITLE}><Waiting error={error} /></Page>;
+  if (!brand || !k) return <Page title={TITLE}><Waiting error={error} /></Page>;
   const lead = 'Bring a talk, a podcast, a webinar or a demo. Get short videos with captions, in a look made for what you do.';
-  if (!brand || !k) return <Page title={TITLE} lead={lead}><Whose films={['niche/podcast', 'niche/coach', 'design/red-caps']} onDone={() => void load()} /></Page>;
   if (made) return <Page title="Long video into *clips*" lead="Nothing is posted until you post it."><Ready made={made} k={k} setK={setK} again={() => { setMade(undefined); setHeard(undefined); }} back={heard ? () => setMade(undefined) : undefined} /></Page>;
-  if (heard) return <Choose key={heard.long.file.name} heard={heard} brand={brand} k={k} setK={setK} again={() => setHeard(undefined)} done={setMade} />;
+  if (heard) return <Choose key={heard.long.file.name} heard={heard} brand={brand} k={k} setK={setK} naming={naming} ready={ready} again={() => setHeard(undefined)} done={setMade} />;
   return <Page title={TITLE} lead={lead}><Bring brand={brand} k={k} setK={setK} done={setHeard} /></Page>;
 }
 
@@ -59,21 +58,23 @@ function Bring({ brand, k, setK, done }: { brand: Brand; k: Look; setK: (k: Look
     } catch (e) { if (!stop.signal.aborted) throw e; } finally { setNow(undefined); }
   });
   if (busy) return <div className="flow narrow"><p className="note" role="status">{now?.note ?? 'Opening it'}{now && now.done > 0 && now.done < now.total ? `, ${clock(now.done)} of ${clock(now.total)}` : ''}{now?.left ? `. Ready in ${wait(now.left)}.` : ''}</p><progress max={now?.total ?? 1} value={now?.done ?? 0} aria-label="How much is done" /><p className="dim">This runs on your computer, so a long video takes a while. Keep this page open.</p><div><Button onClick={() => quit.current?.abort()}>Cancel</Button></div></div>;
-  return <div className="flow"><Looks k={k} setK={setK} brand={brand} />
+  return <div className="flow">
+    <section className="showing"><div><h2>Start with your video</h2><p>Up to an hour long. It stays on your computer. Only use people who agreed to be in your clips.</p></div>
+      <Field label="Spoken in"><select value={language} onChange={(e) => setLanguage(e.target.value)}>{LANGUAGES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Field>
+      <div className="acts"><label className="btn main">Choose a video<input type="file" className="hide" aria-label="Choose a video" accept={VIDEO} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void start(f); }} /></label></div>
+      <Problem>{error}</Problem></section>
+    <Looks k={k} setK={setK} brand={brand} />
     <Pick label="Length of each clip" options={LENGTHS.map(({ id, name }) => ({ id, name }))} value={k.length} onChange={(length) => setK({ ...k, length })} />
-    <Rhythms on={k.rhythm} set={(rhythm) => setK({ ...k, rhythm })} free={k.free} setFree={(free) => setK({ ...k, free })} />
-    <Designs k={k} setK={setK} brand={brand} />
-    <div className="inline"><Field label="Spoken in"><select value={language} onChange={(e) => setLanguage(e.target.value)}>{LANGUAGES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Field></div>
     {ai.paid && <label className="check"><input type="checkbox" checked={useIt} onChange={(e) => setUse(e.target.checked)} />Let AI choose the parts. Only the words are sent, not the video.</label>}
-    <div className="acts"><label className="btn main">Choose a video<input type="file" className="hide" aria-label="Choose a video" accept={VIDEO} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void start(f); }} /></label></div>
-    <p className="dim">Up to an hour long. The video stays on your computer. Only use people who agreed to be in your clips.</p><Problem>{error}</Problem></div>;
+    <details><summary>Change the design</summary><Designs k={k} setK={setK} brand={brand} /></details>
+    <details><summary>Choose a rhythm, or copy one from a video you like</summary><Rhythms on={k.rhythm} set={(rhythm) => setK({ ...k, rhythm })} free={k.free} setFree={(free) => setK({ ...k, free })} /></details></div>;
 }
 
 type Part = Moment & { id: number; keep: boolean; title: string };
 type Found = { steps: Step[]; still: string; faces: Seen[] };
 const span = (s: Sentence[], m: { first: number; last: number }, total: number) => ({ from: Math.max(0, s[m.first]!.from - 0.1), to: Math.min(total, s[m.last]!.to + 0.25) });
 
-function Choose({ heard, brand, k, setK, again, done }: { heard: { long: Long; words: Word[]; moments: Moment[]; note: string }; brand: Brand; k: Look; setK: (k: Look) => void; again: () => void; done: (m: Made[]) => void }) {
+function Choose({ heard, brand, k, setK, naming, ready, again, done }: { naming: ReactNode; ready: () => Promise<void>; heard: { long: Long; words: Word[]; moments: Moment[]; note: string }; brand: Brand; k: Look; setK: (k: Look) => void; again: () => void; done: (m: Made[]) => void }) {
   const { long, words } = heard, s = useMemo(() => sentences(words), [words]), [parts, setParts] = useState<Part[]>(() => heard.moments.map((m, id) => ({ ...m, id, keep: id < 5 }))), [found, setFound] = useState<Record<string, Found>>({}), [play, setPlay] = useState<number>(), [note, setNote] = useState('');
   const wide = long.w / long.h > 0.58, [kind, setKind] = useState<Framing['kind']>(wide ? 'follow' : 'fixed'), [x, setX] = useState(0.5), { busy, error, run } = useAction(), quit = useRef<AbortController>(null), ai = useAi(), [useIt, setUse] = useState(true), url = useMemo(() => URL.createObjectURL(long.file), [long]);
   useEffect(() => () => URL.revokeObjectURL(url), [url]); useEffect(() => () => quit.current?.abort(), []);
@@ -89,6 +90,7 @@ function Choose({ heard, brand, k, setK, again, done }: { heard: { long: Long; w
   const chosen = parts.filter((m) => m.keep), waiting = (kind === 'follow' || !!k.template || !!k.rhythm) && chosen.some((m) => !found[at(m).key]);
   const first = parts.find((m) => found[at(m).key]?.still), fits = useMemo<Fit[]>(() => suits(parts.filter((m) => m.keep).flatMap((m) => s.slice(m.first, m.last + 1)).map((y) => ({ from: y.from, to: y.to, text: y.text })), `${brand.what} ${brand.industry}`), [parts, s, brand]);
   const make = () => run('make', async () => {
+    await ready();
     const stop = (quit.current = new AbortController()).signal, { clipSound, cutOut } = await import('../local/long.ts'), out: Made[] = [];
     try {
       for (const [i, m] of chosen.entries()) {
@@ -123,6 +125,7 @@ function Choose({ heard, brand, k, setK, again, done }: { heard: { long: Long; w
           <details><summary>Read or trim it</summary><Script lines={s.slice(m.first, m.last + 1).map((y) => y.text)} /><div className="acts"><Button kind="quiet" disabled={!m.first} onClick={() => move({ first: m.first - 1 })}>Start earlier</Button><Button kind="quiet" disabled={m.first >= m.last} onClick={() => move({ first: m.first + 1 })}>Start later</Button><Button kind="quiet" disabled={m.first >= m.last} onClick={() => move({ last: m.last - 1 })}>End earlier</Button><Button kind="quiet" disabled={m.last >= s.length - 1 || b - a > 110} onClick={() => move({ last: m.last + 1 })}>End later</Button></div></details></div></li>; })}</ol>
       {k.template && ai.paid && <label className="check"><input type="checkbox" checked={useIt} onChange={(e) => setUse(e.target.checked)} />Let AI choose the scenes. Only the words are sent, not the video.</label>}
       {note && <p className="note" role="status">{note}. Keep this page open.</p>}<Problem>{error}</Problem>
+      {naming && <div className="inline">{naming}</div>}
       <div className="acts"><Button kind="main" busy={!!busy} disabled={!chosen.length || waiting} onClick={() => { setPlay(undefined); void make(); }}>{waiting ? 'Looking for the person' : `Make ${chosen.length} ${chosen.length === 1 ? 'clip' : 'clips'}`}</Button>{busy && <Button onClick={() => quit.current?.abort()}>Stop</Button>}{!parts.some((m) => m.keep) && <span className="dim">Tick at least one part.</span>}<Button kind="quiet" disabled={!!busy || parts.length >= 12} onClick={() => { const last = parts.at(-1)!, n = Math.min(s.length - 1, last.last + 1); setParts([...parts, { first: n, last: n, title: titleOf(s[n]!.text), why: ['Added by you'], keep: true, id: Math.max(...parts.map((p) => p.id)) + 1 }]); }}>Add another part</Button></div></div></Page>;
 }
 

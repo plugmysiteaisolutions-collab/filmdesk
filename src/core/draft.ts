@@ -75,7 +75,7 @@ export function draftPlan(brand: Brand, opts: { start: string; weeks: number; pe
     const [id, why] = useSeason ? ['seasonal', 'This is a busy time for your trade.'] as const : MIX[k % MIX.length]!;
     const idea = trade.ideas[Math.floor(k / 2) % trade.ideas.length]!;
     out.push({ date: day.toISOString().slice(0, 10), channel: opts.channels[k % opts.channels.length]!, structure: id, why,
-      title: useSeason ? season : TITLES[id] ? clip(fill(TITLES[id], { ...map, service: services[k % services.length]! }), 160) : idea });
+      title: useSeason ? season : TITLES[id] ? clip(fill(TITLES[id], { ...map, service: services[k % services.length]! }), 160).replaceAll('*', '') : idea });
   }
   return out;
 }

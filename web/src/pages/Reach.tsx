@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { values } from '../../../src/core/draft.ts';
+import { Brief } from '../../../src/core/schema.ts';
 import { answerAt, DAY_MOST, due, type Finder, lengthOn, placeOf, PLACES, replyNotes, searches, type Spot, Spot as SpotShape, starters, STATES } from '../../../src/core/reach.ts';
-import { call, day, iso, type Saved, useAction, useData } from '../api.ts';
+import { type Brand, call, day, iso, type Saved, useAction, useData } from '../api.ts';
 import { Button, Field, Page, Problem, Waiting } from '../ui.tsx';
 import '../reach.css';
 
@@ -8,31 +10,35 @@ type Got = { finder: Finder; spots: Saved<Spot>[] };
 const later = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return iso(d); };
 
 export function ReachPage() {
-  const { data, error, load } = useData<Got>('/reach'), [open, setOpen] = useState('');
-  if (!data) return <Page title="Get *seen*"><Waiting error={error} /></Page>;
+  const { data, error, load } = useData<Got>('/reach'), own = useData<Brand | null>('/brand'), [open, setOpen] = useState('');
+  if (!data || own.data === undefined) return <Page title="Get *seen*"><Waiting error={error || own.error} /></Page>;
   const { finder, spots } = data, today = iso(), sentToday = spots.filter((s) => s.sent === today).length, back = due(spots, today), count = (...states: Spot['state'][]) => spots.filter((s) => states.includes(s.state)).length;
   const groups = (['todo', 'talking', 'sent', 'won', 'closed'] as const).map((k) => [k, spots.filter((s) => s.state === k)] as const).filter(([, l]) => l.length);
   return <Page title="Get *seen*" lead="Find people already talking about what you sell, give one good answer, and keep track of who writes back. You post every reply yourself, from your own account.">
     {spots.length > 0 && <dl className="stats"><div><dt>Answered today</dt><dd>{sentToday} of {DAY_MOST}</dd></div><div><dt>Answered in all</dt><dd>{count('sent', 'talking', 'won', 'closed')}</dd></div><div><dt>Talking</dt><dd>{count('talking')}</dd></div><div><dt>Customers</dt><dd>{count('won')}</dd></div></dl>}
     {back.length > 0 && <section><h2>Go back to these today</h2><ul className="talks">{back.map((s) => <li key={s.id}><button type="button" className="talk-head" onClick={() => { setOpen(s.id); setTimeout(() => document.getElementById(`spot-${s.id}`)?.scrollIntoView({ block: 'center' }), 50); }}><b>{s.who || PLACES[placeOf(s.url)].name}</b><span>{s.said || s.url}</span></button></li>)}</ul></section>}
-    <Look key={JSON.stringify(finder)} finder={finder} done={load} />
+    <Look key={JSON.stringify(finder)} finder={finder} brand={own.data} fresh={!spots.length} done={load} />
     <Add done={async (id) => { await load(); setOpen(id); }} />
     {groups.map(([k, list]) => <section key={k}><h2>{STATES[k]} <span className="dim">{list.length}</span></h2><ul className="talks">{list.map((s) => <One key={s.id} spot={s} all={spots} finder={finder} today={sentToday} open={open === s.id} toggle={() => setOpen(open === s.id ? '' : s.id)} done={load} />)}</ul></section>)}
   </Page>;
 }
 
-function Look({ finder, done }: { finder: Finder; done: () => Promise<unknown> }) {
-  const [f, set] = useState(finder), { busy, error, run } = useAction(), list = searches(f), up = (x: Partial<Finder>) => set({ ...f, ...x }), same = JSON.stringify(f) === JSON.stringify(finder);
+/** Nobody should have to guess what to type, so these fill the page with real searches at one tap. */
+const EXAMPLES: Finder[] = [{ sell: 'launch video', who: 'startup founders', town: '', link: '' }, { sell: 'AC repair', who: 'homeowners', town: 'Austin', link: '' }, { sell: 'wedding cake', who: 'brides', town: 'Denver', link: '' }, { sell: 'bookkeeping', who: 'small business owners', town: '', link: '' }];
+function Look({ finder, brand, fresh, done }: { brand: Brand | null; fresh: boolean; finder: Finder; done: () => Promise<unknown> }) {
+  const [f, set] = useState<Finder>(() => (finder.sell || !brand?.what ? finder : { sell: (values(brand, Brief.parse({})).services[0] ?? '').toLowerCase(), who: brand.audience.length <= 60 ? brand.audience : '', town: brand.location.length <= 60 ? brand.location : '', link: brand.website })), [shown, setShown] = useState(EXAMPLES[0]!), { busy, error, run } = useAction(), up = (x: Partial<Finder>) => set({ ...f, ...x }), same = JSON.stringify(f) === JSON.stringify(finder), empty = !f.sell.trim(), use = empty ? shown : f, list = searches(use);
+  const tries = empty && <div className="tries"><p>Tap one to see it work, or type your own below.</p><div className="groups" role="group" aria-label="Examples">{EXAMPLES.map((x) => <button key={x.sell} type="button" className={`btn ${x === shown ? 'on' : 'plain'}`} aria-pressed={x === shown} onClick={() => setShown(x)}>{x.sell}{x.town && ` in ${x.town}`}</button>)}</div></div>;
   return <section><h2>1. Find a post</h2>
-    <form className="grid" onSubmit={(e) => { e.preventDefault(); void run('look', async () => { await call('/reach/finder', 'PUT', f); await done(); }); }}>
-      <Field label="What people would call it" hint="The words a customer types, such as AC repair or launch video."><input value={f.sell} maxLength={60} onChange={(e) => up({ sell: e.target.value })} /></Field>
-      <Field label="Who you help" hint="For popular posts, such as restaurant owners."><input value={f.who} maxLength={60} onChange={(e) => up({ who: e.target.value })} /></Field>
+    {tries}<form className="flow tight" onSubmit={(e) => { e.preventDefault(); void run('look', async () => { await call('/reach/finder', 'PUT', f); await done(); }); }}>
+      <Field label="What do you sell?" hint="In the words a customer would type."><input placeholder={shown.sell} value={f.sell} maxLength={60} onChange={(e) => up({ sell: e.target.value })} /></Field>
+      <details open={!!(finder.who || finder.town || finder.link)}><summary>Add who you help, your town and your page</summary><div className="grid three"><Field label="Who you help" hint="For popular posts, such as restaurant owners."><input value={f.who} maxLength={60} onChange={(e) => up({ who: e.target.value })} /></Field>
       <Field label="Town" hint="Leave empty if you sell everywhere."><input value={f.town} maxLength={60} onChange={(e) => up({ town: e.target.value })} /></Field>
-      <Field label="Your page" hint="Used only when someone asks for a name."><input type="url" value={f.link} placeholder="https://" onChange={(e) => up({ link: e.target.value })} /></Field>
+      <Field label="Your page" hint="Used only when someone asks for a name."><input type="url" value={f.link} placeholder="https://" onChange={(e) => up({ link: e.target.value })} /></Field></div></details>
       {!same && <div className="acts"><Button type="submit" busy={!!busy}>Remember this</Button></div>}
     </form><Problem>{error}</Problem>
-    {list.length > 0 ? <ul className="looks">{list.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer"><small>{PLACES[s.place].name}</small><b>{s.name}</b><span>{s.why}</span></a></li>)}</ul> : <p className="dim">Say what you sell and the searches appear here.</p>}
-    {list.length > 0 && <p className="dim">These open on the site itself, so you may need to be signed in there. When a post is worth answering, copy its link and add it below.</p>}
+    <ul className="looks">{list.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer"><small>{PLACES[s.place].name}</small><b>{s.name}</b><span>{s.why}</span></a></li>)}</ul>
+    <p className="dim">These open on the site itself, so you may need to be signed in there. When a post is worth answering, copy its link and add it below.</p>
+    {fresh && <><h3>Then answer it, three ways</h3><p className="dim">Save a post below and start from one of these. The blanks are for what only you know.</p><ul className="openers">{starters(use, 'x').map((s) => <li key={s.name}><b>{s.name}</b><p>{s.text}</p></li>)}</ul></>}
   </section>;
 }
 
