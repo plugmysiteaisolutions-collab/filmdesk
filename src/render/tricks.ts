@@ -1,9 +1,9 @@
-import { rowsOf, type TrickId } from '../core/tricks.ts';
+import { cardsOf, crowd, rowsOf, type Said, type TrickId } from '../core/tricks.ts';
 import { type Format } from '../core/formats.ts';
 import type { Scene } from '../core/schema.ts';
 
 /** The picture of one moment, whole. */
-export type Pic = { el: CanvasImageSource; w: number; h: number; /** The middle of the face, 0 at the top. */ face?: number; /** The pictures before this one, nearest first, and which one this is. */ before?: Pic[]; n?: number; /** The camera is already here. */ still?: boolean };
+export type Pic = { el: CanvasImageSource; w: number; h: number; /** The middle of the face, 0 at the top. */ face?: number; /** The pictures before this one, nearest first, and which one this is. */ before?: Pic[]; n?: number; /** The camera is already here. */ still?: boolean; /** Which one of how many, on counted cards. */ of?: number; /** A number that counts up. */ year?: { from: string; to: string; under: string } | null; /** Words the effect sets itself. */ said?: Said | null };
 type Media = HTMLImageElement & HTMLVideoElement;
 type C = CanvasRenderingContext2D;
 type Box = { x: number; y: number; w: number; h: number; r?: number };
@@ -93,16 +93,201 @@ function posts(c: C, p: Pic, W: number, H: number, t: number, total: number) {
     c.beginPath(); c.arc(x + bar * 1.45, by, bar * 0.22, 0.75 * Math.PI, 2.6 * Math.PI); c.lineTo(x + bar * 1.22, by + bar * 0.24); c.closePath(); c.stroke(); c.beginPath(); c.moveTo(x + bar * 2.05, by - bar * 0.2); c.lineTo(x + bar * 2.5, by - bar * 0.2); c.lineTo(x + bar * 2.22, by + bar * 0.24); c.closePath(); c.stroke();
   }
 }
-const DRAW: Partial<Record<TrickId, (c: C, p: Pic, W: number, H: number, t: number, total: number) => void>> = { fisheye, mirror, swing, flash, glitch, echo, pull, screens, posts };
+/** Lines of a picture, white on black. The picture is laid over itself, moved a little: what differs is an edge. */
+let pad: [HTMLCanvasElement, HTMLCanvasElement] | null = null;
+function lines(p: Pic, W: number, H: number, near: number): HTMLCanvasElement {
+  const k = Math.min(1, 620 / Math.min(W, H)), w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k)), all: Box = { x: 0, y: 0, w, h }; pad ??= [document.createElement('canvas'), document.createElement('canvas')];
+  for (const x of pad) if (x.width !== w || x.height !== h) { x.width = w; x.height = h; } const [a, b] = pad.map((x) => x.getContext('2d')!) as [C, C];
+  for (const x of [a, b]) { x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.imageSmoothingQuality = 'high'; } put(a, p, all, near); wash(a, w, h, 'saturation', '#808080');
+  // Both directions, one after the other, so that upright and level edges are drawn alike.
+  b.drawImage(a.canvas, 0, 0); b.globalCompositeOperation = 'difference'; b.drawImage(a.canvas, 1.4, 1.4); b.globalCompositeOperation = 'source-over';
+  a.save(); a.globalCompositeOperation = 'difference'; a.drawImage(a.canvas, -1.4, 1.4); a.globalCompositeOperation = 'lighten'; a.drawImage(b.canvas, 0, 0); a.restore();
+  wash(a, w, h, 'color-burn', '#f3f3f3'); wash(a, w, h, 'color-dodge', '#dedede'); return a.canvas;
+}
+/** The picture as a drawing on a blue board. */
+function drawing(c: C, p: Pic, W: number, H: number, near: number) {
+  c.fillStyle = '#10204a'; c.fillRect(0, 0, W, H); const step = Math.min(W, H) / 15; c.strokeStyle = 'rgba(160,190,255,.13)'; c.lineWidth = Math.max(1, Math.min(W, H) / 700); c.beginPath(); for (let x = step / 2; x < W; x += step) { c.moveTo(x, 0); c.lineTo(x, H); } for (let y = step / 2; y < H; y += step) { c.moveTo(0, y); c.lineTo(W, y); } c.stroke();
+  c.save(); c.globalCompositeOperation = 'screen'; c.drawImage(lines(p, W, H, near), 0, 0, W, H); c.restore();
+}
+function sketch(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const near = 1.03 + 0.05 * (t / total), in_ = 1 - (1 - cl(t / 0.5)) ** 3, x = W * (1.25 - 0.72 * in_ - 0.1 * (t / total)), lean = Math.min(W, H) * 0.16; put(c, p, { x: 0, y: 0, w: W, h: H }, near);
+  c.save(); c.beginPath(); c.moveTo(x + lean, 0); c.lineTo(W * 1.6, 0); c.lineTo(W * 1.6, H); c.lineTo(x - lean, H); c.closePath(); c.clip(); drawing(c, p, W, H, near); c.restore();
+  c.strokeStyle = '#ffd23f'; c.lineWidth = Math.min(W, H) * 0.012; c.beginPath(); c.moveTo(x + lean * 1.1, -H * 0.05); c.lineTo(x - lean * 1.1, H * 1.05); c.stroke();
+}
+function grow(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const near = 1.03, cols = W > H ? 8 : 5, rows = Math.max(3, Math.round((cols * H) / W)), w = W / cols, h = H / rows, from = Math.min(0.45, total * 0.2), span = Math.max(0.3, Math.min(1.9, total * 0.68) - from - 0.3), full = t >= from + span + 0.34;
+  if (full) return put(c, p, { x: 0, y: 0, w: W, h: H }, near); drawing(c, p, W, H, near);
+  // From the floor up, a little out of order, as things are carried into a room.
+  for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+    const odd = ((q * 37 + r * 61) % 17) / 17, at = from + span * cl(((rows - 1 - r) / rows) * 0.78 + odd * 0.26), k = cl((t - at) / 0.3); if (k <= 0) continue; const e = 1 - (1 - k) ** 3, up = (1 - e) * h * 0.5;
+    c.save(); c.beginPath(); c.rect(q * w - 0.5, r * h - up - 0.5, w + 1, h + 1); c.clip(); c.globalAlpha = cl(k * 2.5); c.translate(0, -up); put(c, p, { x: 0, y: 0, w: W, h: H }, near); c.restore();
+    if (k < 1) { c.strokeStyle = `rgba(255,210,63,${1 - k})`; c.lineWidth = Math.min(W, H) * 0.005; c.strokeRect(q * w, r * h - up, w, h); }
+  }
+}
+function count(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const u = Math.min(W, H) / 1080, second = total >= 1.5 && t >= total * 0.52; put(c, p, { x: 0, y: 0, w: W, h: H }, (second ? 1.34 : 1.02) + 0.05 * (t / total), second ? 0.42 : 0.5);
+  const g = c.createLinearGradient(0, 0, 0, H); for (const [at, a] of [[0, 0.45], [0.24, 0], [0.5, 0], [0.78, 0.6], [1, 0.8]] as const) g.addColorStop(at, `rgba(0,0,0,${a})`); wash(c, W, H, 'source-over', g);
+  const n = p.n || 1, of = Math.max(n, p.of ?? 1), k = 1 - (1 - cl(t / 0.22)) ** 3, x = W * (W > H ? 0.95 : 0.93), y = H * (W > H ? 0.15 : 0.15); c.textAlign = 'right'; c.textBaseline = 'alphabetic';
+  c.font = `600 ${46 * u}px Inter,sans-serif`; const rest = `/${of}`, w = c.measureText(rest).width; c.fillStyle = 'rgba(255,255,255,.75)'; c.fillText(rest, x, y); c.font = `800 ${108 * u}px Inter,sans-serif`; c.fillStyle = '#fff'; c.globalAlpha = k; c.fillText(String(n), x - w - 8 * u, y + (1 - k) * 40 * u); c.globalAlpha = 1;
+}
+function wall(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const all = [p, ...(p.before ?? [])], n = all.length, e = ease(cl(t / Math.min(1.5, total * 0.6))), a = 0.4, tall = (a * H) / W, near = W / a, far = W / (a * (W > H ? 4.2 : 3.5)), f = near * (far / near) ** e, turn = 0.1 * e * (t / total) + 0.05 * Math.max(0, t - 1.5), rise = 0.012 * e * t, air = 0.012;
+  c.fillStyle = '#08090c'; c.fillRect(0, 0, W, H); const strips = Math.min(240, Math.round(W / 3)), sw = W / strips;
+  // We stand in the middle of a round wall. Every upright strip of the frame looks at one place on it, and the sides are nearer.
+  for (let i = 0; i < strips; i++) {
+    const v = (i + 0.5) * sw - W / 2, th = Math.atan(v / f) + turn, z = f / Math.cos(th - turn), col = Math.round(th / a), at = th / a - col + 0.5, gap = (air / 2 / a) * e; if (at < gap || at > 1 - gap) continue; const u = (at - gap) / (1 - gap * 2), wide = Math.min(1, (sw / z / a) * 1.6), h = tall * z, first = Math.ceil((-H / 2 / h) - 0.5 + rise), last = Math.floor(H / 2 / h + 0.5 + rise);
+    for (let row = first; row <= last; row++) {
+      const pic = all[(((col + row * (n > 2 ? 2 : 1)) % n) + n) % n]!, k = Math.max(W / pic.w, H / pic.h), pw = W / k, ph = H / k, px = (pic.w - pw) / 2, py = Math.max(0, Math.min(pic.h - ph, (pic.face ?? 0.38) * pic.h - ph * 0.45)), g = h * (air / tall) * e;
+      c.drawImage(pic.el, px + Math.min(1 - wide, Math.max(0, u - wide / 2)) * pw, py, pw * wide, ph, i * sw - 0.3, H / 2 + (row - rise - 0.5) * h + g / 2, sw + 0.6, h - g);
+    }
+  }
+  const d = c.createLinearGradient(0, 0, 0, H); for (const [at, x] of [[0, 0.12], [0.3, 0.16], [0.5, 0.5], [0.7, 0.16], [1, 0.3]] as const) d.addColorStop(at, `rgba(5,6,10,${x * e})`); wash(c, W, H, 'source-over', d);
+}
+function app(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const wide = W > H, u = Math.min(W, H) / 1080, g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#1c2340'); g.addColorStop(1, '#0a0c14'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.fillStyle = shade(c, W * 0.3, H * 0.15, 0, Math.max(W, H) * 0.6, [0, 'rgba(110,135,255,.28)'], [1, 'rgba(110,135,255,0)']); c.fillRect(0, 0, W, H);
+  const k = 1 - (1 - cl(t / 0.5)) ** 4, b: Box = { x: W * (wide ? 0.2 : 0.06), y: H * (wide ? 0.05 : 0.1), w: W * (wide ? 0.6 : 0.88), h: H * (wide ? 0.68 : 0.62), r: 30 * u }; c.translate(0, (1 - k) * 90 * u); c.globalAlpha = cl(k * 2);
+  c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 70 * u; c.shadowOffsetY = 30 * u; fill(c, b, '#14161d'); c.restore(); round(c, b); c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 2 * u; c.stroke();
+  const bar = 58 * u, line = (wide ? 0.36 : 0.31) * b.h, view: Box = { x: b.x + 18 * u, y: b.y + bar, w: b.w - 36 * u, h: b.h - bar - line, r: 14 * u }; ['#ff5f57', '#febc2e', '#28c840'].forEach((x, i) => { c.beginPath(); c.arc(b.x + (34 + i * 30) * u, b.y + bar / 2, 9 * u, 0, TAU); c.fillStyle = x; c.fill(); });
+  inside(c, view, () => put(c, p, view, 1.02 + 0.05 * (t / total)));
+  // The timeline fills from left to right: pictures, words, sound.
+  const x0 = b.x + 18 * u, y0 = view.y + view.h + 40 * u, tw = view.w, th = (b.y + b.h - y0 - 22 * u) / 3, along = cl((t - 0.35) / Math.max(0.6, Math.min(2.4, total * 0.75) - 0.35)); c.save(); round(c, { x: x0, y: y0, w: tw, h: th * 3, r: 10 * u }); c.clip(); c.fillStyle = 'rgba(255,255,255,.04)'; c.fillRect(x0, y0, tw, th * 3);
+  const cuts = [[[0, 0.27], [0.28, 0.5], [0.51, 0.79], [0.8, 1]], [[0.05, 0.22], [0.31, 0.55], [0.6, 0.94]], [[0, 1]]] as const; c.beginPath(); c.rect(x0, y0, tw * along, th * 3); c.clip();
+  cuts.forEach((row, r) => row.forEach(([a, z], i) => { const q: Box = { x: x0 + a * tw + 2 * u, y: y0 + r * th + 5 * u, w: (z - a) * tw - 4 * u, h: th - 10 * u, r: 8 * u }; if (r === 0) { inside(c, q, () => { const n = Math.max(1, Math.round(q.w / (q.h * 1.5))); for (let j = 0; j < n; j++) put(c, p, { x: q.x + (q.w / n) * j, y: q.y, w: q.w / n, h: q.h }, 1.1 + i * 0.25, 0.3 + i * 0.13); }); round(c, q); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2 * u; c.stroke(); } else { fill(c, q, r === 1 ? '#6d5efc' : '#12705a'); if (r === 2) { c.fillStyle = '#7ff0cb'; for (let j = 0; j < 90; j++) { const s = q.h * (0.15 + 0.6 * Math.abs(Math.sin(j * 1.7) * Math.cos(j * 0.43))); c.fillRect(q.x + (q.w * (j + 0.3)) / 90, q.y + (q.h - s) / 2, q.w / 200, s); } } else fill(c, { x: q.x + 16 * u, y: q.y + q.h * 0.42, w: q.w * 0.6, h: q.h * 0.16, r: 4 * u }, 'rgba(255,255,255,.75)'); } })); c.restore();
+  const hx = x0 + tw * along; c.fillStyle = '#ff5136'; c.fillRect(hx - 2.5 * u, y0 - 14 * u, 5 * u, th * 3 + 14 * u); c.beginPath(); c.arc(hx, y0 - 16 * u, 10 * u, 0, TAU); c.fill(); c.globalAlpha = 1;
+}
+/** Another picture of the film, or this one from closer by when there are not enough. */
+const other = (p: Pic, i: number): { pic: Pic; near: number; fx: number } => { const all = [p, ...(p.before ?? [])], pic = all[i % all.length]!, round = Math.floor(i / all.length); return { pic, near: 1.04 + round * 0.35, fx: round ? [0.25, 0.75, 0.5][round % 3]! : 0.5 }; };
+function nine(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const join = Math.min(1.7, total * 0.55), e = ease((t - join) / 0.55), line = Math.min(W, H) * 0.007 * (1 - e), beat = 0.3, now = Math.floor(t / beat); c.fillStyle = '#0b0c0f'; c.fillRect(0, 0, W, H); if (t > 0.45) { c.fillStyle = '#f4f1ea'; c.fillRect(0, 0, W, H); }
+  for (let i = 0; i < 9; i++) {
+    const q = i % 3, r = Math.floor(i / 3), b: Box = { x: (q * W) / 3 + (q ? line / 2 : 0), y: (r * H) / 3 + (r ? line / 2 : 0), w: W / 3 - (q === 1 ? line : line / 2), h: H / 3 - (r === 1 ? line : line / 2) };
+    // Three windows change on each beat, and never the same three twice.
+    const turn = Math.floor((now + ((i * 2) % 3)) / 3), o = other(p, i + r + 1 + turn * 3), born = cl((t - ((i * 4) % 9) * 0.05) / 0.12); if (born <= 0) continue;
+    c.save(); c.beginPath(); c.rect(b.x, b.y, b.w, b.h); c.clip(); if (e < 1) { c.globalAlpha = born; put(c, o.pic, b, o.near + 0.06 * ((t % (beat * 3)) / (beat * 3)), o.fx); } if (e > 0) { c.globalAlpha = e; put(c, p, { x: 0, y: 0, w: W, h: H }, 1.06 - 0.04 * cl((t - join) / Math.max(0.1, total - join))); } c.restore();
+  }
+}
+function strips(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const n = W > H ? 6 : 4, gap = Math.min(W, H) * 0.006, w = (W - gap * (n - 1)) / n, each = Math.min(0.26, (total * 0.5) / n); c.fillStyle = '#08090b'; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < n; i++) { const e = 1 - (1 - cl((t - i * each) / 0.38)) ** 4; if (e <= 0) continue; const o = other(p, i), b: Box = { x: i * (w + gap), y: (i % 2 ? 1 : -1) * H * (1 - e), w, h: H }; c.save(); c.beginPath(); c.rect(b.x, b.y, b.w, b.h); c.clip(); put(c, o.pic, b, o.near + 0.1 * (t / total), o.fx); c.restore(); }
+  const g = c.createLinearGradient(0, 0, 0, H); for (const [at, a] of [[0, 0.1], [0.35, 0.12], [0.5, 0.42], [0.65, 0.12], [1, 0.25]] as const) g.addColorStop(at, `rgba(0,0,0,${a})`); wash(c, W, H, 'source-over', g);
+}
+function wedges(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const all: Box = { x: 0, y: 0, w: W, h: H }, open = Math.min(1.5, total * 0.6), lean = H * 0.16, n = 4, part = (H + lean * 2) / n, done = ease((t - open) / 0.4); put(c, p, all, 1.12 - 0.08 * (t / total)); if (done >= 1) return;
+  for (let i = 0; i < n; i++) {
+    const e = 1 - (1 - cl((t - i * 0.09) / 0.36)) ** 4, side = i % 2 ? 1 : -1, off = side * W * 1.1 * (1 - e + done), y0 = -lean + i * part, o = other(p, i + 1); if (Math.abs(off) >= W * 1.09) continue;
+    // Each panel leans the same way, and its picture drifts against it.
+    c.save(); c.beginPath(); c.moveTo(off, y0 + lean); c.lineTo(W + off, y0 - lean); c.lineTo(W + off, y0 + part - lean); c.lineTo(off, y0 + part + lean); c.closePath(); c.clip(); const b: Box = { x: off - W * 0.06, y: y0 - lean, w: W * 1.12, h: part + lean * 2 }; put(c, o.pic, b, o.near + 0.12 * (t / total), cl(o.fx + side * 0.12 * (t / total)));
+    c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = Math.min(W, H) * 0.012; c.stroke(); c.restore();
+  }
+}
+function washes(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  // Half a second for each color. That is slow enough for people who are sensitive to flashing.
+  const colors = ['#ff4f9a', '#ff8a1f', '#a8743f'] as const, own = Math.min(1.8, total * 0.62), step = own / 3, i = Math.floor(t / step), all: Box = { x: 0, y: 0, w: W, h: H }; put(c, p, all, t < own ? [1.02, 1.22, 1.1][i % 3]! : 1.12 - 0.06 * ((t - own) / Math.max(0.1, total - own))); if (t >= own) return;
+  wash(c, W, H, 'saturation', '#808080'); wash(c, W, H, 'multiply', colors[i % 3]!); wash(c, W, H, 'screen', '#2a0a24', 0.7); const y = H * (p.face ?? 0.38); wash(c, W, H, 'soft-light', shade(c, W / 2, y, 0, Math.max(W, H) * 0.5, [0, 'rgba(255,255,255,.95)'], [1, 'rgba(255,255,255,0)']));
+}
+function dive(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const n = p.n ?? 0, all = [p, ...(p.before ?? [])], moves = all.length > 1 && !p.still, move = Math.min(0.6, total * 0.5), e = moves ? cl((t - (total - move)) / move) ** 3 : 0, z0 = 1 / PRINT, near = z0 ** e, spot = spotAt(n), fx = (W / 2 - spot.x * W * z0) / (1 - z0), fy = (H / 2 - spot.y * H * z0) / (1 - z0);
+  const page = (i: number) => { const pic = all[i]!; put(c, pic, { x: 0, y: 0, w: W, h: H }); const inner = all[i + 1]; if (!inner) return; const s = spotAt(n + i), w = W * PRINT, h = H * PRINT, edge = W * 0.012, k = i ? 1 : 1 - (1 - cl((t - 0.15) / 0.3)) ** 3; if (k <= 0) return;
+    c.save(); c.translate(s.x * W, s.y * H); c.rotate(s.turn); c.scale(1.25 - 0.25 * k, 1.25 - 0.25 * k); c.globalAlpha *= k; c.save(); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = W * 0.03 * near; c.shadowOffsetY = W * 0.01 * near; c.fillStyle = '#fff'; c.fillRect(-w / 2 - edge, -h / 2 - edge, w + edge * 2, h + edge * 2); c.restore();
+    c.beginPath(); c.rect(-w / 2, -h / 2, w, h); c.clip(); c.translate(-w / 2, -h / 2); c.scale(PRINT, PRINT); page(i + 1); c.restore(); };
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.translate(W / 2, H / 2); c.rotate(-spot.turn * e); c.translate(-W / 2, -H / 2); c.translate(fx, fy); c.scale(near, near); c.translate(-fx, -fy); page(0);
+}
+function year(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const u = Math.min(W, H) / 1080, flat = W > H; put(c, p, { x: 0, y: 0, w: W, h: H }, 1.02 + 0.06 * (t / total)); wash(c, W, H, 'source-over', 'rgba(6,7,10,.34)');
+  const roll = Math.min(total * 0.62, 2.2), spots = flat ? [[0.14, 0.24], [0.86, 0.26], [0.14, 0.76], [0.86, 0.76], [0.36, 0.17], [0.64, 0.83]] : [[0.24, 0.2], [0.75, 0.25], [0.22, 0.75], [0.77, 0.72], [0.5, 0.13], [0.5, 0.84]], count = Math.min(6, Math.max(4, p.before?.length ?? 0)), step = (roll - 0.25) / count;
+  for (let i = 0; i < count; i++) {
+    const at = 0.15 + i * step, k = cl((t - at) / 0.2); if (k <= 0) continue; const pop = 1 + 0.16 * Math.sin(Math.PI * k) * (1 - k * 0.4), o = other(p, p.before?.length ? i + 1 : i), [sx, sy] = spots[i]!, w = 300 * u, h = 380 * u, b: Box = { x: -w / 2, y: -h / 2, w, h, r: 16 * u };
+    c.save(); c.translate(sx! * W, sy! * H - (t - at) * 9 * u); c.rotate((i % 2 ? 1 : -1) * (0.03 + (i % 3) * 0.02)); c.scale(k * pop, k * pop); c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 40 * u; c.shadowOffsetY = 16 * u; fill(c, b, '#fff'); c.restore(); inside(c, b, () => put(c, o.pic, b, o.near, o.fx)); round(c, b); c.strokeStyle = '#fff'; c.lineWidth = 9 * u; c.stroke(); c.restore();
+  }
+  const y = p.year; if (!y) return; const px = Math.min(400 * u, (W * 0.8) / (y.to.length * 0.52)), mid = H * 0.5; c.font = `400 ${px}px Anton,Impact,sans-serif`; c.textBaseline = 'middle'; c.textAlign = 'center'; const each = Math.max(...[...'0123456789'].map((d) => c.measureText(d).width)) * 1.02, x0 = W / 2 - (each * (y.to.length - 1)) / 2, e = ease((t - roll) / 0.5);
+  c.save(); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 50 * u; c.fillStyle = '#fff';
+  // Only the digits that differ roll, as on an old counter.
+  [...y.to].forEach((d, i) => { const was = y.from[i] ?? '', x = x0 + i * each; c.save(); c.beginPath(); c.rect(x - each, mid - px * 0.56, each * 2, px * 1.12); if (was !== d) c.clip(); if (was === d) c.fillText(d, x, mid); else { if (e < 1) c.fillText(was, x, mid - e * px * 1.15); if (e > 0) c.fillText(d, x, mid + (1 - e) * px * 1.15); } c.restore(); }); c.restore();
+  if (y.under) { const a = cl((t - roll - 0.3) / 0.3); c.globalAlpha = a; c.fillStyle = '#fff'; let s = 46 * u; c.font = `600 ${s}px Inter,sans-serif`; const w = c.measureText(y.under.toUpperCase()).width * 1.02; if (w > W * 0.82) { s *= (W * 0.82) / w; c.font = `600 ${s}px Inter,sans-serif`; } c.save(); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 24 * u; c.fillText(y.under.toUpperCase(), W / 2, mid + px * 0.72); c.restore(); c.globalAlpha = 1; }
+}
+function signal(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const u = Math.min(W, H) / 1080, n = p.n || 1, of = Math.max(n, p.of ?? 1), left = (k: number) => (of === 1 ? 4 - Math.min(4, Math.floor((t / total) * 5)) : Math.round(4 * (1 - (k - 1) / (of - 1)))), was = n === 1 ? 4 : left(n - 1), now = left(n), bars = t < 0.45 && of > 1 ? was : now; put(c, p, { x: 0, y: 0, w: W, h: H }, 1.02 + 0.06 * (t / total));
+  const g = c.createLinearGradient(0, 0, 0, H); for (const [at, a] of [[0, 0.35], [0.3, 0.15], [0.5, 0.35], [0.7, 0.3], [1, 0.45]] as const) g.addColorStop(at, `rgba(0,0,0,${a})`); wash(c, W, H, 'source-over', g);
+  const bw = 34 * u, gap = 15 * u, x0 = W / 2 - (bw * 4 + gap * 3) / 2, base = H * 0.47; for (let i = 0; i < 4; i++) { const h = (44 + i * 34) * u, on = i < bars; fill(c, { x: x0 + i * (bw + gap), y: base - h, w: bw, h, r: 8 * u }, on ? '#fff' : 'rgba(255,255,255,.28)'); }
+  if (!bars) { const k = ease((t - 0.45) / 0.25); c.strokeStyle = '#fff'; c.lineWidth = 12 * u; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0 - 14 * u, base - 156 * u); c.lineTo(x0 - 14 * u + (bw * 4 + gap * 3 + 28 * u) * k, base - 156 * u + 166 * u * k); c.stroke(); }
+}
+function cutout(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const all: Box = { x: 0, y: 0, w: W, h: H }, flat = Math.min(1.5, total * 0.55), e = ease((t - flat) / 0.55), near = 1.04 + 0.08 * (t / total); put(c, p, all, near); if (e >= 1) return;
+  // Gray, then so much contrast that only two tones are left, then a color for each of them.
+  c.save(); c.globalAlpha = 1; const paint = () => { put(c, p, all, near); wash(c, W, H, 'saturation', '#808080'); wash(c, W, H, 'color-burn', '#a4a4a4'); wash(c, W, H, 'color-dodge', '#c4c4c4'); wash(c, W, H, 'color-burn', '#8c8c8c'); wash(c, W, H, 'color-dodge', '#bcbcbc'); wash(c, W, H, 'multiply', '#f2e6cf'); wash(c, W, H, 'lighten', '#6d1016'); };
+  // The paper opens from the middle, along two crossing lines.
+  c.beginPath(); c.rect(0, 0, W, H); if (e > 0) { const r = Math.hypot(W, H) * 0.62 * e, x = W / 2, y = H * 0.42; c.moveTo(x, y - r); c.lineTo(x - r * 0.8, y); c.lineTo(x, y + r); c.lineTo(x + r * 0.8, y); c.closePath(); } c.clip('evenodd'); paint(); c.restore();
+}
+function trail(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  put(c, p, { x: 0, y: 0, w: W, h: H }, 1.03 + 0.05 * (t / total)); wash(c, W, H, 'source-over', 'rgba(4,6,16,.22)'); const u = Math.min(W, H) / 1080, head = ease(t / Math.min(1.7, total * 0.7)), tail = ease((t - Math.min(1.5, total * 0.55)) / Math.max(0.5, total * 0.4)), N = 90;
+  const at = (k: number) => ({ x: W * (-0.1 + 1.2 * k) + W * 0.17 * Math.sin(k * TAU * 1.5), y: H * (0.62 - 0.34 * k) + H * 0.15 * Math.cos(k * TAU * 1.5 + 0.5) }); if (head <= 0 || tail >= 1) return; c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = c.lineJoin = 'round';
+  const path = () => { c.beginPath(); for (let i = 0; i <= N; i++) { const q = at(tail + (head - tail) * (i / N)); if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); } }; for (const [w, a] of [[64, 0.07], [38, 0.12], [20, 0.25]] as const) { path(); c.lineWidth = w * u; c.strokeStyle = `rgba(255,150,60,${a})`; c.stroke(); } path(); c.lineWidth = 8 * u; c.strokeStyle = '#fff3d6'; c.stroke();
+  if (head < 1) { const q = at(head); c.fillStyle = shade(c, q.x, q.y, 0, 90 * u, [0, 'rgba(255,240,200,.95)'], [0.25, 'rgba(255,180,90,.5)'], [1, 'rgba(255,140,40,0)']); c.fillRect(q.x - 90 * u, q.y - 90 * u, 180 * u, 180 * u); } c.restore();
+}
+const LOUD = (px: number) => `400 ${px}px Anton,Impact,sans-serif`;
+/** The size at which a line is exactly this wide, up to a limit. */
+const wideAs = (c: C, text: string, w: number, most: number) => { c.font = LOUD(100); return Math.min(most, (100 * w) / Math.max(1, c.measureText(text).width)); };
+function block(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const flat = W > H; put(c, p, { x: 0, y: 0, w: W, h: H }, 1.03 + 0.07 * (t / total)); wash(c, W, H, 'source-over', 'rgba(6,8,12,.3)'); const say = p.said; if (!say) return;
+  const rows: { words: { text: string; i: number }[]; big: boolean }[] = []; say.words.forEach((x, i) => { const last = rows.at(-1), text = x.text.toUpperCase(); if (last && last.big === x.big && last.words.map((y) => y.text).join(' ').length + text.length < (x.big ? 7 : 13)) last.words.push({ text, i }); else rows.push({ words: [{ text, i }], big: x.big }); });
+  const w = flat ? W * 0.44 : W * 0.8, gap = 0.1; let sizes = rows.map((r) => wideAs(c, r.words.map((x) => x.text).join(' '), w, Math.min(W, H) * (r.big ? 0.46 : 0.2))); const high = () => sizes.reduce((n, x) => n + x * (0.92 + gap), 0), room = H * (flat ? 0.84 : 0.58); if (high() > room) { const k = room / high(); sizes = sizes.map((x) => x * k); }
+  let y = H * (flat ? 0.5 : 0.47) - high() / 2; const each = Math.min(0.17, (total * 0.5) / say.words.length); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = Math.min(W, H) * 0.02;
+  rows.forEach((r, q) => { const px = sizes[q]!; c.font = LOUD(px); const line = r.words.map((x) => x.text).join(' '); let x = W / 2 - c.measureText(line).width / 2; y += px * 0.92; for (const one of r.words) { const k = cl((t - one.i * each) / 0.16), e = 1 - (1 - k) ** 3, wide = c.measureText(one.text).width; if (k > 0) { c.save(); c.translate(x + wide / 2, y - px * 0.4); c.scale(1.3 - 0.3 * e, 1.3 - 0.3 * e); c.globalAlpha = k; c.fillStyle = r.big ? say.accent : '#fff'; c.fillText(one.text, -wide / 2, px * 0.4); c.restore(); } x += wide + c.measureText(' ').width; } y += px * gap; });
+}
+function split(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const u = Math.min(W, H) / 1080, flat = W > H, half = total * 0.5, second = total >= 1.6 && t >= half, h = flat ? H * 0.74 : W * 0.68, b: Box = { x: 0, y: H * (flat ? 0.5 : 0.46) - h / 2, w: W, h }; c.fillStyle = '#060607'; c.fillRect(0, 0, W, H); c.save(); c.beginPath(); c.rect(b.x, b.y, b.w, b.h); c.clip(); put(c, p, b, (second ? 1.28 : 1.04) + 0.05 * (t / total), second ? 0.42 : 0.5); c.restore();
+  // One soft yellow breath on each cut.
+  const since = second ? t - half : t, glow = 1 - cl(since / 0.32); if (glow > 0) { c.save(); c.globalAlpha = glow * 0.6; c.fillStyle = '#ffd23f'; c.fillRect(b.x, b.y, b.w, b.h); c.restore(); }
+  const say = p.said; if (!say) return; const all = say.words, cut = Math.max(1, Math.ceil(all.length / 2)), sides = [all.slice(0, cut), all.slice(cut)], mid = b.y + b.h / 2; c.textBaseline = 'middle'; c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 26 * u;
+  const lines = sides.map((x) => x.map((y) => y.text.toUpperCase()).join(' ')), px = Math.min(...lines.filter(Boolean).map((x) => wideAs(c, x, W * (sides[1]!.length ? 0.42 : 0.8), 170 * u))); c.font = LOUD(px);
+  lines.forEach((x, i) => { if (!x) return; const k = 1 - (1 - cl((t - 0.12 - i * 0.22) / 0.28)) ** 3; if (k <= 0) return; c.globalAlpha = k; c.fillStyle = sides[i]!.some((y) => y.big) ? say.accent : '#fff'; c.textAlign = i ? 'right' : 'left'; c.fillText(x, i ? W * 0.945 + (1 - k) * W * 0.06 : W * 0.055 - (1 - k) * W * 0.06, mid); });
+  if (say.small) { c.globalAlpha = cl((t - 0.6) / 0.3); c.fillStyle = '#fff'; c.textAlign = 'center'; const q = 40 * u; c.font = `600 ${q}px Inter,sans-serif`; c.fillText(say.small, W / 2, b.y + b.h + 64 * u, W * 0.86); }
+}
+function news(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const u = Math.min(W, H) / 1080, flat = W > H, all: Box = { x: 0, y: 0, w: W, h: H }, pop = cl(t / 0.4); put(c, p, all, 1.04 + 0.05 * (t / total));
+  // The picture jumps closer and leaves a trail of itself behind.
+  if (pop < 1) for (let i = 3; i > 0; i--) { c.globalAlpha = 0.26 * (1 - pop); put(c, p, all, 1.04 + i * 0.16 * (1 - pop)); } c.globalAlpha = 1; const say = p.said; if (!say) return;
+  const g = c.createLinearGradient(0, H * 0.45, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.62)'); wash(c, W, H, 'source-over', g); const x = W * 0.06, w = W * (flat ? 0.7 : 0.82), pad = 26 * u, words = say.words.map((y) => y.text.toUpperCase()), most = (flat ? 108 : 118) * u;
+  // Up to three lines, as large as they fit.
+  let lines: string[] = [], px = most; for (const n of [1, 2, 3]) { const long = words.join(' ').length / n; lines = []; let line = ''; for (const y of words) { if (line && lines.length < n - 1 && (line + ' ' + y).length > long + 2) { lines.push(line); line = y; } else line = line ? `${line} ${y}` : y; } lines.push(line); px = Math.min(...lines.map((y) => wideAs(c, y, w - pad * 2, most))); if (px >= 84 * u) break; }
+  const row = px * 1.24, foot = H * (flat ? 0.88 : 0.74), top = foot - row * lines.length; c.textBaseline = 'middle'; c.textAlign = 'left';
+  lines.forEach((y, i) => { const k = 1 - (1 - cl((t - 0.3 - i * 0.1) / 0.32)) ** 4; if (k <= 0) return; c.font = LOUD(px); const wide = c.measureText(y).width + pad * 2; c.save(); c.beginPath(); c.rect(x, top + i * row, wide * k, row - 5 * u); c.clip(); c.fillStyle = '#c8102e'; c.fillRect(x, top + i * row, wide, row); c.fillStyle = '#fff'; c.fillText(y, x + pad, top + i * row + row * 0.5); c.restore(); });
+  if (say.small) { const k = 1 - (1 - cl((t - 0.15) / 0.3)) ** 4, q = 50 * u; c.font = `800 ${q}px Inter,sans-serif`; const wide = c.measureText(say.small).width + pad * 2; c.save(); c.beginPath(); c.rect(x, top - q * 1.75, wide * k, q * 1.75); c.clip(); c.fillStyle = '#fff'; c.fillRect(x, top - q * 1.75, wide, q * 1.75); c.fillStyle = '#111'; c.fillText(say.small, x + pad, top - q * 0.86); c.restore(); }
+}
+function tunnel(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const land = Math.min(1.9, total * 0.58), n = 24, e = cl((t - land * 0.62) / (land * 0.38)) ** 2; c.fillStyle = '#07080b'; c.fillRect(0, 0, W, H); const side = Math.min(W, H) * 0.56;
+  // The farthest is drawn first. Each one starts as a dot in the middle and leaves past the edge of the frame.
+  const flying = Array.from({ length: n }, (_, i) => ({ i, z: (t - (i / n) * land * 0.86 + 0.45) / 0.85 })).filter((x) => x.z > 0 && x.z < 1).sort((a, b) => a.z - b.z);
+  for (const { i, z } of flying) {
+    const o = other(p, i + 1), near = 0.08 / (1.045 - z), turn = i * 2.399, far = near * 0.62, shape = o.pic.w > o.pic.h ? 0.72 : 1.3, w = side * near * (shape < 1 ? 1.25 : 0.86), h = w * shape, b: Box = { x: -w / 2, y: -h / 2, w, h };
+    for (const back of [0.05, 0.025, 0]) { const m = 0.08 / (1.045 - Math.max(0, z - back)) / near; c.save(); c.globalAlpha = cl(z * 5) * (back ? 0.22 : 1) * (1 - e); c.translate(W / 2 + Math.cos(turn) * W * far * 0.62 * m, H / 2 + Math.sin(turn) * H * far * 0.62 * m); c.rotate(Math.cos(turn) * 0.09); c.transform(1, Math.sin(turn) * 0.05, Math.cos(turn) * 0.05, 1, 0, 0); c.scale(m, m); c.beginPath(); c.rect(b.x, b.y, b.w, b.h); c.clip(); put(c, o.pic, b, o.near, o.fx); c.restore(); }
+  }
+  const k = cl((t - land * 0.55) / (land * 0.45)), size = k >= 1 ? 1 : 0.02 + 0.98 * k ** 3.2; if (k <= 0) return; const w = W * size, h = H * size, b: Box = { x: (W - w) / 2, y: (H - h) / 2, w, h }; c.save(); c.globalAlpha = cl(k * 6); c.beginPath(); c.rect(b.x, b.y, w, h); c.clip(); put(c, p, b, 1.02 + 0.05 * cl((t - land) / Math.max(0.1, total - land))); c.restore();
+}
+/** What fits on a line of the plain cards, in one or two lines. */
+const twoLines = (text: string) => { const w = text.split(' '); if (text.length < 15 || w.length < 2) return [text]; let at = 1; for (let i = 1; i < w.length; i++) if (Math.abs(w.slice(0, i).join(' ').length - text.length / 2) < Math.abs(w.slice(0, at).join(' ').length - text.length / 2)) at = i; return [w.slice(0, at).join(' '), w.slice(at).join(' ')]; };
+function plain(c: C, p: Pic, W: number, H: number, t: number, total: number) {
+  const say = p.said, u = Math.min(W, H) / 1080, cards = say ? cardsOf(say.words) : [], long = total * 0.66, each = long / Math.max(1, cards.length), at = Math.floor(t / each); c.textAlign = 'center'; c.textBaseline = 'middle';
+  if (say && at < cards.length) {
+    const [back, ink] = ([['#0b0b0c', '#f4f1ea'], ['#efeae0', '#17181d'], ['#8d8d8a', '#ffffff']] as const)[at % 3]!, px = 104 * u; c.fillStyle = back; c.fillRect(0, 0, W, H); c.fillStyle = ink; c.font = `400 ${px}px 'Instrument Serif',serif`;
+    const rows = twoLines(cards[at]!), fit = Math.min(1, ...rows.map((x) => (W * 0.8) / Math.max(1, c.measureText(x).width))); c.font = `400 ${px * fit}px 'Instrument Serif',serif`; rows.forEach((x, i) => c.fillText(x, W / 2, H / 2 + (i - (rows.length - 1) / 2) * px * fit * 1.08)); return;
+  }
+  const since = t - long; put(c, p, { x: 0, y: 0, w: W, h: H }, 1.07 - 0.05 * (say ? cl(since / Math.max(0.1, total - long)) : t / total)); if (!say?.small) return;
+  const px = 78 * u, y = H * 0.74, g = c.createLinearGradient(0, H * 0.5, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.6)'); wash(c, W, H, 'source-over', g); c.globalAlpha = cl((since - 0.15) / 0.3); c.fillStyle = '#fff'; c.font = `400 ${px}px 'Instrument Serif',serif`; c.fillText(say.small, W / 2, y, W * 0.84);
+}
+const DRAW: Partial<Record<TrickId, (c: C, p: Pic, W: number, H: number, t: number, total: number) => void>> = { fisheye, mirror, swing, flash, glitch, echo, pull, screens, posts, sketch, grow, count, wall, app, nine, strips, wedges, washes, dive, year, signal, cutout, trail, block, split, news, tunnel, plain };
 /** Draws one moment of a trick over the whole canvas. */
 export function drawTrick(c: C, id: TrickId, p: Pic, W: number, H: number, t: number, total: number) { if (p.w && p.h) { c.save(); c.imageSmoothingQuality = 'high'; DRAW[id]?.(c, p, W, H, Math.min(t, total), total); c.restore(); } }
 
+/** Lettering that is drawn on the canvas. A page only loads a font once something asks for it. */
+export const TYPE = ['400 40px Anton', '800 40px Inter', '600 40px Inter', "400 40px 'Instrument Serif'"];
 /** Tricks inside a page. They read the clip or photo that lies under their canvas. `data-full` on the page asks for every pixel. */
 export function poseTricks(root: ParentNode, t: number, total: number) {
   root.querySelectorAll<HTMLCanvasElement>('canvas.trick').forEach((k) => {
     const prints = [...k.parentElement!.querySelectorAll<Media>('.print')], seen = (m?: Media | null, face = 0.38): Pic | null => { const w = m?.videoWidth || m?.naturalWidth || 0, h = m?.videoHeight || m?.naturalHeight || 0; return !m || !w || !h || ('readyState' in m && m.readyState < 2) ? null : { el: m, w, h, face }; };
-    const faces = (k.dataset.face ?? '').split(',').map(Number), pic = prints.length ? seen(prints[0], faces[0]) : seen(k.parentElement!.querySelector<Media>('img:not([data-soft]),video:not([data-soft])'), faces[0]); if (!pic) return; if (prints.length) Object.assign(pic, { n: Number(k.dataset.n), still: k.dataset.still === 'true', before: prints.slice(1).map((m, i) => seen(m, faces[i + 1])).filter(Boolean) });
+    const faces = (k.dataset.face ?? '').split(',').map(Number), id = k.dataset.trick as TrickId, pic = prints.length && !crowd(id) ? seen(prints[0], faces[0]) : seen(k.parentElement!.querySelector<Media>('img:not([data-soft],.print),video:not([data-soft])'), faces[0]); if (!pic) return; if (k.dataset.year) pic.year = JSON.parse(k.dataset.year) as Pic['year']; if (k.dataset.said) pic.said = JSON.parse(k.dataset.said) as Said; if (crowd(id)) pic.before = prints.map((m, i) => seen(m, faces[i + 1])).filter((x): x is Pic => !!x); else if (k.dataset.of) { pic.n = Number(k.dataset.n); pic.of = Number(k.dataset.of); } else if (prints.length) Object.assign(pic, { n: Number(k.dataset.n), still: k.dataset.still === 'true', before: prints.slice(1).map((m, i) => seen(m, faces[i + 1])).filter(Boolean) });
     const big = document.documentElement.dataset.full ? devicePixelRatio : 0.5, W = Math.round(k.offsetWidth * big), H = Math.round(k.offsetHeight * big); if (!W || !H) return; if (k.width !== W || k.height !== H) { k.width = W; k.height = H; }
+    if ((id === 'count' || k.dataset.year || k.dataset.said) && !k.dataset.type && !TYPE.every((x) => document.fonts.check(x, '0'))) { k.dataset.type = 'asked'; void Promise.all(TYPE.map((x) => document.fonts.load(x, '0'))).then(() => { if (k.isConnected) poseTricks(root, t, total); }).catch(() => {}); }
     drawTrick(k.getContext('2d')!, k.dataset.trick as TrickId, pic, W, H, t, total);
   });
 }

@@ -10,8 +10,8 @@ import { behindOf, momentOf, zoomAt } from '../../../src/core/dna.ts';
 import { insertOf, layOf } from '../../../src/core/inserts.ts';
 import { cropOf, stageOf } from '../../../src/render/inserts.ts';
 import { fitText, pose, sceneHtml, STAGE_CSS } from '../../../src/render/stage.ts';
-import { drawn, innerOf, relist, trickOn } from '../../../src/core/tricks.ts';
-import { drawTrick, type Pic } from '../../../src/render/tricks.ts';
+import { crowd, drawn, innerOf, lies, nthOf, relist, saidOf, trickOn, writes, yearOf } from '../../../src/core/tricks.ts';
+import { drawTrick, type Pic, TYPE } from '../../../src/render/tricks.ts';
 import { faceOf } from '../../../src/core/inserts.ts';
 import type { Behind, Spot } from './behind.ts';
 import { marker } from './mark.ts';
@@ -109,7 +109,9 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
       }
       // Tricks redraw the whole picture on every frame, so a photo is handled like a clip that stands still.
       const trick = trickOn(s), over = drawn(trick) && own ? trick : null, open = async (id: string, face?: number): Promise<Pic> => { const el = Object.assign(new Image(), { src: pictures.get(id) }); await el.decode(); return { el, w: el.naturalWidth, h: el.naturalHeight, ...(face ? { face } : {}) }; };
-      const inner = over === 'pull' ? innerOf(s.items) : null, photo = over && (!clip || inner) ? await open(s.assets[0]!, faceOf(s.items) ?? undefined) : null; if (photo && inner) Object.assign(photo, { n: inner.n, still: inner.still, before: await Promise.all(inner.before.map((x) => open(x.id, x.face))) });
+      const inner = lies(over) ? innerOf(s.items) : null, photo = over && (!clip || inner) ? await open(s.assets[0]!, faceOf(s.items) ?? undefined) : null; if (photo && inner) Object.assign(photo, { n: inner.n, still: inner.still, before: await Promise.all(inner.before.map((x) => open(x.id, x.face))) });
+      // A video wall and its like keep their own shot moving and add the others. A counted card adds its number.
+      const more: Partial<Pic> = crowd(over) ? { ...(over === 'year' ? { year: yearOf(s) } : {}), before: await Promise.all(innerOf(s.items).before.map((x) => open(x.id, x.face))) } : over === 'count' || over === 'signal' ? nthOf(s.items) : writes(over) ? { said: saidOf(s, brand.colors.accent) } : {}; if (photo) Object.assign(photo, more); if (over === 'year' || over === 'count' || writes(over)) await Promise.all(TYPE.map((x) => document.fonts.load(x, '0'))).catch(() => {});
       const page = await painter.show(sceneHtml(s, brand, f, (id) => pictures.get(id) ?? '', (clip && s.visual === 'footage') || photo ? { html: '', shade: true } : undefined).replace(' data-clip', clip ? ` data-clip="${clip.track.displayWidth},${clip.track.displayHeight}"` : ' data-clip'), STAGE_CSS, fitText); if ((clip && s.visual === 'footage') || photo) (page.firstElementChild as HTMLElement).style.background = 'none';
       const at = clip && !over && s.visual === 'footage' && !stageOf(s, f)?.paper ? seat(W, H, clip.track.displayWidth, clip.track.displayHeight) : null, soft = at && softener(W, H);
       // A screen recording plays inside the demo window, so its picture there is swapped on every frame.
@@ -125,7 +127,7 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
         stop.throwIfAborted(); const t = still ? Math.max(3, s.seconds) : q / FPS, shot = shots ? (await shots.next()).value : null;
         if (screen && shot) { screen.src = (shot.canvas as HTMLCanvasElement).toDataURL('image/jpeg', 0.9); await screen.decode().catch(() => {}); }
         pose(page, t, still ? t : s.seconds);
-        const pic: Pic | null = !over ? null : photo ?? (shot ? { el: shot.canvas, w: shot.canvas.width, h: shot.canvas.height, face: faceOf(s.items) ?? undefined } : null);
+        const pic: Pic | null = !over ? null : photo ?? (shot ? { el: shot.canvas, w: shot.canvas.width, h: shot.canvas.height, face: faceOf(s.items) ?? undefined, ...more } : null);
         if (pic) drawTrick(c, over!, pic, W, H, t, s.seconds); else if (shot && !screen) { const nearer = moment ? zoomAt(moment, t) : 1, z = near * nearer * (s.items[0] === HOLD ? 1 : 1 + 0.05 * (q / n)), X = spot.x + (spot.w - spot.w * z) / 2, Y = spot.y + (spot.h - (spot.h * z) / nearer) / 2 - (spot.h * z * (1 - 1 / nearer)) * 0.36; if (at && soft) { soft(c, shot.canvas); c.drawImage(shot.canvas, X + at.x * z, Y, at.width * z, H * z); } else if (tall) { const h = shot.canvas.height, part = (spot.h / long) * h; c.drawImage(shot.canvas, 0, (h - part) * down, shot.canvas.width, part, X, Y, spot.w * z, spot.h * z); } else c.drawImage(shot.canvas, X, Y, spot.w * z, spot.h * z); }
         if (standing) stand!.draw(c, standing, t - said);
         // A fast move drawn once looks like a slide show. Drawn six times within the frame and mixed, it blurs as a camera does.
