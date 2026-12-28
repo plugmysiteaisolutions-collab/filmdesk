@@ -1,4 +1,4 @@
-import { drawn, innerOf, roomy, trickNamed, trickOn } from '../core/tricks.ts';
+import { drawn, innerOf, nthOf, roomy, trickNamed, trickOn } from '../core/tricks.ts';
 import { poseTricks } from './tricks.ts';
 import { beatOf, behindOf, momentOf, struck, zoomAt } from '../core/dna.ts';
 import { faceOf, insertOf, placeOf } from '../core/inserts.ts';
@@ -184,9 +184,9 @@ export function sceneHtml(scene: Scene, brand: Brand, f: Pick<Format, 'w' | 'h' 
   const cards = scene.visual === 'footage' || scene.visual === 'words' ? insertHtml(scene, brand, f, src) : null;
   const x = styleOf(brand.style), cinema = x.id.startsWith('cinema'), caps = x.id.startsWith('captions-'), low = film && (cinema || caps || x.id === 'captions');
   const wide = x.id === 'cinema-wide' && film, text = wide ? '#ffe27a' : film ? '#ffffff' : pal.text, mark = wide ? text : film ? ([brand.colors.accent, blend(brand.colors.accent, '#ffffff', 0.5)].find((x) => contrast(x, '#1a1a1a') >= 6) ?? '#ffffff') : pal.mark;
-  const trick = trickOn(scene), inner = trick === 'pull' && scene.assets[0] ? innerOf(scene.items) : null, prints = inner ? [{ id: scene.assets[0]!, face: faceOf(scene.items) ?? 0.38 }, ...inner.before] : [];
+  const trick = trickOn(scene), inner = trick === 'pull' && scene.assets[0] ? innerOf(scene.items) : null, prints = inner ? [{ id: scene.assets[0]!, face: faceOf(scene.items) ?? 0.38 }, ...inner.before] : trick === 'wall' ? innerOf(scene.items).before : [], nth = trick === 'count' ? nthOf(scene.items) : null;
   // A photo in a photo stands still, also when it comes from a clip, so that it fits the print it turns into.
-  const over = drawn(trick) && (!back || back.html) ? `${prints.map((p) => `<img class="print" data-pic="${esc(p.id)}" src="${src(p.id)}" alt="">`).join('')}<canvas class="trick" data-trick="${trick}" data-n="${inner?.n ?? 0}" data-still="${!!inner?.still}" data-face="${prints.length ? prints.map((p) => p.face).join(',') : faceOf(scene.items) ?? 0.38}"></canvas>` : '';
+  const over = drawn(trick) && (!back || back.html) ? `${prints.map((p) => `<img class="print" data-pic="${esc(p.id)}" src="${src(p.id)}" alt="">`).join('')}<canvas class="trick" data-trick="${trick}" data-n="${nth?.n ?? inner?.n ?? 0}"${nth ? ` data-of="${nth.of}"` : ''} data-still="${!!inner?.still}" data-face="${(inner ? prints.map((p) => p.face) : [faceOf(scene.items) ?? 0.38, ...prints.map((p) => p.face)]).join(',')}"></canvas>` : '';
   const set = low && scene.visual === 'footage' && !insertOf(scene.items) && (!cards || roomy(trick)) ? placeOf(scene.items) ?? (z.wide ? null : (trickNamed(trick ?? '') as { place?: number } | undefined)?.place ?? null) : low && scene.visual === 'footage' && !insertOf(scene.items) ? placeOf(scene.items) : null, under = Math.min(1 - f.safe.bottom, (set ?? 0) + 0.12);
   const box = set !== null ? { x: f.w * f.safe.left, y: f.h * (set - 0.12), w: f.w * (1 - f.safe.left - f.safe.right), h: f.h * (under - set + 0.12) } : low ? { x: f.w * f.safe.left, y: f.h * 0.56, w: f.w * (1 - f.safe.left - f.safe.right), h: f.h * (1 - f.safe.bottom - 0.56) } : only ? { x: z.text.x, y: f.h * f.safe.top, w: f.w * (1 - f.safe.left - f.safe.right), h: f.h * (1 - f.safe.top - f.safe.bottom) } : z.text;
   let art = ''; const carded = only && scene.items.includes(MARK);

@@ -49,4 +49,19 @@ export const WAYS: Ad[] = [
   way('wide', 'Frames', 'Chapters of a film in a thin frame. For a case story or a look behind the scenes.', { style: 'cinema-clean', accent: '#ffb45c' }, 2, [
     ['board', 'Drawing the plan', 2.9, 'We drew it *forty times*', 'Chapter 1'], ['doubt', 'A bad day', 2.9, 'Most of them *were bad*', 'Chapter 2'], ['signal', 'Good news', 2.8, 'One of them *was yours*', 'Chapter 3'],
   ], 'warm'),
+  way('sketch', 'Editing', 'Half finished film, half drawing. For a plan that became real.', { style: 'captions-bold', accent: '#ffd23f' }, 1, [
+    ['skyline', 'The city', 1.8, 'Somebody *drew this*'], ['board', 'Drawing the plan', 2.1, 'Then somebody *built it*'], ['team', 'The team', 2.2, 'What are you *drawing?*'],
+  ]),
+  way('grow', 'Editing', 'An empty drawing fills up until the real place stands there. For an opening or a new project.', serif, 1, [
+    ['skyline', 'The city', 3, 'It was a *drawing*'], ['dinner', 'Dinner', 3, 'Then a *place*'], ['cheer', 'A real laugh', 2.4, 'Tonight we are *open*', '', null],
+  ], 'warm'),
+  way('count', 'Lists', 'One full picture for each thing, counted in the corner, and a wall of all of them at the end.', { style: 'captions-bold', accent: '#ffd23f' }, 2, [
+    ['sunrise', 'Morning', 1.7, 'Open *early*'], ['stove', 'On the stove', 1.7, 'Cook *slowly*'], ['garden', 'A garden', 1.7, 'Grow *your own*'], ['book', 'A book', 1.7, 'Read *anything*'], ['hammock', 'A nap', 1.7, 'Do *nothing*'], ['dinner', 'Dinner', 3.2, 'Five habits of *happy people*', '', 'wall'],
+  ], 'warm'),
+  way('wall', 'Frames', 'A few quick shots, then all of them at once on a curved wall. For a collection, a year or a team.', { style: 'captions-bold', accent: '#ffd23f' }, 5, [
+    ['solo', 'One person, one desk', 1.3, 'One idea', '', null], ['board', 'Drawing the plan', 1.3, 'One plan', '', null], ['latenight', 'Working late', 1.6, 'One late night', '', null], ['team', 'The team', 1.3, 'One team', '', null], ['signal', 'Good news', 1.6, 'One good day', '', null], ['cheer', 'A real laugh', 3.6, '*One year*'],
+  ]),
+  way('app', 'Frames', 'Your clip inside an editing program, with a timeline that fills up. For anyone who makes things on a screen.', clean, 0, [
+    ['garden', 'A garden', 3, 'Your clip goes *in*'], ['home', 'At home', 2.8, 'A *finished ad* comes out'],
+  ]),
 ];

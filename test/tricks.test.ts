@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { FORMATS } from '../src/core/formats.ts';
 import { endLine, linesFor, realAd } from '../src/core/realads.ts';
 import { Brand } from '../src/core/schema.ts';
-import { innerOf, LIST_MOST, relist, rowsOf, trickItem, TRICKS, trickOf, trickOn, withTrick } from '../src/core/tricks.ts';
+import { innerOf, LIST_MOST, nthOf, relist, rowsOf, trickItem, TRICKS, trickOf, trickOn, WALL_MOST, withTrick } from '../src/core/tricks.ts';
 import { WAYS } from '../src/core/ways.ts';
 import { sceneHtml } from '../src/render/stage.ts';
 import { styled } from '../src/core/styles.ts';
@@ -31,6 +31,13 @@ describe('effects on a shot', () => {
   it('puts the pictures before it inside each photo, and waits while two captions share one', () => {
     const shot = (id: string) => ({ headline: '', assets: [id], items: [trickItem('pull')] }), out = relist(['a', 'b', 'b', 'c'].map(shot)).map((s) => innerOf(s.items));
     expect(out.map((x) => x.before.map((b) => b.id))).toEqual([[], ['a'], ['a'], ['b', 'a']]); expect(out.map((x) => x.still)).toEqual([false, false, true, false]); expect(out.map((x) => x.n)).toEqual([0, 1, 1, 2]);
+  });
+  it('counts cards that follow each other, and starts again after a break', () => {
+    const shot = (on: boolean) => ({ headline: '', items: on ? [trickItem('count')] : [] }), out = relist([true, true, false, true].map(shot)); expect(out.map((s) => nthOf(s.items))).toEqual([{ n: 1, of: 2 }, { n: 2, of: 2 }, { n: 1, of: 1 }, { n: 1, of: 1 }]); expect(relist(out)).toEqual(out);
+  });
+  it('hangs the other pictures of the film on a video wall, each one once', () => {
+    const shot = (id: string, on = false) => ({ headline: '', assets: [id], items: on ? [trickItem('wall')] : [] }), out = relist([shot('a'), shot('b'), shot('a'), shot('c', true)]); expect(innerOf(out[3]!.items).before.map((x) => x.id)).toEqual(['a', 'b']); expect(relist(out)).toEqual(out);
+    const many = relist([...Array.from({ length: 14 }, (_, i) => shot(`p${i}`)), shot('end', true)]).at(-1)!; expect(innerOf(many.items).before).toHaveLength(WALL_MOST); expect(many.items.length).toBeLessThanOrEqual(18);
   });
   it.each(FORMATS.map((f) => [f.id, f] as const))('keeps the smaller picture on the page in %s', (_, f) => { for (const id of ['circle', 'wide', 'list'] as const) { const b = roomOf(id, f); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.y).toBeGreaterThanOrEqual(0); expect(b.x + b.w).toBeLessThanOrEqual(f.w); expect(b.y + b.h).toBeLessThanOrEqual(f.h); } });
   it('writes safe pages in every shape', () => {
