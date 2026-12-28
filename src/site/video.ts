@@ -8,7 +8,7 @@ import { z } from 'zod';
 const Ask = z.discriminatedUnion('do', [
   z.object({ do: z.literal('balance'), pass: z.string().max(700) }),
   z.object({ do: z.literal('checkout'), pass: z.string().max(700), pack: z.string().max(20) }),
-  z.object({ do: z.literal('make'), pass: z.string().max(700), prompt: z.string().trim().min(10, 'Describe the shot in a sentence or two.').max(800), seconds: z.union([z.literal(4), z.literal(6), z.literal(8)]), image: z.string().max(900_000).default('') }),
+  z.object({ do: z.literal('make'), pass: z.string().max(700), prompt: z.string().trim().min(10, 'Describe the shot in a sentence or two.').max(800), seconds: z.number().int().min(3).max(15), /** Which model makes it. Left out, the server uses its usual one. */ model: z.string().regex(/^[a-z0-9-]{2,40}$/).optional(), image: z.string().max(900_000).default('') }),
   z.object({ do: z.literal('status'), pass: z.string().max(700), job: z.string().max(60) }),
   z.object({ do: z.literal('file'), pass: z.string().max(700), job: z.string().max(60) }),
 ]);

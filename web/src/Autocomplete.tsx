@@ -1,8 +1,9 @@
+import { apart } from './local/whose.ts';
 import { useEffect, useRef, useState } from 'react';
 import { complete, type Kind, library } from '../../src/core/typing.ts';
 
 type Box = HTMLInputElement | HTMLTextAreaElement;
-const KEY = 'filmdesk.typed';
+const KEY = apart('filmdesk.typed');
 /** What this person typed before. It stays in their browser. */
 const past = (kind: Kind): string[] => { try { return (JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, string[]>)[kind] ?? []; } catch { return []; } };
 function remember(kind: Kind, text: string) {

@@ -27,7 +27,7 @@ export const ASK = 'ask-signup';
 /** Stops anything that needs an account or a plan. Someone without an account is asked to make one. */
 export function needAccess() { const a = access(); if (a.open) return; if (a.again) { dispatchEvent(new Event(ASK)); throw new Error('Sign up free to make your video. Your work is saved here.'); } throw new Error(TRIAL_OVER); }
 
-export type Offer = { price: string; payUrl: string; signin?: string; /** One AI website ad. Only our own site sells them. */ ad?: { price: string; url: string } };
+export type Offer = { price: string; payUrl: string; signin?: string; /** AI clips can be bought and made. */ clips?: boolean; /** One AI website ad. Only our own site sells them. */ ad?: { price: string; url: string } };
 export const offer = (): Promise<Offer> => fetch('/api/plan').then((r) => (r.ok ? (r.json() as Promise<Offer>) : Promise.reject(new Error()))).catch(() => ({ price: '', payUrl: '' }));
 async function check(body: { code: string } | { pass: string }) {
   const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error('We could not reach the site. Check your connection and try again.'); });

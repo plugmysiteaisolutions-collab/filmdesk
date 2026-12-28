@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { lasts } from '../../src/core/cuts.ts';
 import { format } from '../../src/core/formats.ts';
 import { guessPreset } from '../../src/core/presets.ts';
@@ -29,7 +29,7 @@ export async function bring(files: File[]): Promise<Shown[]> {
 }
 
 /** Any photos or clips with typed words: every caption look, every design, and a made voice when wanted. */
-export function Worded({ first, brand, again }: { first: Shown[]; brand: Brand; again: () => void }) {
+export function Worded({ first, brand, again, naming, ready }: { first: Shown[]; brand: Brand; again: () => void; /** Asks for the name when nobody has given it yet. */ naming?: ReactNode; ready?: () => Promise<void> }) {
   const [list, setList] = useState(first), [k, setK] = useState<Look>(() => from(guessPreset(`${brand.what} ${brand.offer}`))), [voice, setVoice] = useState(''), [at, setAt] = useState(0), [trick, setTrick] = useState<TrickId | null>(null), [note, setNote] = useState(''), { busy, error, run } = useAction(), quit = useRef<AbortController>(null);
   useEffect(() => () => quit.current?.abort(), []);
   const pics = useMemo(() => list.map((s) => ({ id: s.asset.id, still: still(s), seconds: s.seconds, text: s.text, wide: !!s.wide })), [list]), plan = useMemo(() => worded(pics), [pics]);
@@ -54,7 +54,7 @@ export function Worded({ first, brand, again }: { first: Shown[]; brand: Brand; 
   const change = (i: number, text: string) => { setList(list.map((s, n) => (n === i ? { ...s, text } : s))); see(i); }, see = (i: number) => setAt(Math.max(0, plan.pieces.findIndex((p) => p.pic!.id === list[i]!.asset.id)));
   const more = (files: File[]) => run('more', async () => { if (list.length + files.length > PICS) throw new Error(`Use up to ${PICS} photos or clips.`); setList([...list, ...(await bring(files))]); });
   const finish = () => run('make', async () => {
-    const stop = (quit.current = new AbortController()).signal; let { pieces } = plan, sound = '';
+    await ready?.(); const stop = (quit.current = new AbortController()).signal; let { pieces } = plan, sound = '';
     try {
       const said = pics.map((p) => linesOf(p.text)), all = said.flat();
       if (voice && all.length) {
@@ -81,7 +81,7 @@ export function Worded({ first, brand, again }: { first: Shown[]; brand: Brand; 
         {panel}<Designs k={k} setK={setK} brand={brand} still={sample} />
         <label className="check"><input type="checkbox" checked={k.shape} onChange={(e) => setK({ ...k, shape: e.target.checked })} />Change the captions with the script: numbers get big, steps get counted, questions stand out</label>
         {wrong && <p className="note fix" role="status">{wrong}</p>}{note && <p className="note" role="status">{note}. Keep this page open.</p>}<Problem>{error}</Problem>
-        <div className="acts"><Button kind="main" busy={busy === 'make'} disabled={!!wrong} onClick={() => void finish()}>Make this video</Button>{busy === 'make' && voice && <Button onClick={() => quit.current?.abort()}>Stop</Button>}{!words && <span className="dim">Without words it is a plain slideshow.</span>}</div>
+        {naming}<div className="acts"><Button kind="main" busy={busy === 'make'} disabled={!!wrong} onClick={() => void finish()}>Make this video</Button>{busy === 'make' && voice && <Button onClick={() => quit.current?.abort()}>Stop</Button>}{!words && <span className="dim">Without words it is a plain slideshow.</span>}</div>
         <p className="dim">Next you choose the size and quality, and download it. You can record your own voice there. Only use pictures you may use.</p>
       </div></div></Page>;
 }

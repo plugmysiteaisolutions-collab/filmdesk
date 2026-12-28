@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Saved } from '../core/schema.ts';
 
-export type Kind = 'brand' | 'film' | 'post' | 'result' | 'asset' | 'render' | 'settings' | 'site' | 'client' | 'plan' | 'campaign' | 'pitch' | 'run' | 'blueprint' | 'order' | 'member' | 'card' | 'play' | 'spot' | 'format';
+export type Kind = 'brand' | 'film' | 'post' | 'result' | 'asset' | 'render' | 'settings' | 'site' | 'client' | 'plan' | 'campaign' | 'pitch' | 'run' | 'blueprint' | 'order' | 'member' | 'card' | 'play' | 'spot' | 'format' | 'review';
 export const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 export class Conflict extends Error { override name = 'Conflict'; }
 

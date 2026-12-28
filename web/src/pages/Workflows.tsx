@@ -1,3 +1,4 @@
+import { apart } from '../local/whose.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { unanswered, type Workflow, WORKFLOWS, workflowFilm } from '../../../src/core/workflows.ts';
 import { shotFor } from '../../../src/core/filming.ts';
@@ -8,7 +9,7 @@ import { Frame } from '../Preview.tsx';
 import { Button, Field, Page, Problem, Waiting } from '../ui.tsx';
 
 /** Answers are kept as they are typed, so leaving and coming back loses nothing and next week starts from last week. */
-const key = (id: string) => `filmdesk.workflow.${id}`;
+const key = (id: string) => apart(`filmdesk.workflow.${id}`);
 const kept = (id: string): Record<string, string> => { try { const v = JSON.parse(localStorage.getItem(key(id)) ?? '{}') as unknown; return v && typeof v === 'object' ? (v as Record<string, string>) : {}; } catch { return {}; } };
 const GOALS: Record<Workflow['goal'], string> = { leads: 'Get inquiries', bookings: 'Fill the calendar', sales: 'Sell something', launch: 'Launch', retention: 'Keep customers', hiring: 'Hire', awareness: 'Get known' };
 const length = (w: Workflow) => w.steps.reduce((n, s) => n + s.seconds, 0);

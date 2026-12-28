@@ -1,3 +1,4 @@
+import { apart } from '../local/whose.ts';
 import { useMemo, useState } from 'react';
 import { partKeys, scriptOf } from '../../../src/core/scenes.ts';
 import { styled, tighten } from '../../../src/core/styles.ts';
@@ -19,7 +20,7 @@ const title = (s: Sector) => story(s.id).name;
 
 type Words = { name: string; claim: string; closing: string };
 type Mine = Record<string, Partial<Film['scenes'][number]>>;
-const YOURS = 'filmdesk.yours';
+const YOURS = apart('filmdesk.yours');
 const kept = (): Words | undefined => { try { return (JSON.parse(localStorage.getItem(YOURS) ?? 'null') as Words | null) ?? undefined; } catch { return undefined; } };
 
 /** Their business, shown on whichever design they pick. */

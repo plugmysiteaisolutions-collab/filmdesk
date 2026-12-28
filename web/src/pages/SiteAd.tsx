@@ -1,3 +1,4 @@
+import { apart } from '../local/whose.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { format } from '../../../src/core/formats.ts';
 import type { AdPlan, Idea, Part } from '../../../src/core/adideas.ts';
@@ -44,10 +45,10 @@ const FromSite = ({ url, busy }: { url: string; busy: boolean }) => <div classNa
   <div className="site-film"><Quiet src="/films/light/niche/shop.mp4" poster="/films/light/niche/shop.webp" now /></div></div>;
 
 function Start({ brand }: { brand: Brand | null }) {
-  const [url, setUrl] = useState(() => sessionStorage.getItem('site') ?? localStorage.getItem('filmdesk.site') ?? brand?.website ?? ''), [work, setWork] = useState<Work>(), [note, setNote] = useState(''), { busy, error, run } = useAction(), begun = useRef(false);
+  const [url, setUrl] = useState(() => sessionStorage.getItem('site') ?? localStorage.getItem(apart('filmdesk.site')) ?? brand?.website ?? ''), [work, setWork] = useState<Work>(), [note, setNote] = useState(''), { busy, error, run } = useAction(), begun = useRef(false);
   const drop = async (ids: string[]) => { await Promise.all(ids.map((id) => call(`/assets/${id}`, 'DELETE').catch(() => null))); };
   const read = () => run('read', async () => {
-    sessionStorage.removeItem('site'); try { localStorage.setItem('filmdesk.site', url.trim()); } catch { /* Storage is off. */ } setNote('Reading your website: what you sell, who it is for, and what you can prove');
+    sessionStorage.removeItem('site'); try { localStorage.setItem(apart('filmdesk.site'), url.trim()); } catch { /* Storage is off. */ } setNote('Reading your website: what you sell, who it is for, and what you can prove');
     try {
       const had = new Set((await call<Saved<Asset>[]>('/assets')).map((a) => a.id)), { logos, ...d } = await call<SiteDraft>('/site/read', 'POST', { url: url.trim() });
       setNote('Getting the pictures');
@@ -59,7 +60,7 @@ function Start({ brand }: { brand: Brand | null }) {
       await drop(mine.filter((id) => !used.has(id))); setWork({ ...d, pics, logo, darkLogo, added: mine.filter((id) => used.has(id)) });
     } finally { setNote(''); }
   });
-  useEffect(() => { if (begun.current) return; begun.current = true; if (sessionStorage.getItem('site') || (ticketFor('') && localStorage.getItem('filmdesk.site'))) void read(); }, []);
+  useEffect(() => { if (begun.current) return; begun.current = true; if (sessionStorage.getItem('site') || (ticketFor('') && localStorage.getItem(apart('filmdesk.site')))) void read(); }, []);
   if (work) return <Maker key={work.website} work={work} saved={brand} onBack={() => { void drop(work.added); setWork(undefined); }} drop={drop} />;
   const steps = [['We read it', 'What you sell, who buys it and what you can prove, from your own pages.'], ['You pick the ad', 'Your own pictures and words, cut to music. Change any line or picture.'], ['It gets made', 'Every size for every app, as a file you download and post.']] as const;
   return <Page title="Your website, turned into *an ad*" lead="Type the address. Use a site you own or have permission to use." side={<FromSite url={url} busy={busy === 'read'} />} under={<><SiteAsk first={url} busy={busy === 'read'} onType={setUrl} onGo={() => void read()} />{note && <p className="note reading-now" role="status">{note}</p>}<Problem>{error}</Problem></>}>

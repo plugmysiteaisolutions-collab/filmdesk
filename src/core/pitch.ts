@@ -13,10 +13,10 @@ import type { TrickId } from './tricks.ts';
  */
 const line = (n: number) => z.string().trim().max(n);
 export const GOALS = {
-  calls: { name: 'Phone calls', end: 'Call *now*', button: 'Call now', meta: 'Leads', counts: 'calls', link: 'Phone number', sample: '(555) 010-0199' },
-  bookings: { name: 'Bookings', end: 'Book *your time*', button: 'Book now', meta: 'Leads', counts: 'bookings', link: 'Booking page', sample: 'yourbusiness.com/book' },
-  sales: { name: 'Online sales', end: 'Get *yours*', button: 'Shop now', meta: 'Sales', counts: 'sales', link: 'Product page', sample: 'yourbusiness.com/shop' },
-  signups: { name: 'Sign-ups', end: 'Try it *today*', button: 'Sign up', meta: 'Leads', counts: 'sign-ups', link: 'Sign-up page', sample: 'yourbusiness.com/start' },
+  calls: { name: 'Phone calls', end: 'Call *now*', button: 'Call now', meta: 'Leads', counts: 'calls', one: 'call', link: 'Phone number', sample: '(555) 010-0199' },
+  bookings: { name: 'Bookings', end: 'Book *your time*', button: 'Book now', meta: 'Leads', counts: 'bookings', one: 'booking', link: 'Booking page', sample: 'yourbusiness.com/book' },
+  sales: { name: 'Online sales', end: 'Get *yours*', button: 'Shop now', meta: 'Sales', counts: 'sales', one: 'sale', link: 'Product page', sample: 'yourbusiness.com/shop' },
+  signups: { name: 'Sign-ups', end: 'Try it *today*', button: 'Sign up', meta: 'Leads', counts: 'sign-ups', one: 'sign-up', link: 'Sign-up page', sample: 'yourbusiness.com/start' },
 } as const;
 export type GoalId = keyof typeof GOALS;
 export const PitchAsk = z.object({
@@ -44,7 +44,10 @@ const PitchAd = z.object({
   spend: count, clicks: count, leads: count,
 });
 export type PitchAd = z.infer<typeof PitchAd>;
-export const Pitch = z.object({ ask: PitchAsk, name: line(120).min(1), ads: z.array(PitchAd).min(1).max(5), page: z.object({ headline: line(120), intro: line(300), points: z.array(line(160)).max(4), button: line(40) }) });
+/** What it may cost. All of it is typed by the owner, and nothing is guessed when a box is empty. */
+export const Money = z.object({ daily: count, days: z.number().int().min(1).max(90).default(14), /** What one new customer brings in. */ worth: count, /** How many out of ten who get in touch become customers. */ close: z.number().min(0).max(10).default(0), start: z.union([z.literal(''), z.iso.date()]).default('') });
+export type Money = z.infer<typeof Money>;
+export const Pitch = z.object({ money: Money.default(Money.parse({})), ask: PitchAsk, name: line(120).min(1), ads: z.array(PitchAd).min(1).max(5), page: z.object({ headline: line(120), intro: line(300), points: z.array(line(160)).max(4), button: line(40) }) });
 export type Pitch = z.infer<typeof Pitch>;
 
 const up = (s: string) => s.charAt(0).toUpperCase() + s.slice(1), tidy = (s: string) => s.replaceAll('*', '').trim().replace(/[.!?,;]+$/, '');
@@ -83,7 +86,9 @@ export function rowsOfPitch(ad: Pick<PitchAd, 'id' | 'lines'>, base: string): Ro
   const own = adOf(base).shots.map((s) => s.file).filter(Boolean), files = [...new Set([...ANGLES[ad.id].open.map((f) => `${f}.mp4`), ...own, 'signal.mp4', 'team.mp4', 'home.mp4', 'cheer.mp4', 'tap.mp4'])], trick = ANGLES[ad.id].trick;
   return ad.lines.map((text, pos) => { const shot = LIBRARY.find((s) => s.file === files[pos])!, said: Line = { text, small: '', ...(trick && !pos ? { trick } : {}) }; return { key: `p${pos}-${shot.id}`, shot, seconds: Math.min(4, Math.max(2.5, Math.ceil((0.6 + text.split(/\s+/).length / 3.2) * 2) / 2)), line: said, say: lineSaid(said), pos }; });
 }
-export const baseFor = (b: Pick<Brand, 'name' | 'what' | 'industry'>) => { const id = presetFor(b).id; return ADS.find((a) => a.look?.niche === id)?.id ?? 'for-software'; };
+/** Trades without filmed clips of their own use the closest ones. */
+const NEAR: Record<string, string> = { dental: 'for-clinic', beauty: 'for-clinic', fitness: 'for-clinic', construction: 'for-trades', cleaning: 'for-trades', auto: 'for-trades', retail: 'for-shop', accounting: 'for-advice', professional: 'for-advice', education: 'for-coach' };
+export const baseFor = (b: Pick<Brand, 'name' | 'what' | 'industry'>) => { const id = presetFor(b).id; return ADS.find((a) => a.look?.niche === id)?.id ?? NEAR[id] ?? 'for-software'; };
 /** The video of one ad, before its clips are stored. */
 export function pitchFilm(ad: PitchAd, brand: Brand, clips: Record<string, string>): Film {
   const base = baseFor(brand), rows = rowsOfPitch(ad, base), a = ANGLES[ad.id];
@@ -93,6 +98,46 @@ export function pitchCard(ad: PitchAd, brand: Brand): Card { const c = draftCard
 
 /** Fewer than this for the best ad, and the order could still be luck. */
 export const ENOUGH = 10;
+/** The most one call, booking or sale may cost before the ads lose money, or 0 when the owner has not said enough. */
+export const most = (p: Pick<Pitch, 'ask' | 'money'>) => (p.ask.goal === 'sales' ? p.money.worth : (p.money.worth * p.money.close) / 10);
+export type Budget = { total: number; most: number; /** At that price, how many the whole budget has to bring to pay for itself. */ needs: number; /** How many ads this money can test fairly. */ fair: number; split: Partial<Record<AngleId, number>>; say: string };
+export function budget(p: Pitch): Budget {
+  const total = p.money.daily * p.money.days, top = most(p), what = GOALS[p.ask.goal], needs = top ? Math.ceil(total / top) : 0, main = p.ads.filter((a) => a.id !== 'back'), fair = top ? Math.max(0, Math.min(main.length, Math.floor(total / (top * ENOUGH)))) : 0;
+  // One fifth goes to people who already looked, and the rest is shared evenly so the test is fair.
+  // When the money is short, only the first ads get any, because a little for everyone teaches nothing.
+  const run = top ? Math.max(1, fair) : main.length, back = p.ads.some((a) => a.id === 'back') && run > 1 ? 0.2 : 0, split = Object.fromEntries(p.ads.map((a) => [a.id, Math.round(p.money.daily * (a.id === 'back' ? back : main.indexOf(a) < run ? (1 - back) / run : 0) * 100) / 100]));
+  const say = !total ? 'Type what you can spend in a day. You then see how to share it between the ads.' : !top ? `Say what a customer is worth to you, and this page works out the most a ${what.one} may cost.` : fair >= 2 ? `This is enough to test ${fair === main.length ? 'every ad' : `${fair} ads`} fairly. It pays for itself from ${needs} ${needs === 1 ? what.one : what.counts}.` : fair === 1 ? 'This tests one ad well. Start with that, and add the next one after a week.' : `This is too little to compare ads. Run one ad only, and add the next when it brings ${what.counts}.`;
+  return { total, most: top, needs, fair, split, say };
+}
+const later = (start: string, days: number) => { const d = new Date(`${start}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+/** What to do on which day, from the first evening to the last. */
+export function timeline(p: Pitch, today: string): { date: string; name: string; todo: string }[] {
+  const start = p.money.start || today, end = p.money.days, what = GOALS[p.ask.goal].counts, steps: [number, string, string][] = [
+    [-1, 'Get ready', 'Finish the videos and pictures, put the page online, and press every link once.'], [0, 'Switch the ads on', 'Give each ad the amount shown here. Change nothing for three days.'],
+    [3, 'Check that it works', `Clicks but no ${what}? Fix the page first, not the ads.`], [Math.min(7, end), 'Type in the numbers', 'Stop an ad only when this page says so.'], ...(end > 9 ? [[Math.round(end * 0.7), 'Try a new opening', 'Keep the best ad running and change only the first line of a second one.'] as [number, string, string]] : []), [end, 'Decide', 'Move the money to the ad that won, or change the offer and start again.'],
+  ];
+  return steps.filter(([d], i) => !i || d > steps[i - 1]![0]).map(([d, name, todo]) => ({ date: later(start, d), name, todo }));
+}
+/** Other first lines for the same ad, made only from what the owner typed. */
+export function openers(given: PitchAsk, id: AngleId): string[] {
+  const sell = tidy(given.sell), who = tidy(given.who), pain = tidy(given.pain), gain = tidy(given.gain), deal = tidy(given.deal), proof = tidy(given.proof);
+  const all: Record<AngleId, string[]> = {
+    problem: [`Tired of *${pain}?*`, `Still *${pain}?*`, `${up(who)}, stop *${pain}*`, `*${up(pain)}* again?`],
+    result: [`*${up(gain)}*`, `Imagine *${gain}*`, `${up(who)} want *${gain}*`, `What if you had *${gain}?*`],
+    deal: [deal && up(deal), deal && `*${up(deal)}* for ${who}`, deal && `For ${who}: *${deal}*`], proof: [proof && `*${up(proof)}*`, proof && `One fact: *${proof}*`],
+    back: ['Still *thinking about it?*', 'You *were here before*', `Still want *${gain}?*`],
+  };
+  return [...new Set(all[id].filter((x) => x && x.length <= 140))];
+}
+/** What to answer when someone gets in touch, so nobody waits. The owner sends it. */
+export function replies(p: Pitch, brand: Pick<Brand, 'name'>): { when: string; text: string }[] {
+  const { sell, who: _w, gain, deal } = p.ask, offer = deal ? ` ${up(tidy(deal))}, as the ad says.` : '', name = brand.name.replaceAll('*', '');
+  return [
+    { when: 'Within five minutes', text: `Hi, this is ${name}. Thanks for asking about ${tidy(sell)}.${offer} What would you like to sort out first?` },
+    { when: 'The next day, if they are quiet', text: `Hi, ${name} again. Do you still want ${tidy(gain)}? Tell me a good time and I will call you.` },
+    { when: 'After four days, once', text: `Hi, I will leave it here so I do not bother you. If you need ${tidy(sell)} later, just answer this message. ${name}` },
+  ];
+}
 export type Verdict = { cost: Partial<Record<AngleId, number>>; best: AngleId | null; say: string };
 /** Which ad to keep. It only names one when there is enough to go on. */
 export function judge(p: Pitch): Verdict {
@@ -103,5 +148,6 @@ export function judge(p: Pitch): Verdict {
   if (first.leads < ENOUGH || (!second && !rest.length)) return { cost, best: null, say: `Too early to pick one. Wait until the best ad has ${ENOUGH} ${what}${second || rest.length ? '' : ', and run at least two ads'}.` };
   if (second && cost[first.id]! > cost[second.id]! * 0.8) return { cost, best: null, say: `“${ANGLES[first.id].name}” and “${ANGLES[second.id].name}” cost about the same. Keep both running.` };
   if (rest.some((a) => a.spend < cost[first.id]! * 3)) return { cost, best: null, say: `“${ANGLES[first.id].name}” is ahead. Let the others spend a little more before you stop them.` };
+  const top = most(p); if (top && cost[first.id]! > top) return { cost, best: first.id, say: `“${ANGLES[first.id].name}” is the best of these, and still costs more than a customer brings in. Change the offer or the page before you spend more.` };
   return { cost, best: first.id, say: `Keep “${ANGLES[first.id].name}”. Move the money from the others to it, then test a new opening against it.` };
 }
