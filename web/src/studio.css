@@ -88,3 +88,28 @@ html.fd .think{background:var(--card);border:0;border-radius:24px;padding:24px 2
 /* Safari draws its own thin select unless told not to. */
 html.fd select:not([multiple]){-webkit-appearance:none;appearance:none;padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.500l5 5 5-5' fill='none' stroke='%23121212' stroke-width='1.600'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:12px 8px}
 @media(max-width:900px){html.fd .nav:not(.open) .menu-btn.here{background:var(--ink);color:#fff}}
+/* The ad page. On a phone the film stays on top with its buttons beside it, and one part of the page is open under it. */
+.adroom{display:contents}.part{display:contents}.adname,.parts,.shotrow,.onlyphone{display:none!important}
+@media(max-width:900px){
+  /* A phone zooms in on a field with smaller letters, and the page then sits wrong. */
+  html.fd .page :is(input:not([type=range],[type=checkbox],[type=radio],[type=color]),select,textarea){font-size:16px!important}
+  html.fd .page:has(>.adroom){padding-top:62px;gap:0}.page:has(>.adroom)>.head{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .adroom{--film:min(31svh,270px);display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-content:start}.adroom .editor{display:contents}
+  html.fd .adroom .left{order:-1;position:sticky;top:62px;z-index:4;margin:0 -18px;padding:8px 18px 0;background:var(--paper);border-bottom:1px solid var(--hair);display:grid;grid-template-columns:calc(var(--film)*.5625) minmax(0,1fr);grid-template-rows:auto 1fr auto auto;gap:0 14px}
+  .adroom .player{display:contents}.adroom .player .frame[style*="1080 / 1920"]{grid-area:1/1/4/2;width:100%;max-height:none;border-radius:14px}
+  .adroom .adname{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;grid-area:1/2;font-size:19px;line-height:1.15;letter-spacing:-.03em;font-weight:600}
+  .adroom .player>.bar{grid-area:2/2;align-self:end;gap:0}.adroom .bar .keys{flex-wrap:wrap;gap:6px}.adroom .bar .keys .btn{padding-inline:0;justify-content:center}.adroom .bar .keys .btn.main{flex:1;min-width:0}.adroom .bar .n{order:-1;width:100%;margin:0;font-size:13px;color:var(--dim)}
+  .adroom .under{grid-area:3/2;margin-top:6px;gap:6px;flex-wrap:nowrap}.adroom .under .btn{flex:1 1 auto;padding-inline:10px;min-height:44px;justify-content:center;font-size:15px}
+  .adroom .parts{display:grid!important;grid-area:4/1/5/3;grid-template-columns:repeat(5,auto);justify-content:space-between;margin-top:8px}
+  .parts button{font:inherit;font-size:15.5px;line-height:1;font-weight:500;min-height:48px;padding:0 6px;border:0;background:none;color:var(--dim);box-shadow:none;cursor:pointer}.parts button[aria-pressed=true]{color:var(--ink);font-weight:600;box-shadow:inset 0 -3px 0 var(--orange)}
+  .adroom:not([data-part=ads]) .strip,.adroom:not([data-part=ads]) .part.ads,.adroom:not([data-part=words]) .part.words,.adroom:not([data-part=look]) .part.look,.adroom:not([data-part=voice]) .part.voice,.adroom:not([data-part=pics]) .part.pics{display:none}
+  .part{display:grid;grid-template-columns:minmax(0,1fr);gap:22px}.adroom .onlyphone{display:grid!important}
+  .adroom .right .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -18px;padding:0 18px 3px}.adroom .right .chips legend{float:none}.adroom .right .chips label{flex:none}.adroom .right .chips span{white-space:nowrap;padding-block:11px}
+  .adroom .shotrow{display:grid!important;grid-auto-flow:column;grid-auto-columns:54px;gap:9px;overflow-x:auto;scrollbar-width:none;margin:0 -18px;padding:4px 18px}
+  .shotrow button{position:relative;aspect-ratio:3/4;border:0;padding:0;border-radius:11px;overflow:hidden;background:#1d2220;cursor:pointer}.shotrow :is(img,video){width:100%;height:100%;object-fit:cover;display:block}.shotrow i{position:absolute;left:4px;bottom:4px;min-width:20px;border-radius:99px;padding:3px 6px;background:#fff;color:var(--ink);font-style:normal;font-weight:600;font-size:12px;line-height:1.1;text-align:center}.shotrow button[aria-pressed=true]{outline:3px solid var(--orange);outline-offset:1px}
+  .adroom .shotrow{order:-1}.adroom .words .shots>.dim{order:1;font-size:15px}.adroom .words .shots>legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.adroom .right :is(input,select){scroll-margin:calc(var(--film) + 136px) 0 120px}
+  .adroom .shots .many,.adroom .words .shotpic,.adroom .words li:not(.on){display:none}.adroom .words .shots li{grid-template-columns:minmax(0,1fr)}.adroom .words .shots li>div{gap:10px}.adroom .words .shots :is(input,select){min-height:48px}
+}
+/* While someone types, the keyboard takes half the screen, so the film makes room. */
+@media(max-width:900px){.adroom:has(.right input:not([type=radio],[type=file]):focus){--film:112px}.adroom:has(.right input:not([type=radio],[type=file]):focus) :is(.under,.bar input,.adname,.bar .n){display:none!important}}
+@media(max-width:900px) and (max-height:500px){html.fd .adroom .left{position:static}.adroom{--film:200px}}
