@@ -53,7 +53,7 @@ async function heard(b: Blob, from: number, seconds: number, stop: AbortSignal):
 /** The clips' own sound, each at the second its scene starts. Pictures and silent clips have none. */
 export async function clipSounds(scenes: Scene[], file: (id: string) => Promise<Blob | null>, stop: AbortSignal): Promise<Talk[]> {
   const out: Talk[] = []; let at = 0;
-  for (const s of scenes) { const b = s.visual === 'footage' && s.assets[0] ? await file(s.assets[0]) : null, spoken = b?.type.startsWith('video/') ? await heard(b, s.from ?? 0, s.seconds, stop) : null; if (spoken) out.push({ at, spoken }); at += s.seconds; }
+  for (const s of scenes) { const b = s.visual === 'footage' && s.assets[0] && !s.speed ? await file(s.assets[0]) : null, spoken = b?.type.startsWith('video/') ? await heard(b, s.from ?? 0, s.seconds, stop) : null; if (spoken) out.push({ at, spoken }); at += s.seconds; }
   return out;
 }
 /** Music, effects, the clips' own sound and the voice together, as the finished film has them. */
@@ -103,7 +103,7 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
       if (clip && words) {
         if (!seat(W, H, clip.track.displayWidth, clip.track.displayHeight) && !stageOf(s, f)?.paper) {
           stand ??= await import('./behind.ts').then((m) => m.behind()).catch(() => undefined); stand?.cut();
-          const seen = stand && (await new CanvasSink(clip.track, { width: W, height: H, fit: 'cover' }).getCanvas(((s.from ?? 0) + Math.min(said + 0.3, s.seconds - 0.05)) % clip.length)); if (stand && seen) { c.drawImage(seen.canvas, 0, 0, W, H); standing = stand.spot(c, words, f.safe); stand.cut(); }
+          const seen = stand && (await new CanvasSink(clip.track, { width: W, height: H, fit: 'cover' }).getCanvas(((s.from ?? 0) + Math.min(said + 0.3, s.seconds - 0.05) * (s.speed ?? 1)) % clip.length)); if (stand && seen) { c.drawImage(seen.canvas, 0, 0, W, H); standing = stand.spot(c, words, f.safe); stand.cut(); }
         }
         if (!standing) s = { ...s, items: s.items.filter((x) => behindOf([x]) === '') };
       }
@@ -120,7 +120,7 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
       const stage = clip && !screen ? stageOf(s, f) : null, spot = stage?.paper ? { x: stage.picture.x * k, y: stage.picture.y * k, w: even(stage.picture.w * k), h: even(stage.picture.h * k) } : { x: 0, y: 0, w: W, h: H }, near = layOf(s.items)?.zoom ?? 1;
       // A tall clip in a shorter window is cropped around the face.
       const long = clip && stage?.paper ? (spot.w * clip.track.displayHeight) / clip.track.displayWidth : 0, tall = long > spot.h + 1, down = tall ? cropOf(s.items, stage!.picture, clip!.track.displayHeight / clip!.track.displayWidth) : 0;
-      const shots = clip && new CanvasSink(clip.track, over ? { width: Math.min(clip.track.displayWidth, job.quality === '4k' ? 2560 : 1440), poolSize: 2 } : s.visual === 'demo' ? { width: job.quality === '4k' ? 2560 : 1280, poolSize: 2 } : tall ? { width: spot.w, poolSize: 2 } : { width: at ? even(at.width) : spot.w, height: spot.h, fit: 'cover', poolSize: 2 }).canvasesAtTimestamps(Array.from({ length: n }, (_, q) => ((s.from ?? 0) + q / FPS) % clip.length));
+      const shots = clip && new CanvasSink(clip.track, over ? { width: Math.min(clip.track.displayWidth, job.quality === '4k' ? 2560 : 1440), poolSize: 2 } : s.visual === 'demo' ? { width: job.quality === '4k' ? 2560 : 1280, poolSize: 2 } : tall ? { width: spot.w, poolSize: 2 } : { width: at ? even(at.width) : spot.w, height: spot.h, fit: 'cover', poolSize: 2 }).canvasesAtTimestamps(Array.from({ length: n }, (_, q) => ((s.from ?? 0) + (q / FPS) * (s.speed ?? 1)) % clip.length));
       // The picture comes closer on the word that matters, towards the face.
       const moment = s.items[0] === HOLD && !stage?.paper && !insertOf(s.items) ? momentOf(s) : null;
       for (let q = 0; q < n; q++) {
