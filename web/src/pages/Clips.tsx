@@ -18,6 +18,7 @@ import { useAi } from '../Suggest.tsx';
 import { proof } from '../trial.ts';
 import { Button, Field, Page, Pick, Problem, Waiting } from '../ui.tsx';
 import { wav } from '../wav.ts';
+import { Whose } from './Workflows.tsx';
 
 const VIDEO = 'video/mp4,video/quicktime,video/webm', TITLE = 'Long video into clips', reel = format('reel');
 const LANGUAGES = [['english', 'English'], ['spanish', 'Spanish'], ['french', 'French'], ['german', 'German'], ['portuguese', 'Portuguese'], ['italian', 'Italian']] as const;
@@ -26,11 +27,11 @@ const wait = (s: number) => (s < 75 ? 'about a minute' : `about ${Math.round(s /
 const add = (name: string, b: Blob) => call<Saved<Asset>>(`/assets?name=${encodeURIComponent(name)}`, 'POST', b);
 
 export function ClipsPage() {
-  const { data: brand, error } = useData<Brand | null>('/brand'), [heard, setHeard] = useState<{ long: Long; words: Word[]; moments: Moment[]; note: string }>(), [k, setK] = useState<Look>(), [made, setMade] = useState<Made[]>();
+  const { data: brand, error, load } = useData<Brand | null>('/brand'), [heard, setHeard] = useState<{ long: Long; words: Word[]; moments: Moment[]; note: string }>(), [k, setK] = useState<Look>(), [made, setMade] = useState<Made[]>();
   useEffect(() => { if (brand && !k) setK(from(guessPreset(`${brand.what} ${brand.offer}`))); }, [brand, k]);
   if (brand === undefined || (brand && !k)) return <Page title={TITLE}><Waiting error={error} /></Page>;
   const lead = 'Bring a talk, a podcast, a webinar or a demo. Get short videos with captions, in a look made for what you do.';
-  if (!brand || !k) return <Page title={TITLE} lead={lead}><div className="empty"><h2>Set up your business first</h2><p>The clips then carry your name.</p><a className="btn main" href="#brand">Set it up</a></div></Page>;
+  if (!brand || !k) return <Page title={TITLE} lead={lead}><Whose films={['niche/podcast', 'niche/coach', 'design/red-caps']} onDone={() => void load()} /></Page>;
   if (made) return <Page title="Long video into *clips*" lead="Nothing is posted until you post it."><Ready made={made} k={k} setK={setK} again={() => { setMade(undefined); setHeard(undefined); }} back={heard ? () => setMade(undefined) : undefined} /></Page>;
   if (heard) return <Choose key={heard.long.file.name} heard={heard} brand={brand} k={k} setK={setK} again={() => setHeard(undefined)} done={setMade} />;
   return <Page title={TITLE} lead={lead}><Bring brand={brand} k={k} setK={setK} done={setHeard} /></Page>;

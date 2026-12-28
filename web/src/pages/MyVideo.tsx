@@ -13,6 +13,7 @@ import { Player } from '../Preview.tsx';
 import { bring, type Shown, Worded } from '../Worded.tsx';
 import { Button, Field, Page, Problem, Waiting } from '../ui.tsx';
 import { wav } from '../wav.ts';
+import { Whose } from './Workflows.tsx';
 
 const VIDEO = 'video/mp4,video/quicktime,video/webm', LANGUAGES = [['english', 'English'], ['spanish', 'Spanish'], ['french', 'French'], ['german', 'German'], ['portuguese', 'Portuguese'], ['italian', 'Italian']] as const;
 const add = (name: string, b: Blob) => call<Saved<Asset>>(`/assets?name=${encodeURIComponent(name)}`, 'POST', b);
@@ -29,7 +30,7 @@ const isWide = (a: Saved<Asset>) => new Promise<boolean>((ok) => { const url = f
 
 /** Your own clip: cut it into pieces, caption each one, and cover any of them with a picture while the voice goes on. */
 export function MyVideoPage() {
-  const { data: brand, error: bad } = useData<Brand | null>('/brand'), [clip, setClip] = useState<Clip>(), [shown, setShown] = useState<Shown[]>(), { busy, error, run } = useAction();
+  const { data: brand, error: bad, load } = useData<Brand | null>('/brand'), [clip, setClip] = useState<Clip>(), [shown, setShown] = useState<Shown[]>(), { busy, error, run } = useAction();
   const open = (b: Blob, name: string) => run('open', async () => {
     const total = await measure(b); if (total < 1.5) throw new Error('That video is too short. Use one of at least two seconds.'); if (total > 600) throw new Error('Use a video of up to ten minutes.');
     const { soundOf } = await import('../local/hear.ts'), sound = await soundOf(b, 24_000); setClip({ asset: await add(name, b), blob: b, total, sound });
@@ -37,7 +38,7 @@ export function MyVideoPage() {
   const pick = (files: File[]) => run('pics', async () => setShown(await bring(files)));
   const lead = 'Use any video or photos, with every caption look and design. Nobody has to talk in it.';
   if (brand === undefined) return <Page title="Your own *video*"><Waiting error={bad} /></Page>;
-  if (!brand) return <Page title="Your own *video*" lead={lead}><div className="empty"><h2>Set up your business first</h2><p>The video then carries your name and colors.</p><a className="btn main" href="#brand">Set it up</a></div></Page>;
+  if (!brand) return <Page title="Your own *video*" lead={lead}><Whose films={['niche/advice', 'niche/travel', 'design/chapters']} onDone={() => void load()} /></Page>;
   if (shown) return <Worded first={shown} brand={brand} again={() => setShown(undefined)} />;
   if (clip) return <Cutter key={clip.asset.id} clip={clip} brand={brand} again={() => setClip(undefined)} words={() => { setShown([{ asset: clip.asset, blob: clip.blob, seconds: clip.total, text: '' }]); setClip(undefined); }} />;
   return <Page title="Your own *video*" lead={lead}><div className="bring">

@@ -3,6 +3,7 @@ import { unanswered, type Workflow, WORKFLOWS, workflowFilm } from '../../../src
 import { shotFor } from '../../../src/core/filming.ts';
 import { Brand as Shape } from '../../../src/core/schema.ts';
 import { type Brand, call, type Film, go, type Options, type Reviewed, type Saved, useAction, useData } from '../api.ts';
+import { Peek } from '../Peek.tsx';
 import { Frame } from '../Preview.tsx';
 import { Button, Field, Page, Problem, Waiting } from '../ui.tsx';
 
@@ -36,6 +37,9 @@ export function Business({ onDone }: { onDone: () => void }) {
     <Field label="What should viewers do next?"><input maxLength={120} placeholder="Call or text us" value={b.action} onChange={(e) => set({ ...b, action: e.target.value })} /></Field>
     <Problem>{error}</Problem><Button type="submit" kind="main" busy={!!busy}>Continue</Button></form>;
 }
+
+/** The same question on a page of its own, next to finished films so the page shows what it is for. */
+export const Whose = ({ films, onDone }: { films: [string, string, string]; onDone: () => void }) => <div className="yours whose"><Business onDone={onDone} /><Peek films={films} /></div>;
 
 function Guide({ w, options }: { w: Workflow; options: Options }) {
   const [answers, set] = useState(() => kept(w.id)), brand = useData<Brand | null>('/brand'), films = useData<Saved<Film>[]>('/films'), { busy, error, run } = useAction();

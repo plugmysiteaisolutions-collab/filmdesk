@@ -7,7 +7,7 @@ import { PostIt, TakeIt } from '../Share.tsx';
 import { Reel, Reels, Way } from '../Peek.tsx';
 import { Button, Field, Page, Pick, PickMany, Problem, Waiting } from '../ui.tsx';
 import { cardPng, CardStyles, CardView } from './Cards.tsx';
-import { Business } from './Workflows.tsx';
+import { Whose } from './Workflows.tsx';
 
 export function AutomationsPage({ id, options }: { id: string; options: Options }) {
   if (id === 'reviews') return <Reviews options={options} />;
@@ -36,7 +36,7 @@ function Reviews({ options }: { options: Options }) {
   const up = (i: number, x: Partial<Draft>) => { setMissing(''); set((now) => ({ ...now, list: now.list.map((r, n) => (n === i ? { ...r, ...x } : r)) })); };
   const title = 'Reviews to posts', lead = <>Real reviews only, word for word. <a href="#automations">All automations</a></>;
   if (brand.data === undefined) return <Page title={title} lead={lead}><Waiting error={brand.error} /></Page>;
-  if (brand.data === null) return <Page title={title} lead={lead}><div className="flow narrow"><Business onDone={() => void brand.load()} /></div></Page>;
+  if (brand.data === null) return <Page title={title} lead={lead}><Whose films={['niche/food', 'niche/shop', 'niche/garden']} onDone={() => void brand.load()} /></Page>;
   const b = brand.data, sells = `${b.what} ${b.offer}`;
   if (done) return <Page title="Your review posts" lead="Nothing is posted until you post it."><Ready made={done} brand={b} again={() => { set({ ...k, list: [empty()] }); setDone(undefined); setStep('paste'); }} /></Page>;
 
