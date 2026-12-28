@@ -50,7 +50,7 @@ export const WAYS: Ad[] = [
     ['board', 'Drawing the plan', 2.9, 'We drew it *forty times*', 'Chapter 1'], ['doubt', 'A bad day', 2.9, 'Most of them *were bad*', 'Chapter 2'], ['signal', 'Good news', 2.8, 'One of them *was yours*', 'Chapter 3'],
   ], 'warm'),
   way('sketch', 'Editing', 'Half finished film, half drawing. For a plan that became real.', { style: 'captions-bold', accent: '#ffd23f' }, 1, [
-    ['skyline', 'The city', 1.8, 'Somebody *drew this*'], ['board', 'Drawing the plan', 1.8, 'Then somebody *built it*'], ['team', 'The team', 2.2, 'What are you *drawing?*'],
+    ['skyline', 'The city', 1.8, 'Somebody *drew this*'], ['board', 'Drawing the plan', 2.1, 'Then somebody *built it*'], ['team', 'The team', 2.2, 'What are you *drawing?*'],
   ]),
   way('grow', 'Editing', 'An empty drawing fills up until the real place stands there. For an opening or a new project.', serif, 1, [
     ['skyline', 'The city', 3, 'It was a *drawing*'], ['dinner', 'Dinner', 3, 'Then a *place*'], ['cheer', 'A real laugh', 2.4, 'Tonight we are *open*', '', null],
