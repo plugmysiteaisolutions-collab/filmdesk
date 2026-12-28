@@ -11,7 +11,7 @@ const port = Number(process.env.PORT ?? 4330);
 createServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url!, 'http://x').pathname); for (const r of config.routes) if (r.continue && r.src && new RegExp(`^${r.src}$`).test(path)) for (const [k, v] of Object.entries(r.headers ?? {})) res.setHeader(k, v);
   const fn = fns.get(path); if (fn) return fn(req, res); const file = resolve(join(fixed, path === '/' ? 'index.html' : config.overrides[`${path.slice(1)}.html`] ? `${path}.html` : path)), ok = file.startsWith(fixed) && existsSync(file) && statSync(file).isFile();
-  res.statusCode = ok ? 200 : 404; res.setHeader('content-type', TYPES[extname(ok ? file : '.html')] ?? 'application/octet-stream'); const body = readFileSync(ok ? file : join(fixed, '404.html'));
+  res.statusCode = ok ? 200 : 404; res.setHeader('content-type', TYPES[extname(ok ? file : '404.html')] ?? 'application/octet-stream'); const body = readFileSync(ok ? file : join(fixed, '404.html'));
   // Browsers ask for part of a video to move inside it.
   const part = ok && /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? ''); res.setHeader('accept-ranges', 'bytes'); if (!part) return res.end(body);
   const from = Number(part[1]), to = Math.min(part[2] ? Number(part[2]) : Infinity, body.length - 1); if (from > to) { res.statusCode = 416; return res.end(); }
