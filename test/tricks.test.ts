@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { FORMATS } from '../src/core/formats.ts';
 import { endLine, linesFor, realAd } from '../src/core/realads.ts';
 import { Brand } from '../src/core/schema.ts';
-import { innerOf, LIST_MOST, nthOf, relist, rowsOf, trickItem, TRICKS, trickOf, trickOn, WALL_MOST, withTrick } from '../src/core/tricks.ts';
+import { innerOf, LIST_MOST, nthOf, relist, rowsOf, trickItem, TRICKS, trickOf, trickOn, WALL_MOST, withTrick, yearOf } from '../src/core/tricks.ts';
 import { WAYS } from '../src/core/ways.ts';
 import { sceneHtml } from '../src/render/stage.ts';
 import { styled } from '../src/core/styles.ts';
@@ -38,6 +38,15 @@ describe('effects on a shot', () => {
   it('hangs the other pictures of the film on a video wall, each one once', () => {
     const shot = (id: string, on = false) => ({ headline: '', assets: [id], items: on ? [trickItem('wall')] : [] }), out = relist([shot('a'), shot('b'), shot('a'), shot('c', true)]); expect(innerOf(out[3]!.items).before.map((x) => x.id)).toEqual(['a', 'b']); expect(relist(out)).toEqual(out);
     const many = relist([...Array.from({ length: 14 }, (_, i) => shot(`p${i}`)), shot('end', true)]).at(-1)!; expect(innerOf(many.items).before).toHaveLength(WALL_MOST); expect(many.items.length).toBeLessThanOrEqual(18);
+  });
+  it('shows other pictures from the whole film in panels, and only earlier ones on a wall', () => {
+    const shot = (id: string, t?: 'nine' | 'wall') => ({ headline: '', assets: [id], items: t ? [trickItem(t)] : [] }), out = relist([shot('a'), shot('b', 'nine'), shot('c'), shot('d', 'wall'), shot('e')]); expect(innerOf(out[1]!.items).before.map((x) => x.id)).toEqual(['a', 'c', 'd', 'e']); expect(innerOf(out[3]!.items).before.map((x) => x.id)).toEqual(['c', 'b', 'a']);
+  });
+  it('flies into the shots that follow, and waits while two captions share one', () => {
+    const shot = (id: string, on = true) => ({ headline: '', assets: [id], items: on ? [trickItem('dive')] : [] }), out = relist([shot('a'), shot('a'), shot('b'), shot('c', false)]).map((s) => innerOf(s.items)); expect(out.slice(0, 3).map((x) => x.before.map((b) => b.id))).toEqual([[], ['b', 'c'], ['c']]); expect(out.map((x) => x.still)).toEqual([true, false, false, false]);
+  });
+  it('rolls a number up by one, and leaves other words to the caption', () => {
+    expect(yearOf({ headline: '*2027*', sub: 'is yours' })).toEqual({ from: '2026', to: '2027', under: 'is yours' }); expect(yearOf({ headline: '100 days' })).toEqual({ from: ' 99', to: '100', under: 'days' }); expect(yearOf({ headline: 'Happy new year' })).toBeNull(); expect(yearOf({ headline: '0' })).toBeNull();
   });
   it.each(FORMATS.map((f) => [f.id, f] as const))('keeps the smaller picture on the page in %s', (_, f) => { for (const id of ['circle', 'wide', 'list'] as const) { const b = roomOf(id, f); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.y).toBeGreaterThanOrEqual(0); expect(b.x + b.w).toBeLessThanOrEqual(f.w); expect(b.y + b.h).toBeLessThanOrEqual(f.h); } });
   it('writes safe pages in every shape', () => {
