@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type Card, draftCard } from '../../../src/core/cards.ts';
 import { Brand as Shape } from '../../../src/core/schema.ts';
 import { THEMES } from '../../../src/core/shop.ts';
@@ -6,29 +6,36 @@ import { type Asset, backend, type Brand, call, CHANNELS, day, type Film, go, ty
 import { sendLead } from '../lead.ts';
 import { readDraft } from '../make/draft.ts';
 import { styled } from '../../../src/core/styles.ts';
-import { Quiet, RealAd } from '../Filmed.tsx';
+import { Quiet } from '../Filmed.tsx';
 import { Reel, Reels, Way } from '../Peek.tsx';
 import { AdStrip } from '../Strip.tsx';
-import { NICHE_ADS } from '../Graphic.tsx';
+import { NICHE_ADS, WAY_ADS } from '../Graphic.tsx';
 import { presetFor } from '../../../src/core/presets.ts';
 import { SiteAsk } from '../SiteAsk.tsx';
 import { Take } from './Films.tsx';
 import { Frame } from '../Preview.tsx';
-import { Button, Field, Page, Problem, Waiting } from '../ui.tsx';
+import { Button, Field, Page, Problem, Starred, Waiting } from '../ui.tsx';
 import { CardStyles, CardView, saveAs } from './Cards.tsx';
 import { filmLink } from './Shared.tsx';
 import { PlanPanel } from './Plan.tsx';
 
-/** The first visit: four answers, and every page after this one is about their business. */
-function Welcome({ options, onDone }: { options: Options; onDone: () => void }) {
-  const [b, set] = useState(() => { const d = readDraft().make; return Shape.parse({ name: d.name || 'x', what: d.what, website: /^https?:/.test(d.website) ? d.website : '', colors: d.colors, font: d.font }); }), [named, setNamed] = useState(!!readDraft().make.name), { busy, error, run } = useAction(), up = (x: Partial<Brand>) => set({ ...b, ...x });
-  const seen = { ...b, name: named ? b.name || 'Your business' : 'Your business' }, shown = useMemo(() => seen, [b, named]);
-  return <Page title="First, who is *the ad* for?" lead="It goes into every film and post. You can change it any time."><CardStyles /><div className="welcome">
-    <form className="flow" onSubmit={(e) => { e.preventDefault(); void run('go', async () => { await call('/brand', 'PUT', b); if (sessionStorage.getItem('ad-next')) go('films/real'); else onDone(); }); }}><Field label="Business name"><input required maxLength={80} autoComplete="organization" value={named ? b.name : ''} onChange={(e) => { setNamed(true); up({ name: e.target.value }); }} /></Field>
-      <Field label="What do you sell?" hint="Separate with commas."><input required={b.industry === 'other'} maxLength={400} value={b.what} placeholder="Scheduling software, Team calendar" onChange={(e) => up({ what: e.target.value })} /></Field><Field label="Trade"><select value={b.industry} onChange={(e) => up({ industry: e.target.value })}>{options.industries.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></Field>
-      <fieldset className="swatches"><legend>Colors</legend>{THEMES.map((t) => <label key={t.id}><input type="radio" name="theme" checked={JSON.stringify(t.colors) === JSON.stringify(b.colors)} onChange={() => up({ colors: t.colors })} /><span><i style={{ background: `linear-gradient(120deg,${t.colors.primary} 0 58%,${t.colors.accent} 58% 82%,${t.colors.paper} 82%)` }} />{t.name}</span></label>)}</fieldset>
-      <Problem>{error}</Problem><Button type="submit" kind="main" busy={!!busy}>Open my studio</Button></form>
-    <div className="sample filmed" aria-hidden="true"><RealAd brand={shown} /></div></div></Page>;
+/** The name, trade and colors that go on everything. It is one part of the page, so nobody has to answer it to look around. */
+function YourBusiness({ options, first, onDone }: { options: Options; first: Brand; onDone: () => void }) {
+  const [b, set] = useState(() => { const d = readDraft().make; return { ...first, name: d.name, what: d.what, website: /^https?:/.test(d.website) ? d.website : '', ...(d.name ? { colors: d.colors, font: d.font } : {}) }; }), { busy, error, run } = useAction(), up = (x: Partial<Brand>) => set({ ...b, ...x });
+  const seen = { ...b, name: b.name.trim() || 'Your Brand' };
+  return <section className="yours" id="your-business"><div><h2 className="big">Put <em>your name</em> on it</h2><p className="dim">Every ad and post then opens with your name and colors. You can change it any time.</p>
+    <form className="flow" onSubmit={(e) => { e.preventDefault(); void run('go', async () => { await call('/brand', 'PUT', b); onDone(); }); }}>
+      <div className="grid"><Field label="Business name"><input required maxLength={80} autoComplete="organization" value={b.name} onChange={(e) => up({ name: e.target.value })} /></Field><Field label="Trade"><select value={b.industry} onChange={(e) => up({ industry: e.target.value })}>{options.industries.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></Field></div>
+      <Field label="What do you sell?"><input required={b.industry === 'other'} maxLength={400} value={b.what} placeholder="Scheduling software, Team calendar" onChange={(e) => up({ what: e.target.value })} /></Field>
+      <fieldset className="dots"><legend>Colors</legend>{THEMES.map((t) => <label key={t.id} title={t.name}><input type="radio" name="theme" aria-label={t.name} checked={JSON.stringify(t.colors) === JSON.stringify(b.colors)} onChange={() => up({ colors: t.colors })} /><i style={{ background: `linear-gradient(120deg,${t.colors.primary} 0 58%,${t.colors.accent} 58% 82%,${t.colors.paper} 82%)` }} /></label>)}</fieldset>
+      <Problem>{error}</Problem><Button type="submit" kind="main" busy={!!busy}>Save</Button></form></div>
+    <div className="worn" aria-hidden="true">{['claim', 'billboard', 'missing'].map((id) => options.templates.some((t) => t.id === id) && <CardView key={id} card={draftCard(id, seen)} brand={seen} />)}</div></section>;
+}
+
+/** One line of things to open, moved sideways with a finger or the arrows. */
+function Row({ title, note, all, children }: { title: string; note: string; all: [string, string]; children: ReactNode }) {
+  const row = useRef<HTMLUListElement>(null), slide = (by: number) => row.current!.scrollBy({ left: by * row.current!.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  return <section className="start-row"><header><div><h2 className="big"><Starred text={title} /></h2><p className="dim">{note}</p></div><nav><a href={all[0]}>{all[1]}</a><button type="button" aria-label="Back" onClick={() => slide(-1)}>←</button><button type="button" aria-label="More" onClick={() => slide(1)}>→</button></nav></header><ul className="siderow" ref={row}>{children}</ul></section>;
 }
 
 /** Three finished ads side by side. The one in front is for this kind of business. */
@@ -37,13 +44,19 @@ function Trio({ kind }: { kind: string }) {
   return <div className="trio">{[ids[1]!, ids[0]!, ids[2]!].map((id, i) => <a key={id} href="#films/real" onClick={() => sessionStorage.setItem('ad', `for-${id}`)} aria-label={`Open the ad for ${name(id)}`}><Quiet src={`/films/light/niche/${id}.mp4`} poster={`/films/light/niche/${id}.webp`} now />{i === 1 && <span>{name(id)}</span>}</a>)}</div>;
 }
 
+/** Who the pages are about until somebody says. */
+const NOBODY = Shape.parse({ name: 'Your Brand' });
+/** The effects to show first, each a different idea. All the others are one press away. */
+const EFFECTS = ['strips', 'tunnel', 'sketch', 'block', 'screens', 'cutout', 'nine', 'washes', 'news', 'wedges', 'wall', 'count'];
+
 export function DeskPage({ options }: { options: Options }) {
   const { data: h, error, load } = useData<Home>('/home'), brand = useData<Saved<Brand> | null>('/brand'), films = useData<Saved<Film>[]>('/films'), cards = useData<Saved<Card>[]>('/cards'), plays = useData<Saved<Play>[]>('/plays'), made = useData<RenderRow[]>('/renders'), assets = useData<Saved<Asset>[]>('/assets');
   if (!h || brand.data === undefined || !films.data || !cards.data || !plays.data || (!made.data && !made.error) || (!assets.data && !assets.error)) return <Page title="Start"><Waiting error={error} /></Page>;
-  if (!brand.data) return <Welcome options={options} onDone={() => { scrollTo(0, 0); void load(); void brand.load(); }} />;
-  const b = brand.data, today = iso();
+  const b: Brand = brand.data ?? NOBODY, today = iso();
+  // Every kind of post in turn, so the row does not open with twenty of the same.
+  const kinds = ['ad', 'meme', 'post'].map((k) => options.templates.filter((t) => t.kind === k)), posts = [0, 1, 2, 3, 4].flatMap((i) => kinds.flatMap((k) => k[i] ?? []));
   const guess = presetFor(b).id, kind = NICHE_ADS.some((a) => a.id === `for-${guess}`) ? guess : 'software';
-  return <Page title={`Let’s make an ad for *${b.name.replaceAll('*', '')}*`} side={<Trio kind={kind} />} under={<SiteAsk first={b.website} onGo={(url) => { sessionStorage.setItem('site', url); go('films/site'); }} />}><CardStyles />
+  return <Page title={`Let’s make an ad for *${brand.data ? b.name.replaceAll('*', '') : 'your business'}*`} side={<Trio kind={kind} />} under={<SiteAsk first={b.website} onGo={(url) => { sessionStorage.setItem('site', url); go('films/site'); }} />}><CardStyles />
     {films.data.length + cards.data.length > 0 && <section className="start-row"><header><h2>Pick up where you left off</h2><a href="#films">All films</a></header><ul className="recent">{films.data.slice(0, 4).map((f) => <li key={f.id}><a href={`#films/${f.id}`}><div className="thumb"><Frame scene={f.scenes[0]!} brand={styled(b, f)} format={options.formats.find((x) => x.id === f.brief.formats[0])!} {...(assets.data ? { assets: assets.data } : {})} /></div><b>{f.title}</b></a><Take film={f} last={made.data?.find((r) => r.filmId === f.id && r.files.includes('film.mp4') && r.created >= f.updatedAt)} /></li>)}{cards.data.slice(0, 2).map((c) => <li key={c.id}><a href={`#cards/${c.id}`}><div className="thumb"><CardView card={c} brand={b} /></div><b>{c.lines[0]?.replaceAll('*', '')}</b></a></li>)}</ul></section>}
     <section className="start-row"><header><h2 className="big">Start from <em>what you have</em></h2></header><ul className="haves">
       <Way to="#films/mine" name="A video of me talking" text="We cut the pauses, write the captions and show your product." look={<Reels at={['niche/advice', 'design/chapters', 'niche/coach']} />} wide />
@@ -54,6 +67,9 @@ export function DeskPage({ options }: { options: Options }) {
       <Way to="#films/new" name="Only an idea" text={`Pick one of ${options.structures.length} stories and get the script and the film.`} look={<Reel at="design/cut-paper" />} /></ul>
       <p className="dim">Not sure what to post? <a href="#playbooks">{options.playbooks.length} playbooks</a> tell you what to make and when.</p></section>
     <section className="start-row"><header><h2 className="big">Or pick <em>a finished ad</em></h2><p className="dim">Tap one. Then change the words, pictures and voice.</p></header><AdStrip picked="" onPick={(ad) => { sessionStorage.setItem('ad', ad); go('films/real'); }} /></section>
+    <Row title="Effects for *any clip or photo*" note="Pick one, then put your own video or pictures in it." all={['#films/real', `All ${WAY_ADS.length} effects`]}>{EFFECTS.map((id) => WAY_ADS.find((a) => a.id === `way-${id}`)!).map((a) => <li key={a.id}><a href={`#films/real/${a.id}`}><Quiet src={`/films/light/way/${a.id.slice(4)}.mp4`} poster={`/films/light/way/${a.id.slice(4)}.webp`} /><b>{a.name}</b></a></li>)}</Row>
+    <Row title="Posts and *memes*" note="Type your line. Download a picture or a short video." all={['#cards', `All ${options.templates.length} layouts`]}>{posts.map((t) => <li key={t.id} className="square"><a href={`#cards/new-${t.id}`}><CardView card={draftCard(t.id, b)} brand={b} label={t.name} /><b>{t.name}</b></a></li>)}</Row>
+    {!brand.data && <YourBusiness options={options} first={b} onDone={() => { scrollTo(0, 0); void load(); void brand.load(); }} />}
     {plays.data.some((p) => p.done.length < (options.playbooks.find((x) => x.id === p.playbook)?.steps.length ?? 0)) && <section><h2>Playbooks you are running</h2><ul className="rows">{plays.data.map((p) => { const book = options.playbooks.find((x) => x.id === p.playbook)!, next = book.steps.find((s) => !p.done.includes(s.id)); return next && <li key={p.id}><span><a href={`#playbooks/${p.id}`}>{book.name}</a><small>Next: {next.title}</small></span></li>; })}</ul></section>}
     {h.next.length > 0 && <section><h2>Going out next</h2><ul className="rows">{h.next.map((x) => <li key={x.id}><span>{x.title}<small>{CHANNELS[x.channel]}</small></span><span className="dim n">{x.date === today ? 'Today' : day(x.date)}</span></li>)}</ul></section>}
     <section className="invite"><div><h2>Want it finished in 3D?</h2><p>Send us a draft and we make it in 3D, with music. We confirm the price with you before anything starts.</p></div><a className="btn main" href="#help">Have us make it</a></section></Page>;
