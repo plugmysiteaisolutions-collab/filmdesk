@@ -53,7 +53,7 @@ export function plan(env: Record<string, string | undefined> = process.env): Ans
   const payUrl = env.STUDIO_PAY_URL ?? '';
   // The studio asks people to sign in only once both the address and the secret that checks their passes are set.
   const signin = env.STUDIO_SIGNIN_URL ?? '';
-  return { status: 200, body: { ad: sale(env), price: (env.STUDIO_PRICE ?? '').slice(0, 80), payUrl: payUrl.startsWith('https://') ? payUrl : '', signin: /^(https:\/\/|http:\/\/localhost[:/])/.test(signin) && (env.ACCESS_SECRET ?? '').length >= 24 ? signin : '' } };
+  return { status: 200, body: { ad: sale(env), clips: env.AI_CLIPS === 'on', price: (env.STUDIO_PRICE ?? '').slice(0, 80), payUrl: payUrl.startsWith('https://') ? payUrl : '', signin: /^(https:\/\/|http:\/\/localhost[:/])/.test(signin) && (env.ACCESS_SECRET ?? '').length >= 24 ? signin : '' } };
 }
 export function unlock(data: unknown, secret = process.env.ACCESS_SECRET ?? ''): Answer {
   const pass = z.object({ pass: z.string().max(700) }).safeParse(data);

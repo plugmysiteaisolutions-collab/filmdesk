@@ -43,9 +43,10 @@ export const studioName = () => (backend.live ? 'GetFilmdesk Studio' : 'Plug Stu
 export const file = (path: string) => backend.file(path);
 
 export class ApiError extends Error { constructor(message: string, readonly status: number) { super(message); } }
-export async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+/** `client` reads or writes in one client's studio while another one is open. */
+export async function call<T>(path: string, method = 'GET', body?: unknown, client = ''): Promise<T> {
   const raw = body instanceof Blob;
-  const r = await backend.fetch(path, { method, headers: body === undefined && method === 'GET' ? {} : { 'content-type': raw ? 'application/octet-stream' : 'application/json' }, body: raw ? body : body === undefined ? undefined : JSON.stringify(body) }).catch(() => { throw new ApiError('We could not reach the studio. Check that it is running.', 0); });
+  const r = await backend.fetch(path, { method, headers: { ...(client ? { 'x-client': client } : {}), ...(body === undefined && method === 'GET' ? {} : { 'content-type': raw ? 'application/octet-stream' : 'application/json' }) }, body: raw ? body : body === undefined ? undefined : JSON.stringify(body) }).catch(() => { throw new ApiError('We could not reach the studio. Check that it is running.', 0); });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) { if (r.status === 401 && path !== '/login') window.dispatchEvent(new Event('signed-out')); throw new ApiError(data.error ?? 'Something went wrong.', r.status); }
   return data as T;

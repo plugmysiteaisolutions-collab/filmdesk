@@ -20,7 +20,7 @@ export const still = () => typeof matchMedia !== 'undefined' && matchMedia('(pre
 export function RealAd({ brand, ad = 'medicine', script = 'told', style = 'cinema' }: { brand: Brand; ad?: string; script?: string; style?: StyleId }) {
   const film = useMemo(() => { const a = adOf(ad), s = scriptOf(a, script); return realAd({ ad, script, lines: linesFor(s, brand), end: endLine(s, brand), style, clips: SAME }, brand); }, [ad, script, style, brand]);
   // Someone typing their name wants to see it, so the film jumps to the shot that says it.
-  const named = film.scenes.findIndex((s) => s.headline.includes(brand.name)), [at, setAt] = useState(() => (still() ? Math.max(0, named) : 0)), first = useRef(brand.name);
+  const says = film.scenes.findIndex((s) => `${s.headline} ${s.sub}`.includes(brand.name)), named = says < 0 ? film.scenes.length - 1 : says, [at, setAt] = useState(() => (still() ? Math.max(0, named) : 0)), first = useRef(brand.name);
   useEffect(() => { if (first.current !== brand.name) { first.current = brand.name; setAt(Math.max(0, named)); } }, [brand.name, named]);
   const next = film.scenes[(at + 1) % film.scenes.length]!.assets[0], src = next && clipUrl(next);
   return <Pictures.Provider value={clipUrl}><Player film={film} brand={styled(brand, film)} format={format('reel')} assets={CLIPS} scene={at} onScene={setAt} auto={!still()} />{src && <video className="hide" key={src} src={src} preload="auto" muted aria-hidden="true" tabIndex={-1} />}</Pictures.Provider>;

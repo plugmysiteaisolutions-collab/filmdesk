@@ -1,3 +1,4 @@
+import { apart } from '../local/whose.ts';
 import { useEffect, useState } from 'react';
 import { type Card } from '../../../src/core/cards.ts';
 import { LONGEST, MOST, pickLines, PLACES, REVIEW_CHANNELS, reviewCard, reviewDays, reviewFilm, type Said, shown } from '../../../src/core/reviews.ts';
@@ -24,7 +25,7 @@ export function AutomationsPage({ id, options }: { id: string; options: Options 
 type Made = { made: { name: string; filmId: string; cardId: string; posts: number }[]; note: string };
 type Draft = Omit<Said, 'mayUse'> & { mayUse: boolean };
 type Kept = { list: Draft[]; tone: Card['tone']; every: '7' | '14'; channels: string[] };
-const KEY = 'filmdesk.reviews', empty = (): Draft => ({ text: '', name: '', from: 'google', line: '', mayUse: false });
+const KEY = apart('filmdesk.reviews'), empty = (): Draft => ({ text: '', name: '', from: 'google', line: '', mayUse: false });
 const kept = (): Kept => { const base: Kept = { list: [empty()], tone: 'light', every: '7', channels: ['instagram', 'facebook'] }; try { const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Kept>; return { ...base, ...v, list: Array.isArray(v.list) && v.list.length ? v.list.slice(0, MOST).map((r) => ({ ...empty(), ...r })) : base.list }; } catch { return base; } };
 const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); return iso(d); };
 const short = (d: string) => day(d, { month: 'long', day: 'numeric' });
