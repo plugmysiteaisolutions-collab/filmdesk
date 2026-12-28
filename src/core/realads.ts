@@ -24,7 +24,7 @@ const l = (text: string, small = ''): Line => ({ text, small }), blank = (n: num
 const ask = l('{action}', '{name}'), pov = (...t: string[]) => t.map((x) => l(x, 'POV'));
 const own: Script = { id: 'own', name: 'Your own words', use: 'The film with nothing on it. Write every line yourself.', tale: 'problem-solution', lines: blank(7), end: ask };
 /** One finished edit. `turn` is the shot where the trouble ends: the music holds back until there. */
-export type Ad = { id: string; name: string; use: string; turn: string; shots: Shot[]; scripts: Script[]; /** The voice the script was written for. */ narrator?: string; /** The kind of music, when it is not the usual quiet piano. */ mood?: 'nature' | 'jaunty' | 'crime' | 'calm' | 'trailer' | 'pulse' | 'warm'; /** Set on the edits made for one kind of business. */ look?: Look; /** Set on the edits that show one filming or editing trick. */ way?: { style: StyleId; accent: string; group: string }; /** Set on the edits made for one of the designs in `talk.ts`, with the invented business in them. */ design?: string; sample?: string };
+export type Ad = { id: string; name: string; use: string; turn: string; shots: Shot[]; scripts: Script[]; /** The voice the script was written for. */ narrator?: string; /** The kind of music, when it is not the usual quiet piano. */ mood?: 'nature' | 'jaunty' | 'crime' | 'calm' | 'trailer' | 'pulse' | 'warm'; /** The lettering this ad starts with, when it is not the usual film serif. */ wear?: StyleId; /** Set on the edits made for one kind of business. */ look?: Look; /** Set on the edits that show one filming or editing trick. */ way?: { style: StyleId; accent: string; group: string }; /** Set on the edits made for one of the designs in `talk.ts`, with the invented business in them. */ design?: string; sample?: string };
 export const END_SECONDS = 3.5;
 
 export const ADS: Ad[] = [
@@ -93,7 +93,7 @@ export const adOf = (id: string) => ADS.find((a) => a.id === id) ?? CONCEPTS[0]!
 export const scriptOf = (ad: Ad, id: string) => ad.scripts.find((s) => s.id === id) ?? ad.scripts[0]!;
 
 /** The type a real footage ad can wear. */
-export const LETTERING: { id: StyleId; name: string }[] = [{ id: 'cinema', name: 'Film serif' }, { id: 'cinema-clean', name: 'Clean' }, { id: 'cinema-poster', name: 'Poster' }, { id: 'captions', name: 'Social captions' }];
+export const LETTERING: { id: StyleId; name: string }[] = [{ id: 'cinema', name: 'Film serif' }, { id: 'cinema-clean', name: 'Clean' }, { id: 'cinema-poster', name: 'Poster' }, { id: 'cinema-wide', name: 'Film subtitles' }, { id: 'captions', name: 'Social captions' }];
 
 /** The captions with this business in them. */
 export const linesFor = (s: Script, brand: Pick<Brand, 'name'>): Line[] => s.lines.map((x) => ({ ...x, text: x.text.replace('{name}', brand.name) }));

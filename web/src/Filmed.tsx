@@ -65,6 +65,9 @@ export function PlayHere({ ad, name, note, href, onMake }: { ad: string; name: s
 
 /** Films we finished for PlugMySite. A new `v` replaces a film that browsers have kept. `ad` is the template each one can be made from. */
 export const FILMS: { file: string; name: string; use: string; ad?: string; v?: number }[] = [
+  { file: 'life-of-an-idea', name: 'The life of an idea', use: 'From dinner to the first customer, told like a small film.', ad: 'idea' },
+  { file: 'museum-tour', name: 'The museum tour', use: 'An audio guide through a museum of doing it all by hand.', ad: 'museum' },
+  { file: 'video-about-a-video', name: 'A video about a video', use: 'What happens between needing a video and having one.', ad: 'meeting' },
   { file: 'natural-habitat', name: 'Natural habitat', use: 'A nature documentary about one small business owner.', ad: 'nature' },
   { file: 'side-effects', name: 'Side effects', use: 'A medicine ad for doing everything yourself.', ad: 'medicine' },
   { file: 'breaking-up', name: 'Breaking up with my website', use: 'A breakup, by text message.' },
