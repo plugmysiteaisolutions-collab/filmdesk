@@ -11,7 +11,9 @@ import { frontPage } from './prerender.ts';
 const root = resolve(import.meta.dirname, '..'), out = join(root, '.vercel/output'), fns = ['start', 'suggest', 'lead', 'checkout', 'site', 'site-picture', 'plan', 'unlock', 'video', 'publish', 'upload', 'research'].map((n) => join(out, `functions/api/${n}.func`));
 if (fns.length > 12) throw new Error('The hosting plan allows 12 functions. Let one of them do two jobs.');
 rmSync(out, { recursive: true, force: true }); for (const f of fns) mkdirSync(f, { recursive: true }); cpSync(join(root, 'web/live'), join(out, 'static'), { recursive: true }); renameSync(join(out, 'static/live.html'), join(out, 'static/index.html'));
-for (const [file, path, title] of [['index.html', '/', 'GetFilmdesk'], ['studio.html', '/studio', 'GetFilmdesk Studio']] as const) { const at = join(out, 'static', file); writeFileSync(at, readFileSync(at, 'utf8').replace('</head>', () => `${head(path, title)}</head>`)); }
+// A film sent as a link has a page of its own, so the picture under the link is about the film and not the studio.
+cpSync(join(out, 'static/studio.html'), join(out, 'static/watch.html'));
+for (const [file, path, title] of [['index.html', '/', 'GetFilmdesk'], ['studio.html', '/studio', 'GetFilmdesk Studio'], ['watch.html', '/watch', 'A film made for you']] as const) { const at = join(out, 'static', file); writeFileSync(at, readFileSync(at, 'utf8').replace('</head>', () => `${path === '/watch' ? head(path, title, 'Press play to watch it. You can copy it and make it your own.').replace('content="index, follow', 'content="noindex, follow') : head(path, title)}</head>`)); }
 extraPages(join(out, 'static'), GUIDES.map((g) => ({ ...g, films: filmsOf(g) }))); notices(join(out, 'static/licenses.txt'));
 const fonts = readdirSync(join(out, 'static/assets')), face = (name: string, file: RegExp, more: string) => { const f = fonts.find((x) => file.test(x)); return f ? `@font-face{font-family:'${name}';src:url(/assets/${f}) format('woff2');${more};font-display:swap}` : ''; };
 const type = face('Geist', /^geist-latin-wght-.*\.woff2$/, 'font-weight:100 900') + face('Instrument Serif', /^instrument-serif-latin-400-italic-.*\.woff2$/, 'font-style:italic'), guides = guidePages(join(out, 'static'), type);
@@ -21,7 +23,7 @@ mkdirSync(join(out, 'static/ort'), { recursive: true }); for (const f of ['ort-w
 // So is the tool that cuts a person out of a picture. It works in the visitor's browser.
 for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) cpSync(join(root, 'node_modules/@mediapipe/tasks-vision/wasm', f), join(out, 'static/cut', f));
 // Real words in the HTML for anything that does not run JavaScript. The app replaces them as soon as it starts.
-const words = { 'index.html': `${await frontPage()}${foot()}`, 'studio.html': '<main class="boot-words"><h1>GetFilmdesk Studio</h1><p>Make short business videos, memes and posts in your browser, scene by scene. Try it without an account.</p><p><a href="/">About GetFilmdesk</a></p></main>' };
+const words = { 'index.html': `${await frontPage()}${foot()}`, 'studio.html': '<main class="boot-words"><h1>GetFilmdesk Studio</h1><p>Make short business videos, memes and posts in your browser, scene by scene. Try it without an account.</p><p><a href="/">About GetFilmdesk</a></p></main>', 'watch.html': '<main class="boot-words"><h1>A film made for you</h1><p>Opening the film. This needs JavaScript.</p><p><a href="/">About GetFilmdesk</a></p></main>' };
 // The first picture is asked for at once, before any script has arrived.
 const first = (html: string) => { const url = /\/real\/light\/[\w-]+\.webp/.exec(html)?.[0]; return url ? `<link rel="preload" as="image" href="${url}" fetchpriority="high">` : ''; };
 for (const [file, html] of Object.entries(words)) { const at = join(out, 'static', file), page = readFileSync(at, 'utf8'); if (!page.includes('<div id="root"></div>')) throw new Error(`${file} has no place for its words`); writeFileSync(at, page.replace('<div id="root"></div>', () => `<div id="root">${html}</div>`).replace('</head>', () => `${first(html)}</head>`)); }
@@ -36,6 +38,6 @@ writeFileSync(join(out, 'config.json'), JSON.stringify({ version: 3, routes: [
   { src: '/(?:real|films)/(.*)', headers: { 'Cache-Control': 'public, max-age=604800' }, continue: true },
   // Addresses people type or kept that have no page of their own.
   { src: '/make/?', status: 308, headers: { Location: '/' } }, { src: '/films/?', status: 308, headers: { Location: '/video-templates' } }, { src: '/desk/?', status: 308, headers: { Location: '/studio' } }, { handle: 'filesystem' }, { src: '/(.*)', status: 404, dest: '/404.html' }],
-  overrides: Object.fromEntries(['studio', 'privacy', 'terms', ...guides.map((g) => g.slice(1))].map((n) => [`${n}.html`, { path: n, contentType: 'text/html; charset=utf-8' }])) }, null, 1));
+  overrides: Object.fromEntries(['studio', 'watch', 'privacy', 'terms', ...guides.map((g) => g.slice(1))].map((n) => [`${n}.html`, { path: n, contentType: 'text/html; charset=utf-8' }])) }, null, 1));
 writeFileSync(join(out, 'static/404.html'), lostPage(type));
 console.log('Ready in .vercel/output');
