@@ -19,9 +19,9 @@ export function checkFilm(film: Film, brand: Brand): Check[] {
   if (first.visual === 'logo' && film.brief.structure !== 'local-intro') out.push({ level: 'improve', scene: first.id, text: 'Opening on your logo gives people a reason to scroll. Open on their problem or the result.' });
   if (first.seconds > 6) out.push({ level: 'improve', scene: first.id, text: 'The first scene runs over six seconds. Change something sooner.' });
 
-  for (const s of film.scenes) {
-    // The title of a counted list stays up while its names go by, so it is not read again on every shot.
-    const read = words(s.headline) + (trickOf(s.items) === 'list' ? 0 : words(s.sub)), need = 0.6 + read / 3.2;
+  for (const [i, s] of film.scenes.entries()) {
+    // A title that stays up while the shots change is not read again on every shot.
+    const read = words(s.headline) + (trickOf(s.items) === 'list' || (s.sub && s.sub === film.scenes[i - 1]?.sub) ? 0 : words(s.sub)), need = 0.6 + read / 3.2;
     if (read && need > s.seconds && s.items[0] !== HOLD) out.push({ level: 'fix', scene: s.id, text: `${read} words need about ${need.toFixed(1)} seconds to read. This scene has ${round(s.seconds)}.` });
     if (words(s.voice) / 2.6 > s.seconds + 0.3) out.push({ level: 'fix', scene: s.id, text: `The voice line needs about ${(words(s.voice) / 2.6).toFixed(1)} seconds. Shorten it or give the scene more time.` });
     if ((s.headline.match(/\*/g)?.length ?? 0) % 2) out.push({ level: 'fix', scene: s.id, text: 'A star is missing around the highlighted words.' });
