@@ -24,7 +24,7 @@ const KEY = apart('filmdesk.clips'), DRAFT = 'filmdesk.idea', REEL = format('ree
 const stored = (): Clip[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') as Clip[]; } catch { return []; } };
 type Draft = { prompt: string; tell: Tell; idea: Idea };
 const saved = (): Draft | null => { try { return JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null') as Draft | null; } catch { return null; } };
-const TRY = ['Sourdough baked fresh every morning', 'Same-day plumbing repairs', 'A booking app for small clinics', 'Dinner for two on a Friday night', 'Garden design for new homes'];
+const TRY = ['Sourdough baked fresh every morning', 'Same-day plumbing repairs', 'A booking app for small clinics', 'Friday dinner for two', 'Garden design'];
 const LOOKS: { id: StyleId; name: string; accent: string }[] = [{ id: 'captions-serif', name: 'Quiet', accent: '#ffd98a' }, { id: 'captions-bold', name: 'Loud', accent: '#ffe14d' }, { id: 'captions-glow', name: 'Glow', accent: '#c4a5ff' }, { id: 'cinema', name: 'Film', accent: '#ffffff' }];
 
 async function ask<T>(body: object): Promise<T> {
@@ -95,7 +95,7 @@ function Studio({ own, bought }: { own: Brand | null; bought: boolean }) {
   return <Page title="Say it, *see it*" lead="Describe the ad you want. It is written around your business, cut and captioned, and plays right here.">
     <form className="prompt" onSubmit={(e) => { e.preventDefault(); void write(typed.trim() || sample); }}><textarea rows={3} maxLength={800} aria-label="Describe the ad you want" value={typed} placeholder={`An ad about ${sample.charAt(0).toLowerCase()}${sample.slice(1)}. Then add anything else people should know.`} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form!.requestSubmit(); }} />
       <div><Pick label="How to tell it" options={TELLS.map(([id, n]) => ({ id, name: n }))} value={tell} onChange={(t) => void write(typed.trim() || prompt, t)} /><Button type="submit" kind="main" busy={act.busy === 'write'}>Make the ad</Button></div></form>
-    <div className="tries"><div className="chips" role="group" aria-label="Try one of these">{TRY.map((t) => <button key={t} type="button" className="btn plain" onClick={() => { setTyped(t); void write(t); }}>{t}</button>)}</div><AiChoice /></div>
+    <div className="tries aitries"><div className="chips" role="group" aria-label="Try one of these">{TRY.map((t) => <button key={t} type="button" className="btn plain" onClick={() => { setTyped(t); void write(t); }}>{t}</button>)}</div><AiChoice /></div>
     <Problem>{act.error}</Problem>
     <section className="aimake"><div className="stagecol"><Pictures.Provider value={src}><Player film={film} brand={styled(brand, film)} format={REEL} assets={[...CLIPS, ...Object.values(mine).map((m) => m.asset)]} scene={Math.min(at, film.scenes.length - 1)} onScene={setAt} /></Pictures.Provider>
         <Pick label="Captions" options={LOOKS} value={look.id} onChange={(id) => setLook(LOOKS.find((l) => l.id === id)!)} />
