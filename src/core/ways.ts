@@ -148,9 +148,6 @@ export const WAYS: Ad[] = [
   way('letters', 'Words', 'A name built from strips of pictures, one letter at a time. For a place, a dish or your own name.', { style: 'cinema', accent: '#ffb45c' }, 0, [
     ['sunrise', 'Morning', 4, '*Morning*', 'Open from six'], ['dinner', 'Dinner', 4, '*Evening*', 'Open until late'], ['wine', 'Pouring', 2.2, 'Come for *both*', '', null],
   ], 'warm'),
-  way('typed', 'Words', 'A few honest lines typed on black, then one wide picture. For a story with a turn at the end.', { style: 'editorial', accent: '#ffd84a' }, 0, [
-    ['sunrise', 'Morning', 7, 'I said one more year, I said that for six years, then I stopped saying it', 'Day one'], ['go', 'Pressing go', 2.2, 'Your *turn*', '', null],
-  ], 'warm'),
   way('kaleido', 'Editing', 'Mirrors turn until the real picture opens. For a drop, a menu or a new color.', { style: 'captions-bold', accent: '#ff8ad1' }, 1, [
     ['wine', 'Pouring', 3, 'Something *new*'], ['forest', 'In the woods', 3, 'Something *wild*'], ['sunrise', 'Morning', 3, 'Something *for you*'],
   ]),

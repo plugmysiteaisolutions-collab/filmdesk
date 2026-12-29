@@ -51,7 +51,6 @@ export const TRICKS = [
   { id: 'floating', name: 'Words in the air', use: 'Each word hangs in the air, near or far. At the end only the last one stays.' },
   { id: 'burst', name: 'Burst', use: 'The picture bursts into tiles of your other shots, then comes back together.', place: 0.78 },
   { id: 'letters', name: 'Letter by letter', use: 'A name of up to ten letters, one on each strip of a picture. The word between stars is the name.' },
-  { id: 'typed', name: 'Typed on black', use: 'Lines are typed on black, one under the other, then the picture opens. Put a comma where a new line starts.' },
   { id: 'kaleido', name: 'Kaleidoscope', use: 'Turning mirrors that open into the real picture.', place: 0.76 },
 ] as const;
 /** The formats people share most right now, newest first. Checked on 28 December 2026. */
@@ -133,7 +132,7 @@ export function yearOf(s: Pick<Listed, 'headline' | 'sub'>): { from: string; to:
 }
 export type Said = { words: { text: string; big: boolean }[]; small: string; accent: string };
 /** Effects that set the words themselves, as part of the picture. */
-export const writes = (t: TrickId | null) => t === 'block' || t === 'split' || t === 'news' || t === 'plain' || t === 'calendar' || t === 'finger' || t === 'cube' || t === 'floating' || t === 'letters' || t === 'typed' || NEW.includes(t as (typeof NEW)[number]);
+export const writes = (t: TrickId | null) => t === 'block' || t === 'split' || t === 'news' || t === 'plain' || t === 'calendar' || t === 'finger' || t === 'cube' || t === 'floating' || t === 'letters' || NEW.includes(t as (typeof NEW)[number]);
 /** The words one by one. Those between stars are the big ones. */
 export function saidOf(s: Pick<Listed, 'headline' | 'sub'>, accent: string): Said | null {
   let big = false; const words = s.headline.split(/(\*)/).flatMap((x) => { if (x === '*') { big = !big; return []; } return x.split(/\s+/).filter(Boolean).map((text) => ({ text, big })); }); return words.length ? { words: words.slice(0, 24), small: (s.sub ?? '').replaceAll('*', '').trim(), accent } : null;

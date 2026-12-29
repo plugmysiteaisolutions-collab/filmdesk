@@ -1,5 +1,5 @@
 import { cardsOf, crowd, rowsOf, turnsOf, type Said, type TrickId } from '../core/tricks.ts';
-import { burst, calendar, cube, finger, floating, kaleido, letters, typed } from './tricks2.ts';
+import { burst, calendar, cube, finger, floating, kaleido, letters } from './tricks2.ts';
 import { type Format } from '../core/formats.ts';
 import type { Scene } from '../core/schema.ts';
 
@@ -354,7 +354,7 @@ function then(c: C, p: Pic, W: number, H: number, t: number, total: number) {
   c.save(); c.beginPath(); c.rect(0, y - px * 0.62, W, px * 1.24); c.clip(); c.font = SERIF(px); c.fillStyle = '#fff'; if (names[0]) c.fillText(names[0], x, y - (names[1] ? e * px * 1.25 : 0)); if (names[1]) { c.fillStyle = say.accent; c.fillText(names[1], x, y + (1 - e) * px * 1.25); } c.restore();
   if (say.small) { c.font = INK(46 * u, 600); c.fillStyle = '#fff'; c.globalAlpha = cl((e - 0.6) / 0.4); c.fillText(say.small, x, y + px * 0.62 + 42 * u, W * 0.86); }
 }
-const DRAW: Partial<Record<TrickId, (c: C, p: Pic, W: number, H: number, t: number, total: number) => void>> = { fisheye, mirror, swing, flash, glitch, echo, pull, screens, posts, sketch, grow, count, wall, app, nine, strips, wedges, washes, dive, year, signal, cutout, trail, block, split, news, tunnel, plain, album, crossed, versus, texts, reveal, scrap, mic, then, calendar, finger, cube, floating, burst, letters, typed, kaleido };
+const DRAW: Partial<Record<TrickId, (c: C, p: Pic, W: number, H: number, t: number, total: number) => void>> = { fisheye, mirror, swing, flash, glitch, echo, pull, screens, posts, sketch, grow, count, wall, app, nine, strips, wedges, washes, dive, year, signal, cutout, trail, block, split, news, tunnel, plain, album, crossed, versus, texts, reveal, scrap, mic, then, calendar, finger, cube, floating, burst, letters, kaleido };
 /** Draws one moment of a trick over the whole canvas. */
 export function drawTrick(c: C, id: TrickId, p: Pic, W: number, H: number, t: number, total: number) { if (p.w && p.h) { c.save(); c.imageSmoothingQuality = 'high'; DRAW[id]?.(c, p, W, H, Math.min(t, total), total); c.restore(); } }
 

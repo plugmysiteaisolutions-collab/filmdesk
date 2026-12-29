@@ -54,7 +54,7 @@ function NewNow({ brand }: { brand: Brand }) {
 /** Who the pages are about until somebody says. */
 const NOBODY = Shape.parse({ name: 'Your Brand' });
 /** The effects to show first, each a different idea. All the others are one press away. */
-const EFFECTS = ['calendar', 'finger', 'burst', 'cube', 'floating', 'letters', 'strips', 'tunnel', 'sketch', 'block', 'screens', 'cutout', 'typed', 'kaleido', 'nine', 'news'];
+const EFFECTS = ['calendar', 'finger', 'burst', 'cube', 'floating', 'letters', 'strips', 'tunnel', 'sketch', 'block', 'screens', 'cutout', 'kaleido', 'nine', 'news'];
 
 export function DeskPage({ options }: { options: Options }) {
   const { data: h, error, load } = useData<Home>('/home'), brand = useData<Saved<Brand> | null>('/brand'), films = useData<Saved<Film>[]>('/films'), cards = useData<Saved<Card>[]>('/cards'), plays = useData<Saved<Play>[]>('/plays'), made = useData<RenderRow[]>('/renders'), assets = useData<Saved<Asset>[]>('/assets');

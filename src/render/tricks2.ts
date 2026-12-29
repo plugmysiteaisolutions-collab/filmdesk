@@ -93,16 +93,6 @@ export function letters(c: C, p: Pic, W: number, H: number, t: number, total: nu
 }
 
 const MONO = (px: number) => `700 ${px}px 'JetBrains Mono',monospace`;
-/** Lines are typed on black one under the other. Then one cut to the picture. */
-export function typed(c: C, p: Pic, W: number, H: number, t: number, total: number) {
-  const say = p.said, u = Math.min(W, H) / 1080, cards = say ? cardsOf(say.words, 5) : [], long = say ? Math.min(total * 0.68, total - 1) : 0, chars = cards.reduce((n, x) => n + x.length, 0) + cards.length * 7;
-  if (t < long && say) {
-    c.fillStyle = '#08080a'; c.fillRect(0, 0, W, H); const px0 = 58 * u; c.font = MONO(px0); const px = Math.min(px0, ...cards.map((x) => (px0 * W * 0.82) / Math.max(1, c.measureText(x).width))), wide = Math.max(...cards.map((x) => (c.font = MONO(px), c.measureText(x).width))), x = (W - wide) / 2, step = px * 2, top = H * 0.46 - ((cards.length - 1) * step) / 2; c.textAlign = 'left'; c.textBaseline = 'middle';
-    let left = Math.floor((t / (long * 0.88)) * chars), row = 0; for (const [i, text] of cards.entries()) { if (left <= 0 && i) break; row = i; const now = text.slice(0, left); c.fillStyle = '#ffd84a'; c.fillText(now, x, top + i * step); if (left < text.length + 7 || i === cards.length - 1) { if (Math.floor(t * 2.4) % 2 === 0 || left < text.length) { c.fillRect(x + c.measureText(now).width + px * 0.12, top + row * step - px * 0.5, px * 0.52, px); } break; } left -= text.length + 7; } return;
-  }
-  const since = t - long; put(c, p, whole(W, H), 1.02 + 0.06 * cl(since / Math.max(0.1, total - long))); if (!say?.small) return; low(c, W, H, 0.5 * cl(since / 0.3)); c.globalAlpha = cl((since - 0.25) / 0.35); c.fillStyle = '#ffd84a'; c.textAlign = 'center'; c.textBaseline = 'middle'; line(c, say.small, W / 2, H * 0.74, W * 0.82, 58 * u, MONO); c.globalAlpha = 1;
-}
-
 /** Mirrored wedges that turn slowly, and open into the real picture. */
 export function kaleido(c: C, p: Pic, W: number, H: number, t: number, total: number) {
   const open = ease((t - total * 0.52) / 0.65), x = W / 2, y = H * 0.46, R = Math.hypot(W, H) * 0.62, n = 12, slice = TAU / n, turn = t * 0.22; if (open >= 1) { put(c, p, whole(W, H), 1.1 - 0.05 * cl((t - total * 0.52) / total)); return; }
