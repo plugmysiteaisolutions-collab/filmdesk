@@ -44,7 +44,7 @@ function Marked({ made, onAgain }: { made: RenderRow; onAgain?: (() => void) | u
   const still = useMark(), { busy, error, run } = useAction();
   if (still === undefined) return null;
   if (still) return <p className="note">This free version says “Made with GetFilmdesk”. Paid access downloads it without. <a href="#account">Get it without the mark</a></p>;
-  return <div className="acts"><Button busy={!!busy} onClick={() => void run('again', async () => { const { filmId, format, look, quality, music, sound, voice } = made; await call('/renders', 'POST', { filmId, format, look, quality, music, sound, voice }); onAgain?.(); })}>Make it again without the mark</Button><Problem>{error}</Problem></div>;
+  return <div className="acts"><Button busy={!!busy} onClick={() => void run('again', async () => { const { filmId, format, look, quality, fps, music, sound, voice } = made; await call('/renders', 'POST', { filmId, format, look, quality, ...(fps ? { fps } : {}), music, sound, voice }); onAgain?.(); })}>Make it again without the mark</Button><Problem>{error}</Problem></div>;
 }
 
 /** What to do with a finished video: download it, share it, or pick where to post it. */

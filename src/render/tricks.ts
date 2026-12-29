@@ -1,23 +1,25 @@
 import { cardsOf, crowd, rowsOf, turnsOf, type Said, type TrickId } from '../core/tricks.ts';
+import { burst, calendar, cube, finger, floating, kaleido, letters } from './tricks2.ts';
 import { type Format } from '../core/formats.ts';
 import type { Scene } from '../core/schema.ts';
 
 /** The picture of one moment, whole. */
 export type Pic = { el: CanvasImageSource; w: number; h: number; /** The middle of the face, 0 at the top. */ face?: number; /** The pictures before this one, nearest first, and which one this is. */ before?: Pic[]; n?: number; /** The camera is already here. */ still?: boolean; /** Which one of how many, on counted cards. */ of?: number; /** A number that counts up. */ year?: { from: string; to: string; under: string } | null; /** Words the effect sets itself. */ said?: Said | null };
 type Media = HTMLImageElement & HTMLVideoElement;
-type C = CanvasRenderingContext2D;
-type Box = { x: number; y: number; w: number; h: number; r?: number };
-const TAU = Math.PI * 2, cl = (x: number) => Math.max(0, Math.min(1, x)), ease = (x: number) => { const u = cl(x); return u < 0.5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2; };
+export type C = CanvasRenderingContext2D;
+export type Box = { x: number; y: number; w: number; h: number; r?: number };
+const TAU = Math.PI * 2;
+export const cl = (x: number) => Math.max(0, Math.min(1, x)), ease = (x: number) => { const u = cl(x); return u < 0.5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2; };
 
 /** Fills a box with the picture. `near` comes closer, `fx` moves the view from its left edge, 0, to its right edge, 1. */
-function put(c: C, p: Pic, b: Box, near = 1, fx = 0.5, fy?: number) {
+export function put(c: C, p: Pic, b: Box, near = 1, fx = 0.5, fy?: number) {
   const k = Math.max(b.w / p.w, b.h / p.h) * near, w = b.w / k, h = b.h / k, x = (p.w - w) * fx, y = fy === undefined ? Math.max(0, Math.min(p.h - h, (p.face ?? 0.38) * p.h - h * 0.45)) : (p.h - h) * fy;
   c.drawImage(p.el, x, y, w, h, b.x, b.y, b.w, b.h);
 }
 const round = (c: C, b: Box) => { const r = Math.min(b.r ?? 0, b.w / 2, b.h / 2); c.beginPath(); c.moveTo(b.x + r, b.y); c.arcTo(b.x + b.w, b.y, b.x + b.w, b.y + b.h, r); c.arcTo(b.x + b.w, b.y + b.h, b.x, b.y + b.h, r); c.arcTo(b.x, b.y + b.h, b.x, b.y, r); c.arcTo(b.x, b.y, b.x + b.w, b.y, r); c.closePath(); };
 const inside = (c: C, b: Box, draw: () => void) => { c.save(); round(c, b); c.clip(); draw(); c.restore(); };
 const fill = (c: C, b: Box, color: string | CanvasGradient) => { round(c, b); c.fillStyle = color; c.fill(); };
-const wash = (c: C, W: number, H: number, how: GlobalCompositeOperation, color: string | CanvasGradient, much = 1) => { c.save(); c.globalCompositeOperation = how; c.globalAlpha = much; c.fillStyle = color; c.fillRect(0, 0, W, H); c.restore(); };
+export const wash = (c: C, W: number, H: number, how: GlobalCompositeOperation, color: string | CanvasGradient, much = 1) => { c.save(); c.globalCompositeOperation = how; c.globalAlpha = much; c.fillStyle = color; c.fillRect(0, 0, W, H); c.restore(); };
 const shade = (c: C, x: number, y: number, r0: number, r1: number, ...stops: [number, string][]) => { const g = c.createRadialGradient(x, y, r0, x, y, r1); for (const [at, color] of stops) g.addColorStop(at, color); return g; };
 
 function fisheye(c: C, p: Pic, W: number, H: number, t: number) {
@@ -156,7 +158,7 @@ function app(c: C, p: Pic, W: number, H: number, t: number, total: number) {
   const hx = x0 + tw * along; c.fillStyle = '#ff5136'; c.fillRect(hx - 2.5 * u, y0 - 14 * u, 5 * u, th * 3 + 14 * u); c.beginPath(); c.arc(hx, y0 - 16 * u, 10 * u, 0, TAU); c.fill(); c.globalAlpha = 1;
 }
 /** Another picture of the film, or this one from closer by when there are not enough. */
-const other = (p: Pic, i: number): { pic: Pic; near: number; fx: number } => { const all = [p, ...(p.before ?? [])], pic = all[i % all.length]!, round = Math.floor(i / all.length); return { pic, near: 1.04 + round * 0.35, fx: round ? [0.25, 0.75, 0.5][round % 3]! : 0.5 }; };
+export const other = (p: Pic, i: number): { pic: Pic; near: number; fx: number } => { const all = [p, ...(p.before ?? [])], pic = all[i % all.length]!, round = Math.floor(i / all.length); return { pic, near: 1.04 + round * 0.35, fx: round ? [0.25, 0.75, 0.5][round % 3]! : 0.5 }; };
 function nine(c: C, p: Pic, W: number, H: number, t: number, total: number) {
   const join = Math.min(1.7, total * 0.55), e = ease((t - join) / 0.55), line = Math.min(W, H) * 0.007 * (1 - e), beat = 0.3, now = Math.floor(t / beat); c.fillStyle = '#0b0c0f'; c.fillRect(0, 0, W, H); if (t > 0.45) { c.fillStyle = '#f4f1ea'; c.fillRect(0, 0, W, H); }
   for (let i = 0; i < 9; i++) {
@@ -224,9 +226,9 @@ function trail(c: C, p: Pic, W: number, H: number, t: number, total: number) {
   const path = () => { c.beginPath(); for (let i = 0; i <= N; i++) { const q = at(tail + (head - tail) * (i / N)); if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); } }; for (const [w, a] of [[64, 0.07], [38, 0.12], [20, 0.25]] as const) { path(); c.lineWidth = w * u; c.strokeStyle = `rgba(255,150,60,${a})`; c.stroke(); } path(); c.lineWidth = 8 * u; c.strokeStyle = '#fff3d6'; c.stroke();
   if (head < 1) { const q = at(head); c.fillStyle = shade(c, q.x, q.y, 0, 90 * u, [0, 'rgba(255,240,200,.95)'], [0.25, 'rgba(255,180,90,.5)'], [1, 'rgba(255,140,40,0)']); c.fillRect(q.x - 90 * u, q.y - 90 * u, 180 * u, 180 * u); } c.restore();
 }
-const LOUD = (px: number) => `400 ${px}px Anton,Impact,sans-serif`;
+export const LOUD = (px: number) => `400 ${px}px Anton,Impact,sans-serif`;
 /** The size at which a line is exactly this wide, up to a limit. */
-const wideAs = (c: C, text: string, w: number, most: number) => { c.font = LOUD(100); return Math.min(most, (100 * w) / Math.max(1, c.measureText(text).width)); };
+export const wideAs = (c: C, text: string, w: number, most: number) => { c.font = LOUD(100); return Math.min(most, (100 * w) / Math.max(1, c.measureText(text).width)); };
 function block(c: C, p: Pic, W: number, H: number, t: number, total: number) {
   const flat = W > H; put(c, p, { x: 0, y: 0, w: W, h: H }, 1.03 + 0.07 * (t / total)); wash(c, W, H, 'source-over', 'rgba(6,8,12,.3)'); const say = p.said; if (!say) return;
   const rows: { words: { text: string; i: number }[]; big: boolean }[] = []; say.words.forEach((x, i) => { const last = rows.at(-1), text = x.text.toUpperCase(); if (last && last.big === x.big && last.words.map((y) => y.text).join(' ').length + text.length < (x.big ? 7 : 13)) last.words.push({ text, i }); else rows.push({ words: [{ text, i }], big: x.big }); });
@@ -352,12 +354,12 @@ function then(c: C, p: Pic, W: number, H: number, t: number, total: number) {
   c.save(); c.beginPath(); c.rect(0, y - px * 0.62, W, px * 1.24); c.clip(); c.font = SERIF(px); c.fillStyle = '#fff'; if (names[0]) c.fillText(names[0], x, y - (names[1] ? e * px * 1.25 : 0)); if (names[1]) { c.fillStyle = say.accent; c.fillText(names[1], x, y + (1 - e) * px * 1.25); } c.restore();
   if (say.small) { c.font = INK(46 * u, 600); c.fillStyle = '#fff'; c.globalAlpha = cl((e - 0.6) / 0.4); c.fillText(say.small, x, y + px * 0.62 + 42 * u, W * 0.86); }
 }
-const DRAW: Partial<Record<TrickId, (c: C, p: Pic, W: number, H: number, t: number, total: number) => void>> = { fisheye, mirror, swing, flash, glitch, echo, pull, screens, posts, sketch, grow, count, wall, app, nine, strips, wedges, washes, dive, year, signal, cutout, trail, block, split, news, tunnel, plain, album, crossed, versus, texts, reveal, scrap, mic, then };
+const DRAW: Partial<Record<TrickId, (c: C, p: Pic, W: number, H: number, t: number, total: number) => void>> = { fisheye, mirror, swing, flash, glitch, echo, pull, screens, posts, sketch, grow, count, wall, app, nine, strips, wedges, washes, dive, year, signal, cutout, trail, block, split, news, tunnel, plain, album, crossed, versus, texts, reveal, scrap, mic, then, calendar, finger, cube, floating, burst, letters, kaleido };
 /** Draws one moment of a trick over the whole canvas. */
 export function drawTrick(c: C, id: TrickId, p: Pic, W: number, H: number, t: number, total: number) { if (p.w && p.h) { c.save(); c.imageSmoothingQuality = 'high'; DRAW[id]?.(c, p, W, H, Math.min(t, total), total); c.restore(); } }
 
 /** Lettering that is drawn on the canvas. A page only loads a font once something asks for it. */
-export const TYPE = ['400 40px Anton', '800 40px Inter', '600 40px Inter', "400 40px 'Instrument Serif'"];
+export const TYPE = ['400 40px Anton', '800 40px Inter', '600 40px Inter', "400 40px 'Instrument Serif'", "700 40px 'JetBrains Mono'"];
 /** Tricks inside a page. They read the clip or photo that lies under their canvas. `data-full` on the page asks for every pixel. */
 export function poseTricks(root: ParentNode, t: number, total: number) {
   root.querySelectorAll<HTMLCanvasElement>('canvas.trick').forEach((k) => {

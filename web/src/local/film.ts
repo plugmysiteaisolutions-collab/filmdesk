@@ -17,8 +17,8 @@ import type { Behind, Spot } from './behind.ts';
 import { marker } from './mark.ts';
 import { inline, Painter, toBlob } from './raster.ts';
 
-export type Job = { film: Film; brand: Brand; format: string; quality: 'storyboard' | 'draft' | 'final' | '4k'; music: boolean; /** Keep the clips' own sound. */ sound?: boolean; /** Lay our mark over it. */ marked?: boolean; voice?: string; asset: (id: string) => { blob: Blob; type: string } };
-const FPS = 24, even = (n: number) => Math.round(n / 2) * 2;
+export type Job = { film: Film; brand: Brand; format: string; quality: 'storyboard' | 'draft' | 'final' | '4k'; /** Frames a second. */ fps?: 24 | 30 | 60 | undefined; music: boolean; /** Keep the clips' own sound. */ sound?: boolean; /** Lay our mark over it. */ marked?: boolean; voice?: string; asset: (id: string) => { blob: Blob; type: string } };
+const even = (n: number) => Math.round(n / 2) * 2;
 const film = async (b: Blob) => { const input = new Input({ source: new BlobSource(b), formats: ALL_FORMATS }), track = await input.getPrimaryVideoTrack(); if (!track || !(await track.canDecode())) throw new Error('Your browser cannot open one of your videos. Save it as an MP4 and add it again.'); return { input, track, length: Math.max(0.1, await track.computeDuration()) }; };
 
 /** The voice, made or recorded, and the scenes with enough time for it. */
@@ -78,7 +78,7 @@ function softener(W: number, H: number) {
 export async function makeFilm(job: Job, save: (name: string, body: Blob) => void, report: (done: number, total: number, note: string) => void, stop: AbortSignal): Promise<string[]> {
   // The voice is made first, because a scene lasts at least as long as its line.
   const plan = relist(job.film.scenes), { scenes, talk } = job.quality === 'storyboard' ? { scenes: plan, talk: [] } : await voiced(plan, job.voice ?? '', !!job.sound, async (id) => job.asset(id).blob, report, stop), speaking = talk.length > 0;
-  const brand = styled(job.brand, job.film), f = format(job.format), still = job.quality === 'storyboard', k = { storyboard: 0.5, draft: 2 / 3, final: 1, '4k': 2 }[job.quality], W = even(f.w * k), H = even(f.h * k), total = still ? scenes.length : scenes.reduce((n, s) => n + Math.round(s.seconds * FPS), 0);
+  const FPS = job.fps ?? 24, brand = styled(job.brand, job.film), f = format(job.format), still = job.quality === 'storyboard', k = { storyboard: 0.5, draft: 2 / 3, final: 1, '4k': 2 }[job.quality], W = even(f.w * k), H = even(f.h * k), total = still ? scenes.length : scenes.reduce((n, s) => n + Math.round(s.seconds * FPS), 0);
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; const c = canvas.getContext('2d', { alpha: false })!, painter = new Painter(f.w, f.h), pictures = new Map<string, string>(), names: string[] = [], mark = job.marked ? await marker(W, H, f.safe.top * H) : null; let done = 0, out: Output<Mp4OutputFormat, BufferTarget> | null = null;
   try {
     report(0, total, 'Getting your pictures ready');
@@ -137,7 +137,7 @@ export async function makeFilm(job: Job, save: (name: string, body: Blob) => voi
         const deep = !still && job.quality !== 'draft' && depthOf(s.items) && rushes(t, s.seconds) ? 6 : 1;
         for (let m = 0; m < deep; m++) { if (m) pose(page, Math.min(s.seconds - 0.002, t + (m * 0.5) / FPS / deep), s.seconds); c.globalAlpha = 1 / (m + 1); await painter.paint(c); } c.globalAlpha = 1; mark?.(c);
         if (still) { const name = `scene-${String(i + 1).padStart(2, '0')}.jpg`; save(name, await toBlob(canvas, 'image/jpeg', 0.9)); names.push(name); }
-        else { await picture!.add(done / FPS, 1 / FPS); if (!i && q === Math.min(n - 1, 40)) save('cover.jpg', await toBlob(canvas, 'image/jpeg', 0.9)); }
+        else { await picture!.add(done / FPS, 1 / FPS); if (!i && q === Math.min(n - 1, Math.round(FPS * 1.667))) save('cover.jpg', await toBlob(canvas, 'image/jpeg', 0.9)); }
         report(++done, total, `Making scene ${i + 1} of ${scenes.length}`);
       }
       await shots?.return?.(); clip?.input.dispose();

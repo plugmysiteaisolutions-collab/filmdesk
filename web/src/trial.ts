@@ -79,7 +79,8 @@ export async function arrive(): Promise<{ state: 'open' } | { state: 'over' | 'o
   if (handed) {
     const back = sessionStorage.getItem('back') ?? ''; sessionStorage.removeItem('back'); history.replaceState(null, '', location.pathname + location.search + (/^#[\w/-]+$/.test(back) ? back : ''));
     // A link can come from anyone, so a pass that this browser did not ask for is used only after the person agrees.
-    const asked = !!sessionStorage.getItem('signing-in'); sessionStorage.removeItem('signing-in');
+    // Someone whose studio is already kept here under the same email is not asked again.
+    const same = !!read().pass && !!passFor(handed) && passFor(read().pass!) === passFor(handed), asked = same || !!sessionStorage.getItem('signing-in'); sessionStorage.removeItem('signing-in');
     if ((asked || confirm(`Open the studio as ${passFor(handed)}?`)) && (!read().pass || !access().open || (!access().paid && upgrades(handed, access().email)))) write({ ...read(), pass: handed, until: 0, kind: undefined });
   }
   const o = await offer(), kept = read();
