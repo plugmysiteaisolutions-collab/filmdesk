@@ -34,3 +34,13 @@ test('a sign-in link this browser did not ask for is used only after a yes', asy
     expect(t.proof().pass).toBe(taken ? pass : ''); expect(said).toEqual(asks ? ['Open the studio as someone@example.com?'] : []); expect(at).toBe(signing ? '/studio#films/one' : '/studio');
   }
 });
+test('someone whose studio is already open under the same email is not asked again', async () => {
+  const exp = Date.now() + 1e9, pass = (e: string, sign: string) => `FDP.${btoa(JSON.stringify({ v: 1, e, k: 'trial', exp })).replaceAll('=', '')}.${sign.repeat(43)}`;
+  for (const [who, asks] of [['me@example.com', 0], ['someone@example.com', 1]] as const) {
+    kept = { 'filmdesk.access': JSON.stringify({ started: 1, signin: 'https://x', pass: pass('me@example.com', 'a'), kind: 'trial', until: 1 }) }; vi.resetModules(); const said: string[] = [];
+    vi.stubGlobal('sessionStorage', { getItem: () => null, removeItem: () => {} }); vi.stubGlobal('confirm', (t: string) => { said.push(t); return false; });
+    vi.stubGlobal('history', { replaceState: () => {} }); vi.stubGlobal('location', { hash: `#pass=${pass(who, 'b')}`, pathname: '/studio', search: '' }); vi.stubGlobal('fetch', async () => Promise.reject(new Error()));
+    const t = await import('../web/src/trial.ts'); await t.arrive();
+    expect(said.length, who).toBe(asks); expect(t.proof().pass).toBe(pass('me@example.com', asks ? 'a' : 'b'));
+  }
+});
