@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { FORMATS } from '../src/core/formats.ts';
 import { endLine, linesFor, realAd } from '../src/core/realads.ts';
 import { Brand } from '../src/core/schema.ts';
-import { crowd, innerOf, LIST_MOST, nthOf, relist, rowsOf, cardsOf, saidOf, trickItem, TRICKS, trickOf, trickOn, WALL_MOST, withTrick, writes, yearOf } from '../src/core/tricks.ts';
+import { crowd, innerOf, LIST_MOST, nthOf, relist, rowsOf, cardsOf, NEW, saidOf, turnsOf, trickItem, TRICKS, trickOf, trickOn, WALL_MOST, withTrick, writes, yearOf } from '../src/core/tricks.ts';
 import { WAYS } from '../src/core/ways.ts';
 import { sceneHtml } from '../src/render/stage.ts';
 import { styled } from '../src/core/styles.ts';
@@ -50,6 +50,12 @@ describe('effects on a shot', () => {
   });
   it('shares words out over plain cards', () => {
     const w = (x: string) => x.split(' ').map((text) => ({ text, big: false })); expect(cardsOf(w('We had a plan, it was good, then we saw it'))).toEqual(['We had a plan', 'it was good', 'then we saw it']); expect(cardsOf(w('one two three four five'))).toEqual(['one two', 'three four', 'five']);
+  });
+  it('takes turns by sentence, or by comma when there is one sentence', () => {
+    const w = (x: string) => x.split(' ').map((text) => ({ text, big: false })); expect(turnsOf(w('Is it done yet? It is done. Already?'))).toEqual(['Is it done yet?', 'It is done', 'Already?']); expect(turnsOf(w('Day one, Day 1,000'))).toEqual(['Day one', 'Day 1,000']); expect(turnsOf(w('Oh.'))).toEqual(['Oh']); expect(turnsOf([])).toEqual([]);
+  });
+  it('gives the new page and scrapbook both their words and the other pictures', () => {
+    for (const id of ['album', 'scrap', 'versus', 'then'] as const) { const film = made(id), s = relist(film.scenes).find((x) => trickOn(x) === id)!, html = sceneHtml(s, styled(brand, film), FORMATS[0]!, src); expect(html).toContain('data-said'); expect(html).toContain('class="print"'); } expect(new Set(NEW).size).toBe(8);
   });
   it('hands an effect its words, with the ones between stars marked', () => {
     expect(saidOf({ headline: 'The best *idea* wins', sub: 'Good *news*' }, '#fff')).toEqual({ words: [{ text: 'The', big: false }, { text: 'best', big: false }, { text: 'idea', big: true }, { text: 'wins', big: false }], small: 'Good news', accent: '#fff' }); expect(saidOf({ headline: ' ' }, '#fff')).toBeNull();

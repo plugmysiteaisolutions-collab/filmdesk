@@ -106,6 +106,30 @@ export const WAYS: Ad[] = [
   way('plain', 'Words', 'A few plain cards, one line each, then the picture. For a small joke or a quiet thought.', { style: 'editorial', accent: '#ff7a55' }, 0, [
     ['hammock', 'A nap', 4, 'We had a plan, then saw the hammock', 'Good meeting'], ['sunrise', 'Morning', 3.8, 'Same time, next week, bring nothing', 'It’s in the calendar'],
   ], 'warm'),
+  way('album', 'Lists', 'Your whole year on one page, one picture at a time. For a recap, a collection or a thank you.', { style: 'editorial', accent: '#ff7a55' }, 5, [
+    ['dinner', 'Dinner', 1.3, 'Full *tables*', '', null], ['dogfield', 'Off the leash', 1.3, 'Muddy *walks*', '', null], ['garden', 'A garden', 1.3, 'Slow *Sundays*', '', null], ['team', 'The team', 1.3, 'New *people*', '', null], ['cheer', 'A real laugh', 1.3, 'Same *jokes*', '', null], ['sunrise', 'Morning', 5.4, 'Our year, on one page', 'Thank you for being in it.'],
+  ], 'warm'),
+  way('crossed', 'Lists', 'The things you are leaving behind, crossed out one by one, and the one you keep.', { style: 'captions-bold', accent: '#c8ff4d' }, 4, [
+    ['latenight', 'Working late', 2.6, 'Answering at midnight', 'Staying in 2026'], ['papers', 'Paper everywhere', 1.8, 'Piles of paper', 'Staying in 2026'], ['wait', 'Waiting', 1.9, '“Your call is important”', 'Staying in 2026'], ['strain', 'Tired eyes', 1.8, 'Nine open tabs', 'Staying in 2026'], ['hammock', 'A nap', 2.4, '*Naps*', 'Coming with us'],
+  ], 'jaunty'),
+  way('versus', 'Lists', 'What you planned, and what really happened. The second picture is the joke.', { style: 'captions-bold', accent: '#ffd23f' }, 1, [
+    ['hammock', 'A nap', 1.9, 'I will *rest more*', '', null], ['latenight', 'Working late', 2.8, 'The plan, The reality'], ['board', 'Drawing the plan', 1.9, 'I will plan *weekly*', '', null], ['doubt', 'A bad day', 2.8, 'The plan, The reality', 'Week two'], ['cheer', 'A real laugh', 1.8, 'Next year, *then*', '', null],
+  ], 'jaunty'),
+  way('texts', 'Words', 'A short chat that says it for you. The last message is the one people remember.', { style: 'captions-clean', accent: '#7fd3ff' }, 0, [
+    ['wait', 'Waiting', 4.8, 'Is it done yet? It is done. Already? Look behind you.', 'Tuesday, 9:41'], ['garden', 'A garden', 3, 'Oh. Told you.'],
+  ], 'warm'),
+  way('scrap', 'Editing', 'Photos taped into a book, and the pages turn. For a trip, a season or a first year.', { style: 'editorial', accent: '#ff7a55' }, 4, [
+    ['forest', 'In the woods', 1.3, 'Further *in*', '', null], ['savanna', 'The plains', 1.3, 'Further *out*', '', null], ['garden', 'A garden', 1.3, 'And *home*', '', null], ['dogfield', 'Off the leash', 1.3, 'And *again*', '', null], ['sunrise', 'Morning', 5, 'The year we went outside'],
+  ], 'warm'),
+  way('then', 'Lists', 'An old picture turns into a new one. For founders, teams, places and regulars.', { style: 'editorial', accent: '#ffc27a' }, 1, [
+    ['solo', 'One person, one desk', 1.6, 'It started *here*', '', null], ['team', 'The team', 3.4, 'Day one, Day 1,000', 'Same table. More chairs.'], ['window', 'One light on', 1.4, 'Then *here*', '', null], ['skyline', 'The city', 3.2, 'One window, A whole city'],
+  ], 'warm'),
+  way('reveal', 'Camera', 'Close enough to worry people, then the picture says it is fine. For food, rooms, looks and finished jobs.', { style: 'captions-bold', accent: '#ffd23f' }, 0, [
+    ['stove', 'On the stove', 2.8, 'What is that? Dinner.'], ['dogfield', 'Off the leash', 2.8, 'Is everything all right? Never better.'], ['cheer', 'A real laugh', 2.8, 'Is she crying? She read our name.'],
+  ], 'jaunty'),
+  way('mic', 'Frames', 'Looks like a clip from a talk show, even when nobody owns a microphone. For advice and opinions.', { style: 'captions-bold', accent: '#ff7a4d' }, 0, [
+    ['team', 'The team', 5.7, 'We stopped having *meetings* about meetings and got our *mornings* back', 'The one thing we changed'], ['calm', 'At ease', 3.4, 'Nobody has asked for them *back*', 'The one thing we changed'],
+  ]),
   way('calendar', 'Lists', 'Your year, month by month, on a calendar that loses its pages. For a thank-you in December or a look back at a job.', { style: 'captions-bold', accent: '#ff7a4d' }, 5, [
     ['worry', 'A hard call', 2, 'Jan Nobody *knew us*'], ['papers', 'Paper everywhere', 2, 'Mar We nearly *quit*'], ['signal', 'Good news', 2, 'May Then *one call*'], ['team', 'The team', 2, 'Aug Then *ten*'], ['stove', 'On the stove', 2, 'Oct Then *every table*'], ['cheer', 'A real laugh', 2.4, 'Dec *Thank you*'],
   ], 'warm'),
